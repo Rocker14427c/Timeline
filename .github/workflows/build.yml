@@ -42,12 +42,10 @@ jobs:
           git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
 
-  # Heavy emulator verification: only on manual dispatch or commits tagged [emulator],
-  # so ordinary pushes stay fast and cheap.
+  # Deep verification of the built APK. Always runs the static SDK-tool checks;
+  # when a KVM-capable runner is available it additionally boots an emulator and
+  # verifies the real product end-to-end through adb (ci/emulator-script.sh).
   ui-verify:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      contains(github.event.head_commit.message, '[emulator]')
     runs-on: ubuntu-latest
     timeout-minutes: 55
     continue-on-error: true
@@ -59,74 +57,80 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Build signed APK (in-job, avoids cross-job artifact flakes)
+      - name: Build signed APK (in-job)
         run: |
           bash run-tests.sh
           bash build.sh
 
+      - name: Static APK verification (aapt2 / dexdump / apksigner)
+        run: bash ci/apk-static-checks.sh
+
       - name: Detect hardware acceleration
+        id: accel
         run: |
           if [ -e /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo "KVM=yes" >> "$GITHUB_ENV"
-            echo "API=30" >> "$GITHUB_ENV"
-            echo "BOOT_TIMEOUT=600" >> "$GITHUB_ENV"
+            echo "kvm=yes" >> "$GITHUB_OUTPUT"
+            echo "KVM available — will run full emulator end-to-end verification."
           else
-            echo "KVM=no" >> "$GITHUB_ENV"
-            echo "API=26" >> "$GITHUB_ENV"
-            echo "BOOT_TIMEOUT=2400" >> "$GITHUB_ENV"
-            echo "No /dev/kvm — falling back to software emulation (slower boot)."
+            echo "kvm=no" >> "$GITHUB_OUTPUT"
+            echo "No /dev/kvm — skipping emulator phase (static checks above still ran)."
           fi
 
       - name: Install emulator + system image
+        if: steps.accel.outputs.kvm == 'yes'
         run: |
           SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" "emulator" "system-images;android-${API};default;x86_64" 2>&1 | tail -3
+            "platform-tools" "emulator" "system-images;android-30;default;x86_64" 2>&1 | tail -3
 
-      - name: Boot emulator
+      - name: Boot emulator (KVM)
+        if: steps.accel.outputs.kvm == 'yes'
         run: |
           SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd \
-            -n tracker-test -k "system-images;android-${API};default;x86_64" -d pixel_5 --force
-          if [ "$KVM" = "yes" ]; then ACCEL="-accel on"; else ACCEL="-accel off"; fi
-          echo "Booting with $ACCEL (timeout ${BOOT_TIMEOUT}s)…"
+            -n tracker-test -k "system-images;android-30;default;x86_64" -d pixel_5 --force
           nohup "$SDK/emulator/emulator" -avd tracker-test \
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
-            $ACCEL > emulator.log 2>&1 &
-          sleep 20
-          echo "--- emulator.log head ---"; head -30 emulator.log || true
-          deadline=$(( $(date +%s) + BOOT_TIMEOUT ))
+            -accel on > emulator.log 2>&1 &
+          deadline=$(( $(date +%s) + 600 ))
           booted=0
           while [ "$(date +%s)" -lt "$deadline" ]; do
             boot=$(timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             if [ "$boot" = "1" ]; then booted=1; break; fi
-            sleep 10
+            sleep 5
           done
           if [ "$booted" != "1" ]; then
-            echo "--- emulator boot failed/timeout, log tail ---"
-            tail -60 emulator.log || true
-            exit 1
+            echo "Emulator boot timeout"; tail -60 emulator.log || true; exit 1
           fi
           echo "Emulator booted ✓"
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
 
+      - name: End-to-end verification (emulator)
+        if: steps.accel.outputs.kvm == 'yes'
+        run: bash ci/emulator-script.sh
+
       - name: Commit diagnostics on failure
         if: failure()
         run: |
+          set +e
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
-          git pull --rebase origin "$GITHUB_REF_NAME" || true
           mkdir -p dist/ci-logs
-          cp emulator.log dist/ci-logs/ 2>/dev/null || true
-          git add -f dist/ci-logs || true
-          git commit -m "[skip ci] emulator diagnostics" || true
-          git push origin HEAD:refs/heads/${GITHUB_REF_NAME} || true
-
-      - name: End-to-end verification
-        run: bash ci/emulator-script.sh
+          [ -f emulator.log ] && cp emulator.log dist/ci-logs/
+          echo "diagnostics at $(date -u +%FT%TZ)" > dist/ci-logs/README.txt
+          git add -f dist/ci-logs
+          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
+          git commit -m "[skip ci] emulator diagnostics"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && \
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          echo "diagnostics push failed after retries"
+          exit 0
 
       - name: Upload screenshots artifact
         if: always()
@@ -135,13 +139,3 @@ jobs:
           name: widget-screenshots
           path: dist/screenshots/*.png
           if-no-files-found: ignore
-
-      - name: Commit screenshots to the branch
-        if: success()
-        run: |
-          git config user.name "arena-bot"
-          git config user.email "arena@localhost"
-          git pull --rebase origin "$GITHUB_REF_NAME" || true
-          git add -f dist/screenshots
-          git commit -m "[skip ci] Add emulator verification screenshots" || echo "nothing to commit"
-          git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
