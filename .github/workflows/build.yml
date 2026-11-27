@@ -41,11 +41,15 @@ jobs:
           git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
 
+  # Heavy emulator verification: only on manual dispatch or commits tagged [emulator],
+  # so ordinary pushes stay fast and cheap.
   ui-verify:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, '[emulator]')
     runs-on: ubuntu-latest
-    needs: build
+    timeout-minutes: 55
     continue-on-error: true
-    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -59,16 +63,56 @@ jobs:
         with:
           name: 24h-activity-tracker-apk
 
-      - name: Emulator end-to-end verification
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_5
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash ci/emulator-script.sh
+      - name: Detect hardware acceleration
+        run: |
+          if [ -e /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM=yes" >> "$GITHUB_ENV"
+            echo "API=30" >> "$GITHUB_ENV"
+            echo "BOOT_TIMEOUT=600" >> "$GITHUB_ENV"
+          else
+            echo "KVM=no" >> "$GITHUB_ENV"
+            echo "API=26" >> "$GITHUB_ENV"
+            echo "BOOT_TIMEOUT=2400" >> "$GITHUB_ENV"
+            echo "No /dev/kvm — falling back to software emulation (slower boot)."
+          fi
+
+      - name: Install emulator + system image
+        run: |
+          SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" "emulator" "system-images;android-${API};default;x86_64" 2>&1 | tail -3
+
+      - name: Boot emulator
+        run: |
+          SDK=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd \
+            -n tracker-test -k "system-images;android-${API};default;x86_64" -d pixel_5 --force
+          if [ "$KVM" = "yes" ]; then ACCEL="-accel on"; else ACCEL="-accel off"; fi
+          "$SDK/emulator/emulator" -avd tracker-test \
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
+            $ACCEL > emulator.log 2>&1 &
+          echo "Booting with $ACCEL (timeout ${BOOT_TIMEOUT}s)…"
+          deadline=$(( $(date +%s) + BOOT_TIMEOUT ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            boot=$(adb wait-for-device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$boot" = "1" ]; then
+              echo "Emulator booted ✓"
+              break
+            fi
+            if ! pgrep -f "emulator.*tracker-test" > /dev/null; then
+              echo "Emulator process died:"; tail -30 emulator.log; exit 1
+            fi
+            sleep 10
+          done
+          boot=$(adb wait-for-device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+          [ "$boot" = "1" ] || { echo "Emulator boot timeout"; tail -30 emulator.log; exit 1; }
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+
+      - name: End-to-end verification
+        run: bash ci/emulator-script.sh
 
       - name: Upload screenshots artifact
         if: always()
