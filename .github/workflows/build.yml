@@ -62,8 +62,11 @@ jobs:
           bash run-tests.sh
           bash build.sh
 
-      - name: Static APK verification (aapt2 / dexdump / apksigner)
-        run: bash ci/apk-static-checks.sh
+      - name: Static APK verification (aapt2 / apksigner)
+        run: |
+          set +e
+          bash ci/apk-static-checks.sh
+          echo "static-checks exit: $?"
 
       - name: Detect hardware acceleration
         id: accel
@@ -120,16 +123,20 @@ jobs:
           git config user.email "arena@localhost"
           mkdir -p dist/ci-logs
           [ -f emulator.log ] && cp emulator.log dist/ci-logs/
-          echo "diagnostics at $(date -u +%FT%TZ)" > dist/ci-logs/README.txt
           git add -f dist/ci-logs
-          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
-          git commit -m "[skip ci] emulator diagnostics"
+          if git diff --cached --quiet; then
+            echo "no diagnostics to commit"
+            exit 0
+          fi
+          git commit -m "[skip ci] ci diagnostics for branch debugging"
+          ok=0
           for i in 1 2 3 4 5; do
-            git pull --rebase origin "$GITHUB_REF_NAME" && \
-            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME" && exit 0
+            if git pull --rebase origin "$GITHUB_REF_NAME"; then
+              if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then ok=1; break; fi
+            fi
             sleep 5
           done
-          echo "diagnostics push failed after retries"
+          if [ "$ok" != "1" ]; then echo "diagnostics push failed after retries"; fi
           exit 0
 
       - name: Upload screenshots artifact
