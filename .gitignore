@@ -1,0 +1,11 @@
+# Build outputs (the CI pipeline force-adds dist/ artifacts to deliver the APK)
+build/
+build-tests/
+dist/
+*.apk
+
+# IDE / OS noise
+.idea/
+*.iml
+local.properties
+.DS_Store

@@ -1,0 +1,88 @@
+name: Build and verify
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Engine tests (pure JVM)
+        run: bash run-tests.sh
+
+      - name: Build signed APK
+        run: bash build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 24h-activity-tracker-apk
+          path: dist/24h-activity-tracker.apk
+
+      - name: Commit APK to the branch (delivery under restricted network)
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "arena@localhost"
+          git add -f dist/24h-activity-tracker.apk
+          git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
+          git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
+
+  ui-verify:
+    runs-on: ubuntu-latest
+    needs: build
+    continue-on-error: true
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: 24h-activity-tracker-apk
+
+      - name: Emulator end-to-end verification
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash ci/emulator-script.sh
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-screenshots
+          path: dist/screenshots/*.png
+          if-no-files-found: ignore
+
+      - name: Commit screenshots to the branch
+        if: success()
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "arena@localhost"
+          git add -f dist/screenshots
+          git commit -m "[skip ci] Add emulator verification screenshots" || echo "nothing to commit"
+          git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
