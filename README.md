@@ -3,6 +3,9 @@
 A lightweight, fully offline Android app whose **product is an interactive home-screen widget**
 that tracks five daily activities inside a single 24-hour budget:
 
+![Widget design](docs/design-preview.png)
+
+
 | Activity | Icon        | Colour             | Daily limit |
 |----------|-------------|--------------------|-------------|
 | Walk     | Footprints  | Amber `#F5B942`    | 30 minutes  |
