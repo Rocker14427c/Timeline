@@ -63,11 +63,19 @@ The in-app screen shows the live widget render, designed-state previews and tap 
   waiting state, midnight reset, switching semantics, auto-fallback, User Left, day rollover,
   same-day/cross-midnight reboot recovery, double-count prevention, clock jumps, timezone
   correctness, formatting, and invariant fuzzing.
-- CI (`.github/workflows/build.yml`) runs those tests, builds and signature-verifies the APK,
-  then boots an Android 11 emulator and verifies the real product through adb: fresh install →
-  waiting → midnight start → selection → real-time accrual → switch preservation → Walk-limit
-  fallback → User Left lockout → next-day reset → **`adb reboot`** → downtime accounting and
-  resume. Screenshots of the actual widget render are committed under `dist/screenshots/`.
+- CI (`.github/workflows/build.yml`) on every push: runs the engine suite, builds and
+  signature-verifies the APK, then **statically verifies the shipped APK with the SDK's own
+  tools** (`ci/apk-static-checks.sh`): manifest integrity, min/target SDK, launcher activity,
+  `BOOT_COMPLETED` permission, the *absence* of `INTERNET` (fully offline), widget provider +
+  metadata, all 60+ widget view resources, all per-colour progress drawables, every
+  application class in `classes.dex`, and a valid signature. The freshly built APK is
+  committed back to this branch at `dist/24h-activity-tracker.apk`.
+- On KVM-capable runners (or via `[emulator]` in the commit message), CI additionally boots an
+  Android 11 emulator and verifies the real product end-to-end through adb
+  (`ci/emulator-script.sh`): fresh install → waiting → midnight start → selection → real-time
+  accrual → switch preservation → Walk-limit fallback → User Left lockout → next-day reset →
+  **`adb reboot`** → downtime accounting and resume, with screenshots of the actual widget
+  render committed under `dist/screenshots/`.
 
 ## Project layout
 
