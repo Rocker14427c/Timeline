@@ -37,6 +37,7 @@ jobs:
         run: |
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
           git add -f dist/24h-activity-tracker.apk
           git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
@@ -58,10 +59,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Download APK
-        uses: actions/download-artifact@v4
-        with:
-          name: 24h-activity-tracker-apk
+      - name: Build signed APK (in-job, avoids cross-job artifact flakes)
+        run: |
+          bash run-tests.sh
+          bash build.sh
 
       - name: Detect hardware acceleration
         run: |
@@ -127,6 +128,7 @@ jobs:
         run: |
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
           git add -f dist/screenshots
           git commit -m "[skip ci] Add emulator verification screenshots" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
