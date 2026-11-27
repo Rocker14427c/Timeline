@@ -90,27 +90,40 @@ jobs:
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd \
             -n tracker-test -k "system-images;android-${API};default;x86_64" -d pixel_5 --force
           if [ "$KVM" = "yes" ]; then ACCEL="-accel on"; else ACCEL="-accel off"; fi
-          "$SDK/emulator/emulator" -avd tracker-test \
+          echo "Booting with $ACCEL (timeout ${BOOT_TIMEOUT}s)…"
+          nohup "$SDK/emulator/emulator" -avd tracker-test \
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
             $ACCEL > emulator.log 2>&1 &
-          echo "Booting with $ACCEL (timeout ${BOOT_TIMEOUT}s)…"
+          sleep 20
+          echo "--- emulator.log head ---"; head -30 emulator.log || true
           deadline=$(( $(date +%s) + BOOT_TIMEOUT ))
+          booted=0
           while [ "$(date +%s)" -lt "$deadline" ]; do
-            boot=$(adb wait-for-device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
-            if [ "$boot" = "1" ]; then
-              echo "Emulator booted ✓"
-              break
-            fi
-            if ! pgrep -f "emulator.*tracker-test" > /dev/null; then
-              echo "Emulator process died:"; tail -30 emulator.log; exit 1
-            fi
+            boot=$(timeout 8 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$boot" = "1" ]; then booted=1; break; fi
             sleep 10
           done
-          boot=$(adb wait-for-device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
-          [ "$boot" = "1" ] || { echo "Emulator boot timeout"; tail -30 emulator.log; exit 1; }
+          if [ "$booted" != "1" ]; then
+            echo "--- emulator boot failed/timeout, log tail ---"
+            tail -60 emulator.log || true
+            exit 1
+          fi
+          echo "Emulator booted ✓"
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+
+      - name: Commit diagnostics on failure
+        if: failure()
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "arena@localhost"
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
+          mkdir -p dist/ci-logs
+          cp emulator.log dist/ci-logs/ 2>/dev/null || true
+          git add -f dist/ci-logs || true
+          git commit -m "[skip ci] emulator diagnostics" || true
+          git push origin HEAD:refs/heads/${GITHUB_REF_NAME} || true
 
       - name: End-to-end verification
         run: bash ci/emulator-script.sh
