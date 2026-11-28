@@ -14,6 +14,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -86,10 +87,20 @@ public class MainActivity extends Activity {
     Tracker.SyncOutcome o = Tracker.sync(this, false);
 
     State show = (previewMode >= 0) ? synthetic(previewMode) : o.state;
-    RemoteViews rv = WidgetRenderer.build(this, show);
+    RemoteViews rv = WidgetRenderer.build(this, show, true);
     View rendered = rv.apply(this, widgetFrame);
     widgetFrame.removeAllViews();
     widgetFrame.addView(rendered);
+
+    // Apply the real list-row RemoteViews inline (the on-device list binds via WidgetService).
+    if (rendered instanceof ViewGroup) {
+      LinearLayout host = findHost((ViewGroup) rendered);
+      if (host != null) {
+        for (int i = 0; i < TrackerEngine.COUNT; i++) {
+          host.addView(WidgetService.buildRow(this, show, i).apply(this, host));
+        }
+      }
+    }
 
     previewNote.setVisibility(previewMode >= 0 ? View.VISIBLE : View.GONE);
 
@@ -99,6 +110,20 @@ public class MainActivity extends Activity {
     boolean exactOk = Build.VERSION.SDK_INT < 31
         || ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms();
     alarmButton.setText(exactOk ? "Exact alarms ✓" : "Enable exact alarms");
+  }
+
+  private LinearLayout findHost(ViewGroup parent) {
+    for (int i = 0; i < parent.getChildCount(); i++) {
+      View ch = parent.getChildAt(i);
+      if (ch.getId() == R.id.preview_row_host && ch instanceof LinearLayout) {
+        return (LinearLayout) ch;
+      }
+      if (ch instanceof ViewGroup) {
+        LinearLayout found = findHost((ViewGroup) ch);
+        if (found != null) return found;
+      }
+    }
+    return null;
   }
 
   private String describe(State s) {
@@ -272,6 +297,15 @@ public class MainActivity extends Activity {
     });
     buttons.addView(alarmButton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
+    Button battery = styledButton("Battery ✓");
+    battery.setOnClickListener(new View.OnClickListener() {
+      @Override
+      public void onClick(View v) {
+        handleBatteryButton();
+      }
+    });
+    buttons.addView(battery, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
     TextView help = new TextView(this);
     help.setText("How it works\n"
         + "• Long-press your home screen → Widgets → 24H Tracker → drag the 4×4 widget out.\n"
@@ -301,6 +335,24 @@ public class MainActivity extends Activity {
       }
     }
     Toast.makeText(this, "Exact alarms are enabled ✓", Toast.LENGTH_SHORT).show();
+  }
+
+  /** Asks the system to exempt the tracker from battery optimization (OEM kills). */
+  private void handleBatteryButton() {
+    try {
+      android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+      if (Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(getPackageName())) {
+        Toast.makeText(this, "Already exempt from battery optimization ✓", Toast.LENGTH_SHORT).show();
+        return;
+      }
+      Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+          Uri.parse("package:" + getPackageName()));
+      startActivity(i);
+    } catch (Exception e) {
+      Toast.makeText(this,
+          "Open Settings → Apps → 24H Tracker → Battery → Unrestricted for best reliability.",
+          Toast.LENGTH_LONG).show();
+    }
   }
 
   private Button styledButton(String text) {

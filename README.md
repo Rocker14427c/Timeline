@@ -17,17 +17,20 @@ that tracks five daily activities inside a single 24-hour budget:
 The five limits total **exactly 24 hours**. Deep charcoal widget body (`#151923`), glass-like
 rows, rounded progress bars whose fill always matches the activity colour, a glowing ring plus
 `ACTIVE` pill on the running activity, check badges on completed ones, and a locked appearance
-during waiting / user-left states. All five rows stay visible at practical (4×4) widget sizes.
+during waiting / user-left states. The rows live in a scrollable list: all five fit a standard
+4×4 placement, and smaller placements scroll up-down so **no activity is ever hidden**.
 
 ## Getting the APK
 
-- **GitHub Actions (recommended):** every push builds `dist/24h-activity-tracker.apk` —
-  download it from the run's *Artifacts* section, or from the `dist/` folder on this branch.
+- **GitHub Releases:** grab the latest APK from the [Releases](../../releases) section.
+- **Repo:** every push builds `dist/24h-activity-tracker.apk` on this branch.
 - **Local:** `bash build.sh` (needs Android SDK with build-tools + a platform, JDK 8+, `zip`).
 
 Install: `adb install -r 24h-activity-tracker.apk` (or sideload the file), then add the widget:
 **long-press home screen → Widgets → 24H Tracker → drag the 4×4 widget out**.
-The in-app screen shows the live widget render, designed-state previews and tap simulation.
+The in-app screen shows the live widget render, designed-state previews and tap simulation,
+plus one-top buttons for *exact alarms* and *battery exemption* (both recommended on
+aggressive phones — see Troubleshooting below).
 
 ## Behaviour contract (as implemented and verified)
 
@@ -48,14 +51,40 @@ The in-app screen shows the live widget render, designed-state previews and tap 
   downtime at 00:00 across the two days' Other budgets, and the new day still starts with
   Sleep. Ordinary app closure, swipe-away and screen-off are *not* reboots — tracking simply
   continues (accounting is timestamp-based, not tick-based).
-- **Refresh.** A minute-aligned exact alarm (~60 s) settles and repaints. Repaints are skipped
-  while the screen is off (unless a state transition happened) for battery efficiency.
-  Deep Doze may stretch one update to a ~9-minute system window; the accounting stays exact
-  regardless, because every settle recomputes real elapsed time from wall-clock anchors.
-- **Reliability.** One SharedPreferences file committed synchronously on every event; reboot
-  detection is redundant (BOOT_COMPLETED broadcast **and** a monotonic-clock-reset check, so a
-  missed broadcast still recovers); limits can never be exceeded; two activities can never run
-  simultaneously (verified by a randomized fuzz simulation of 80,000+ operations).
+- **Refresh.** A minute-aligned exact alarm (~60 s, locked to the phone's wall-clock minute
+  boundaries) settles and repaints. Repaints are skipped while the screen is off (unless a
+  state transition happened) for battery efficiency. Deep Doze may stretch one update to a
+  ~9-minute system window; the accounting stays exact regardless, because every settle
+  recomputes real elapsed time from wall-clock anchors.
+- **The widget cannot go stale.** Updates are driven by three *independent* mechanisms, each
+  of which alone recovers the full state on its next fire — so a midnight reset or a minute
+  refresh never depends on a single alarm chain surviving:
+  1. the exact minute chain, **re-armed before any rendering** so a rendering failure can
+     never kill it;
+  2. a self-perpetuating inexact repeating catch-all alarm that never needs re-arming and
+     re-establishes the exact chain whenever it fires;
+  3. system-driven updates: the launcher's own `updatePeriodMillis` cycle, plus
+     `DATE_CHANGED` / `TIME_SET` / `TIMEZONE_CHANGED` / `BOOT_COMPLETED` broadcasts — the
+     date-flip broadcast fires the 00:00 reset at midnight even if every alarm was lost.
+- **Reliability.** State is committed synchronously to two mirrored preference files on every
+  event (a corrupted primary file falls back to the mirror instead of resetting your day);
+  reboot detection is redundant (BOOT_COMPLETED broadcast **and** a monotonic-clock-reset
+  check, so a missed broadcast still recovers); limits can never be exceeded; two activities
+  can never run simultaneously (verified by a randomized fuzz simulation of 80,000+
+  operations).
+
+## Troubleshooting (real-world phones)
+
+- **Battery:** open the app once and tap *Battery ✓* so the system exempts the tracker from
+  battery optimization. On MIUI/OneUI/OxygenOS also allow *autostart* and set the app to
+  *No battery restrictions* — otherwise the OS may silently stop minute updates.
+- **Exact alarms:** Android 12+ may ask for the *Alarms & reminders* permission — the app's
+  *Exact alarms* button opens that dialog. Without it the widget still refreshes, just with a
+  less precise cadence under Doze.
+- **Force-stopping the app** (or an OEM "cleaner" doing it) stops all alarms and broadcasts
+  until you open the app again — this is an Android platform rule that no widget can bypass.
+  Normal swiping away or closing the app is *fine*: tracking continues and the widget keeps
+  updating.
 
 ## Verification
 
@@ -66,10 +95,11 @@ The in-app screen shows the live widget render, designed-state previews and tap 
 - CI (`.github/workflows/build.yml`) on every push: runs the engine suite, builds and
   signature-verifies the APK, then **statically verifies the shipped APK with the SDK's own
   tools** (`ci/apk-static-checks.sh`): manifest integrity, min/target SDK, launcher activity,
-  `BOOT_COMPLETED` permission, the *absence* of `INTERNET` (fully offline), widget provider +
-  metadata, all 60+ widget view resources, all per-colour progress drawables, every
-  application class in `classes.dex`, and a valid signature. The freshly built APK is
-  committed back to this branch at `dist/24h-activity-tracker.apk`.
+  permissions (incl. the *absence* of `INTERNET` — fully offline), the widget provider, the
+  scrollable list service and the system-event receiver, widget metadata, all widget view
+  resources, per-colour drawables, every application class in `classes.dex`, and a valid
+  signature. The freshly built APK is committed back to this branch at
+  `dist/24h-activity-tracker.apk` and attached to GitHub Releases.
 - On KVM-capable runners (or via `[emulator]` in the commit message), CI additionally boots an
   Android 11 emulator and verifies the real product end-to-end through adb
   (`ci/emulator-script.sh`): fresh install → waiting → midnight start → selection → real-time
@@ -83,14 +113,14 @@ The in-app screen shows the live widget render, designed-state previews and tap 
 app/src/main/java/com/timeline24/tracker/
   core/TrackerEngine.java   ← pure state machine (no Android imports)
   core/Fmt.java             ← "5h 20m / 15h", "9h 40m remaining", "Starts in 08h 25m"
-  Tracker.java              ← persistence, settlement, alarm scheduling
-  WidgetRenderer.java       ← RemoteViews for every designed state
+  Tracker.java              ← persistence (mirrored), settlement, layered alarm scheduling
+  WidgetRenderer.java       ← root RemoteViews: header, banner, scrollable list
+  WidgetService.java        ← list factory: settles, binds the five rows, fill-in taps
   MainWidgetProvider.java   ← widget provider (updates, timezone changes)
   TickReceiver.java         ← minute tick (signature-guarded)
   TapReceiver.java          ← widget tap handling (not exported)
-  BootReceiver.java         ← BOOT_COMPLETED / ACTION_SHUTDOWN recovery
+  SystemEventsReceiver.java ← boot/shutdown/date-change/time-set recovery net
   MainActivity.java         ← live preview, designed-state previews, tap simulation
-app/src/main/res/           ← widget layout, per-activity drawables (tools/gen-drawables.sh)
 tools/tests/EngineTest.java ← JVM test suite
 ci/emulator-script.sh       ← end-to-end adb verification on an emulator
 build.sh / run-tests.sh     ← toolchain scripts (raw aapt2/javac/d8/apksigner, no Gradle)

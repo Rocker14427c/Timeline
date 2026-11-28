@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget root: header, state banner and the scrollable activity list.
+     The five rows fit a 4×4 placement; smaller placements scroll. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/bg_widget"
-    android:padding="10dp">
+    android:padding="8dp">
 
     <!-- Header -->
     <LinearLayout
@@ -16,8 +18,8 @@
 
         <TextView
             android:id="@+id/header_dot"
-            android:layout_width="7dp"
-            android:layout_height="7dp"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
             android:text=""
             android:background="@drawable/dot_grey" />
 
@@ -25,9 +27,9 @@
             android:id="@+id/header_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="7dp"
+            android:layout_marginStart="6dp"
             android:text="@string/widget_title"
-            android:textSize="10dp"
+            android:textSize="9dp"
             android:textColor="#AEB9CE"
             android:letterSpacing="0.14"
             android:fontFamily="sans-serif-medium" />
@@ -43,7 +45,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text=""
-            android:textSize="10dp"
+            android:textSize="9dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium" />
@@ -56,12 +58,12 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="5dp"
         android:background="@drawable/bg_banner"
-        android:paddingStart="11dp"
-        android:paddingEnd="11dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
         android:visibility="gone">
 
         <TextView
@@ -69,7 +71,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Starts at 00:00"
-            android:textSize="11dp"
+            android:textSize="10dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium" />
@@ -85,673 +87,40 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Starts in 08h 25m"
-            android:textSize="11dp"
+            android:textSize="10dp"
             android:maxLines="1"
             android:ellipsize="end" />
     </LinearLayout>
 
-    <!-- ══════════════════ Row 1 · Walk ══════════════════ -->
-    <LinearLayout
-        android:id="@+id/row_walk"
+    <!-- Scrollable activity rows -->
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="4dp"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:scrollbars="vertical"
+        android:cacheColorHint="#00000000"
+        android:listSelector="@android:color/transparent" />
+
+    <TextView
+        android:id="@+id/list_loading"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_row"
-        android:paddingStart="9dp"
-        android:paddingEnd="11dp"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp">
+        android:gravity="center"
+        android:padding="10dp"
+        android:text="Loading…"
+        android:textSize="11dp"
+        android:textColor="@color/text_secondary"
+        android:visibility="gone" />
 
-        <FrameLayout
-            android:id="@+id/iconbtn_walk"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <ImageView
-                android:id="@+id/glow_walk"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_walk_glow"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/icbg_walk"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_walk" />
-
-            <ImageView
-                android:id="@+id/ico_walk"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:padding="9dp"
-                android:src="@drawable/ic_walk" />
-
-            <ImageView
-                android:id="@+id/badge_walk"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_gravity="bottom|end"
-                android:src="@drawable/ic_badge"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="6dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/name_walk"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Walk"
-                    android:textSize="12dp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <TextView
-                    android:id="@+id/pill_walk"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/status_active"
-                    android:textSize="8dp"
-                    android:textColor="@color/walk"
-                    android:letterSpacing="0.08"
-                    android:background="@drawable/pill_walk"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:visibility="gone"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-
-            <ProgressBar
-                android:id="@+id/bar_walk"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:max="1000"
-                android:progress="0"
-                android:indeterminate="false"
-                android:progressDrawable="@drawable/bar_walk" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextView
-                android:id="@+id/used_walk"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0m / 30m"
-                android:textSize="11dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/rem_walk"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="30m remaining"
-                android:textSize="10dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- ══════════════════ Row 2 · Study ══════════════════ -->
+    <!-- Inline host used only by the in-app live preview (hidden on the real widget). -->
     <LinearLayout
-        android:id="@+id/row_study"
+        android:id="@+id/preview_row_host"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_row"
-        android:paddingStart="9dp"
-        android:paddingEnd="11dp"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp">
-
-        <FrameLayout
-            android:id="@+id/iconbtn_study"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <ImageView
-                android:id="@+id/glow_study"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_study_glow"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/icbg_study"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_study" />
-
-            <ImageView
-                android:id="@+id/ico_study"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:padding="9dp"
-                android:src="@drawable/ic_study" />
-
-            <ImageView
-                android:id="@+id/badge_study"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_gravity="bottom|end"
-                android:src="@drawable/ic_badge"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="6dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/name_study"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Study"
-                    android:textSize="12dp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <TextView
-                    android:id="@+id/pill_study"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/status_active"
-                    android:textSize="8dp"
-                    android:textColor="@color/study"
-                    android:letterSpacing="0.08"
-                    android:background="@drawable/pill_study"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:visibility="gone"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-
-            <ProgressBar
-                android:id="@+id/bar_study"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:max="1000"
-                android:progress="0"
-                android:indeterminate="false"
-                android:progressDrawable="@drawable/bar_study" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextView
-                android:id="@+id/used_study"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0m / 15h"
-                android:textSize="11dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/rem_study"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="15h remaining"
-                android:textSize="10dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- ══════════════════ Row 3 · Eat ══════════════════ -->
-    <LinearLayout
-        android:id="@+id/row_eat"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_row"
-        android:paddingStart="9dp"
-        android:paddingEnd="11dp"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp">
-
-        <FrameLayout
-            android:id="@+id/iconbtn_eat"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <ImageView
-                android:id="@+id/glow_eat"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_eat_glow"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/icbg_eat"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_eat" />
-
-            <ImageView
-                android:id="@+id/ico_eat"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:padding="9dp"
-                android:src="@drawable/ic_eat" />
-
-            <ImageView
-                android:id="@+id/badge_eat"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_gravity="bottom|end"
-                android:src="@drawable/ic_badge"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="6dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/name_eat"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Eat"
-                    android:textSize="12dp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <TextView
-                    android:id="@+id/pill_eat"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/status_active"
-                    android:textSize="8dp"
-                    android:textColor="@color/eat"
-                    android:letterSpacing="0.08"
-                    android:background="@drawable/pill_eat"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:visibility="gone"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-
-            <ProgressBar
-                android:id="@+id/bar_eat"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:max="1000"
-                android:progress="0"
-                android:indeterminate="false"
-                android:progressDrawable="@drawable/bar_eat" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextView
-                android:id="@+id/used_eat"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0m / 30m"
-                android:textSize="11dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/rem_eat"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="30m remaining"
-                android:textSize="10dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- ══════════════════ Row 4 · Sleep ══════════════════ -->
-    <LinearLayout
-        android:id="@+id/row_sleep"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_row"
-        android:paddingStart="9dp"
-        android:paddingEnd="11dp"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp">
-
-        <FrameLayout
-            android:id="@+id/iconbtn_sleep"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <ImageView
-                android:id="@+id/glow_sleep"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_sleep_glow"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/icbg_sleep"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_sleep" />
-
-            <ImageView
-                android:id="@+id/ico_sleep"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:padding="9dp"
-                android:src="@drawable/ic_sleep" />
-
-            <ImageView
-                android:id="@+id/badge_sleep"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_gravity="bottom|end"
-                android:src="@drawable/ic_badge"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="6dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/name_sleep"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Sleep"
-                    android:textSize="12dp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <TextView
-                    android:id="@+id/pill_sleep"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/status_active"
-                    android:textSize="8dp"
-                    android:textColor="@color/sleep"
-                    android:letterSpacing="0.08"
-                    android:background="@drawable/pill_sleep"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:visibility="gone"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-
-            <ProgressBar
-                android:id="@+id/bar_sleep"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:max="1000"
-                android:progress="0"
-                android:indeterminate="false"
-                android:progressDrawable="@drawable/bar_sleep" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextView
-                android:id="@+id/used_sleep"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0m / 6h"
-                android:textSize="11dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/rem_sleep"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="6h remaining"
-                android:textSize="10dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- ══════════════════ Row 5 · Other ══════════════════ -->
-    <LinearLayout
-        android:id="@+id/row_other"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/bg_row"
-        android:paddingStart="9dp"
-        android:paddingEnd="11dp"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp">
-
-        <FrameLayout
-            android:id="@+id/iconbtn_other"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
-
-            <ImageView
-                android:id="@+id/glow_other"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_other_glow"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/icbg_other"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:background="@drawable/icbg_other" />
-
-            <ImageView
-                android:id="@+id/ico_other"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="center"
-                android:padding="9dp"
-                android:src="@drawable/ic_other" />
-
-            <ImageView
-                android:id="@+id/badge_other"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_gravity="bottom|end"
-                android:src="@drawable/ic_badge"
-                android:visibility="gone" />
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="6dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:id="@+id/name_other"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Other"
-                    android:textSize="12dp"
-                    android:fontFamily="sans-serif-medium" />
-
-                <TextView
-                    android:id="@+id/pill_other"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/status_active"
-                    android:textSize="8dp"
-                    android:textColor="@color/other"
-                    android:letterSpacing="0.08"
-                    android:background="@drawable/pill_other"
-                    android:paddingStart="5dp"
-                    android:paddingEnd="5dp"
-                    android:paddingTop="2dp"
-                    android:paddingBottom="2dp"
-                    android:visibility="gone"
-                    android:fontFamily="sans-serif-medium" />
-            </LinearLayout>
-
-            <ProgressBar
-                android:id="@+id/bar_other"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="6dp"
-                android:max="1000"
-                android:progress="0"
-                android:indeterminate="false"
-                android:progressDrawable="@drawable/bar_other" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <TextView
-                android:id="@+id/used_other"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0m / 2h"
-                android:textSize="11dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:id="@+id/rem_other"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="2h remaining"
-                android:textSize="10dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
-    </LinearLayout>
+        android:orientation="vertical"
+        android:visibility="gone" />
 </LinearLayout>

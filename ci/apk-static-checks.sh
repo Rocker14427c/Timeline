@@ -20,6 +20,8 @@ bad()  { echo "FAIL: $1" | tee -a "$LOG"; fails=$((fails+1)); }
 
 BADGE=$( "$BT/aapt2" dump badging "$APK" 2>&1 )
 RES=$( "$BT/aapt2" dump resources "$APK" 2>&1 )
+MAN=$( "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" 2>&1 )
+WIDGET_XML=$( "$BT/aapt2" dump xmltree --file res/xml/widget_info.xml "$APK" 2>&1 )
 DEX=$( unzip -p "$APK" classes.dex | strings )
 SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
 
@@ -30,14 +32,21 @@ SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
   echo "=== aapt2 dump resources (id/drawable/layout/xml only) ==="
   echo "$RES" | grep -E "com\.timeline24\.tracker:(id|drawable|layout|xml)/" || true
   echo
+  echo "=== AndroidManifest components ==="
+  echo "$MAN" | grep -E "activity|service|receiver|permission" || true
+  echo
+  echo "=== widget_info.xml ==="
+  echo "$WIDGET_XML"
+  echo
   echo "=== apksigner verify ==="
   echo "$SIG"
 } >> "$LOG" 2>&1
 
-# Package, SDK levels
+# Package, SDK levels, version
 echo "$BADGE" | grep -q "name='com.timeline24.tracker'" && ok "package name" || bad "package name"
 echo "$BADGE" | grep -q "sdkVersion:'26'" && ok "minSdk 26" || bad "minSdk 26"
 echo "$BADGE" | grep -q "targetSdkVersion:'34'" && ok "targetSdk 34" || bad "targetSdk 34"
+echo "$BADGE" | grep -qE "versionCode:'[0-9]+'" && ok "versionCode present" || bad "versionCode present"
 
 # Launchable activity
 echo "$BADGE" | grep -q "launchable-activity" \
@@ -53,45 +62,47 @@ else
   ok "no INTERNET permission (fully offline)"
 fi
 
-# Widget provider registered
-echo "$BADGE" | grep -q "MainWidgetProvider" \
+# Widget provider, list service and system-event receiver registered in the manifest
+echo "$MAN" | grep -q "com.timeline24.tracker.MainWidgetProvider" \
   && ok "widget provider registered" || bad "widget provider registered"
+echo "$MAN" | grep -q "com.timeline24.tracker.WidgetService" \
+  && ok "list RemoteViewsService registered" || bad "list RemoteViewsService registered"
+echo "$MAN" | grep -q "android.permission.BIND_REMOTEVIEWS" \
+  && ok "service guarded by BIND_REMOTEVIEWS" || bad "service guarded by BIND_REMOTEVIEWS"
+echo "$MAN" | grep -q "com.timeline24.tracker.SystemEventsReceiver" \
+  && ok "system events receiver registered" || bad "system events receiver registered"
+echo "$MAN" | grep -q "android.intent.action.DATE_CHANGED" \
+  && ok "DATE_CHANGED (midnight safety net) declared" || bad "DATE_CHANGED declared"
+echo "$MAN" | grep -q "android.intent.action.TIME_SET" \
+  && ok "TIME_SET declared" || bad "TIME_SET declared"
+
+# Widget metadata
+echo "$RES" | grep -q "xml/widget_info" && ok "widget_info packaged" || bad "widget_info packaged"
+echo "$WIDGET_XML" | grep -q "initialLayout" && ok "widget initialLayout" || bad "widget initialLayout"
+echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget minWidth"
+echo "$WIDGET_XML" | grep -q "1800000" && ok "updatePeriodMillis safety net armed" || bad "updatePeriodMillis"
 
 # Every widget view id compiled into resources
-for id in row_walk row_study row_eat row_sleep row_other \
-          iconbtn_walk iconbtn_study iconbtn_eat iconbtn_sleep iconbtn_other \
-          glow_walk glow_study glow_eat glow_sleep glow_other \
-          icbg_walk icbg_study icbg_eat icbg_sleep icbg_other \
-          ico_walk ico_study ico_eat ico_sleep ico_other \
-          badge_walk badge_study badge_eat badge_sleep badge_other \
-          name_walk name_study name_eat name_sleep name_other \
-          pill_walk pill_study pill_eat pill_sleep pill_other \
-          bar_walk bar_study bar_eat bar_sleep bar_other \
-          used_walk used_study used_eat used_sleep used_other \
-          rem_walk rem_study rem_eat rem_sleep rem_other \
-          header_dot header_status banner banner_left banner_right; do
+for id in header_dot header_status banner banner_left banner_right \
+          list list_loading preview_row_host \
+          item_root row_card iconbtn glow icbg ico badge name pill used rem \
+          bar_walk bar_study bar_eat bar_sleep bar_other; do
   echo "$RES" | grep -q "id/$id" && ok "resource id $id" || bad "resource id $id missing"
 done
 
-# Widget metadata xml packaged with required attributes
-echo "$RES" | grep -q "xml/widget_info" \
-  && ok "widget_info packaged" || bad "widget_info packaged"
-WIDGET_XML=$( "$BT/aapt2" dump xmltree --file res/xml/widget_info.xml "$APK" 2>&1 )
-echo "$WIDGET_XML" | grep -q "initialLayout" && ok "widget initialLayout" || bad "widget initialLayout"
-echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget minWidth"
-
-# Five per-colour progress bars + five icon glyphs packaged
+# Layouts and per-colour resources
+for l in widget_root widget_row widget_preview; do
+  echo "$RES" | grep -q "layout/$l" && ok "layout $l" || bad "layout $l"
+done
 for c in walk study eat sleep other; do
   echo "$RES" | grep -q "drawable/bar_$c" && ok "drawable bar_$c" || bad "drawable bar_$c"
   echo "$RES" | grep -q "drawable/ic_$c" && ok "drawable ic_$c" || bad "drawable ic_$c"
+  echo "$RES" | grep -q "drawable/icbg_${c}_glow" && ok "drawable icbg_${c}_glow" || bad "drawable icbg_${c}_glow"
 done
 
-# Widget layout present
-echo "$RES" | grep -q "layout/widget_root" && ok "layout widget_root" || bad "layout widget_root"
-
 # Every application class landed in classes.dex
-for cls in TrackerEngine Fmt Tracker WidgetRenderer MainWidgetProvider \
-           TickReceiver TapReceiver BootReceiver MainActivity; do
+for cls in TrackerEngine Fmt Tracker WidgetRenderer WidgetService MainWidgetProvider \
+           TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done
