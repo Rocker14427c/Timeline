@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Coffee / tea break: cup with handle and saucer. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4 7h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V7zm12 1.5h1.5a2.5 2.5 0 0 1 0 5H16v-2h1.5a.5.5 0 0 0 0-1H16v-2zM3 20h14v-1.6H3V20z" />
+</vector>

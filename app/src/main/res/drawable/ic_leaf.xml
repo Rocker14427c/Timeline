@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Rest / outdoors / plants: leaf. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20 4C10 4 4.6 9 4.6 15a4.4 4.4 0 0 0 4.4 4.4C15 19.4 20 14 20 4zM6.5 18.5c3-5 7-9.4 12.4-12.4C16 10.6 12 15.4 6.5 18.5z" />
+</vector>

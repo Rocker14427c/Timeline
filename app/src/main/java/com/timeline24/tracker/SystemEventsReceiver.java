@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import com.timeline24.tracker.core.Plan;
 import com.timeline24.tracker.core.TrackerEngine;
 import com.timeline24.tracker.core.TrackerEngine.State;
 
@@ -36,8 +37,10 @@ public class SystemEventsReceiver extends BroadcastReceiver {
     } else if (Intent.ACTION_SHUTDOWN.equals(action)) {
       // Best effort: shrink the untracked window to start at the actual shutdown.
       State s = Tracker.load(context);
+      Plan plan = Tracker.loadPlan(context);
       if (s != null) {
-        TrackerEngine.settle(s, System.currentTimeMillis(), false, TimeZone.getDefault());
+        TrackerEngine.settle(s, plan, System.currentTimeMillis(), false,
+            TimeZone.getDefault());
         s.lastSettleElapsed = android.os.SystemClock.elapsedRealtime();
         Tracker.persist(context, s);
       }

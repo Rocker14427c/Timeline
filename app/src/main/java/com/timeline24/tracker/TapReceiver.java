@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-import com.timeline24.tracker.core.TrackerEngine;
+import com.timeline24.tracker.core.Plan;
 
 /**
  * Handles taps on the widget's activity icons. Not exported: only our own
@@ -20,7 +20,8 @@ public class TapReceiver extends BroadcastReceiver {
       return;
     }
     int id = intent.getIntExtra("id", -1);
-    if (id >= 0 && id < TrackerEngine.COUNT) {
+    Plan plan = Tracker.loadPlan(context);
+    if (id >= 0 && id < plan.count()) {
       Tracker.onSelect(context, id);
     }
   }

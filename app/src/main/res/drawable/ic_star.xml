@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Star: favourite / deep work. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.9 5.8 21.1 7 14.2l-5-4.9 6.9-1L12 2z" />
+</vector>

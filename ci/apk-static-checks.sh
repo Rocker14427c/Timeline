@@ -97,6 +97,14 @@ for id in header_root header_dot header_title header_status header_refresh banne
   echo "$RES" | grep -q "id/$id" && ok "resource id $id" || bad "resource id $id missing"
 done
 
+# Customisation icons and completion-state drawables
+for d in ic_briefcase ic_book ic_coffee ic_music ic_dumbbell ic_drop ic_heart ic_star ic_leaf ic_phone \
+         icbg_walk_glow icbg_study_glow icbg_eat_glow icbg_sleep_glow icbg_other_glow \
+         icbg_walk_done icbg_study_done icbg_eat_done icbg_sleep_done icbg_other_done icbg_locked \
+         pill_walk pill_study pill_eat pill_sleep pill_other; do
+  echo "$RES" | grep -q "drawable/$d" && ok "drawable $d" || bad "drawable $d missing"
+done
+
 # Layouts and per-colour resources
 for l in widget_root widget_row widget_preview; do
   echo "$RES" | grep -q "layout/$l" && ok "layout $l" || bad "layout $l"
@@ -109,8 +117,12 @@ done
 echo "$RES" | grep -q "drawable/ic_refresh" && ok "drawable ic_refresh" || bad "drawable ic_refresh missing"
 
 # Every application class landed in classes.dex
-for cls in TrackerEngine Fmt Tracker WidgetRenderer WidgetService MainWidgetProvider \
-           TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
+for cls in Plan TrackerEngine Fmt; do
+  echo "$DEX" | grep -q "Lcom/timeline24/tracker/core/$cls;" \
+    && ok "class core.$cls in dex" || bad "class core.$cls missing from dex"
+done
+for cls in Tracker WidgetRenderer WidgetService MainWidgetProvider \
+           TickReceiver TapReceiver SystemEventsReceiver MainActivity CustomiseActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done

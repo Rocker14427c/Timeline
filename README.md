@@ -1,7 +1,8 @@
 # 24-Hour Activity Tracker — Premium Android Widget
 
 A lightweight, fully offline Android app whose **product is an interactive home-screen widget**
-that tracks five daily activities inside a single 24-hour budget:
+that tracks your daily activities inside a single 24-hour budget — five shipped as sensible
+defaults, **every one of them (and the total structure itself) fully customisable in-app**:
 
 ![Widget design](docs/design-preview.png)
 
@@ -14,7 +15,8 @@ that tracks five daily activities inside a single 24-hour budget:
 | Sleep    | Moon        | Lavender `#A78BFA` | 6 hours     |
 | Other    | Three dots  | Slate grey `#94A3B8`| 2 hours    |
 
-The five limits total **exactly 24 hours**. Deep charcoal widget body (`#151923`), glass-like
+The five limits total **exactly 24 hours**. These are the *shipped defaults* — nothing about
+them is fixed (see [Customisation](#customisation)). Deep charcoal widget body (`#151923`), glass-like
 rows, rounded progress bars whose fill always matches the activity colour, a glowing ring plus
 `ACTIVE` pill on the running activity, check badges on completed ones, and a locked appearance
 during waiting / user-left states. The rows live in a scrollable list: all five fit a standard
@@ -29,8 +31,28 @@ during waiting / user-left states. The rows live in a scrollable list: all five 
 Install: `adb install -r 24h-activity-tracker.apk` (or sideload the file), then add the widget:
 **long-press home screen → Widgets → 24H Tracker → drag the 4×4 widget out**.
 The in-app screen shows the live widget render, designed-state previews and tap simulation,
-plus a one-top button for *battery exemption* (recommended on aggressive phones — see
+a *✎ Customise tasks, budgets & day start* button for the customisation screen, and a
+one-top button for *battery exemption* (recommended on aggressive phones — see
 Troubleshooting below). No alarm permission of any kind is requested or used.
+
+## Customisation
+
+Open the app → **Customise tasks**. Everything about the tracker is editable, and the changes
+take effect **immediately — even while a task is running** (the running timer keeps its
+progress; consumed time is keyed by task id):
+
+- rename any task, swap its icon (15 glyphs) or its colour;
+- per-task time budget via hour/minute pickers or −/+15-minute steppers;
+- **add tasks** (up to 12) and **delete tasks**;
+- move the **day start** (default 00:00) to any local time — reset, rollover and the
+  midnight alarm all follow it;
+- **↺ Shipped defaults** restores the complete shipped setup in one tap (the five tasks and
+  their exact budgets, 00:00 day start, icons, colours, names); today's progress is kept.
+
+**The 24-hour rule is absolute.** Raising a task's budget borrows time from another task's
+*remaining* budget (you pick the donor) — time is never created. Lowering a task returns time
+to that donor. Time already spent today can never be taken back. Add/delete are funded from /
+donated to the catch-all task, so the day always totals exactly 24 h.
 
 ## Behaviour contract (as implemented and verified)
 
@@ -42,6 +64,8 @@ Troubleshooting below). No alarm permission of any kind is requested or used.
   resumes from its own progress. When Other reaches its 2-hour limit the day ends:
   **User Left ❌** — all timers stop, all buttons are disabled, everything stays locked until
   midnight, even if other activities still have unused time.
+- **Shipped defaults (out of the box).** The table above is what the app tracks before any
+  customisation, with auto-start at 00:00 and Sleep starting the day.
 - **First install.** Installed mid-day, the widget waits: *Starts at 00:00*, a live countdown
   (*Starts in 08h 25m*), zeroed bars and disabled icons. At 00:00 all bars reset, all buttons
   enable and **Sleep starts from zero** — on every new day, including after User Left.
@@ -92,7 +116,8 @@ Troubleshooting below). No alarm permission of any kind is requested or used.
 
 ## Verification
 
-- `bash run-tests.sh` — 1.1 million assertions in a pure-JVM suite covering every rule:
+- `bash run-tests.sh` — 2.2 million assertions in a pure-JVM suite covering every rule,
+  for the shipped plan and for custom plans (including repair of corrupt stored plans):
   waiting state, midnight reset, switching semantics, auto-fallback, User Left, day rollover,
   same-day/cross-midnight reboot recovery, double-count prevention, clock jumps, timezone
   correctness, formatting, and invariant fuzzing.
@@ -116,6 +141,7 @@ Troubleshooting below). No alarm permission of any kind is requested or used.
 ```
 app/src/main/java/com/timeline24/tracker/
   core/TrackerEngine.java   ← pure state machine (no Android imports)
+  core/Plan.java            ← immutable, validated task plan (shipped defaults live here)
   core/Fmt.java             ← "5h 20m / 15h", "9h 40m remaining", "Starts in 08h 25m"
   Tracker.java              ← persistence (mirrored), settlement, permission-free refresh drivers
   WidgetRenderer.java       ← root RemoteViews: header, banner, scrollable list
@@ -125,6 +151,7 @@ app/src/main/java/com/timeline24/tracker/
   TapReceiver.java          ← widget tap handling (not exported)
   SystemEventsReceiver.java ← boot/shutdown/date-change/time-set recovery net
   MainActivity.java         ← live preview, designed-state previews, tap simulation
+  CustomiseActivity.java    ← the in-app customisation screen (all settings live here)
 tools/tests/EngineTest.java ← JVM test suite
 ci/emulator-script.sh       ← end-to-end adb verification on an emulator
 build.sh / run-tests.sh     ← toolchain scripts (raw aapt2/javac/d8/apksigner, no Gradle)

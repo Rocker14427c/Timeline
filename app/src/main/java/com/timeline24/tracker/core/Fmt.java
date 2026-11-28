@@ -39,4 +39,24 @@ public final class Fmt {
     long m = (deltaMs % HOUR) / MINUTE;
     return String.format(Locale.US, "Starts in %02dh %02dm", h, m);
   }
+
+  /** "5:58:14" (H:MM:SS, hour not zero-padded) — the widget header clock. */
+  public static String hms(long ms) {
+    if (ms < 0) ms = 0;
+    long total = ms / 1000L;
+    long h = total / 3600L;
+    long m = (total % 3600L) / 60L;
+    long s = total % 60L;
+    if (h > 0L) {
+      return String.format(Locale.US, "%d:%02d:%02d", h, m, s);
+    }
+    return String.format(Locale.US, "%02d:%02d", m, s);
+  }
+
+  /** Boundary minute (0..1439) → "00:00" / "06:30". */
+  public static String minuteOfDay(int minute) {
+    if (minute < 0) minute = 0;
+    if (minute > 1439) minute = 1439;
+    return String.format(Locale.US, "%02d:%02d", minute / 60, minute % 60);
+  }
 }

@@ -1,4 +1,53 @@
-# 24H Activity Tracker v1.2
+# 24H Activity Tracker v1.3
+
+## What's new
+
+**The tracker is now fully customisable.** A new in-app screen (*Customise tasks*, reachable
+from the *✎ Customise tasks, budgets & day start* button on the main screen) lets you edit
+everything:
+
+- **Task name** — rename every task (up to 24 characters).
+- **Icon** — pick from 15 built-in glyphs (the five originals plus briefcase, book, coffee,
+  music note, dumbbell, droplet, heart, star, leaf and phone).
+- **Colour** — the five shipped accent colours per task.
+- **Time budget per task** — set with hour/minute pickers or −/+15-minute steppers.
+- **Add tasks** (up to 12) and **delete tasks** — budgets are funded from / donated to the
+  catch-all task so the day always totals exactly 24 hours.
+- **Day start (default 00:00)** — the boundary that begins every tracking day can be moved to
+  any local time; reset, rollover and the midnight alarm all follow it.
+
+**The 24-hour rule is absolute.** Increasing a task never creates time — the extra is always
+borrowed from another task's *remaining* whole time (you pick the donor). Decreasing a task
+returns its time to that same donor. Time already spent today can never be clawed back.
+Editing, adding or deleting tasks — or moving the day boundary — takes effect **immediately,
+even mid-task**: the running timer keeps its progress (consumed time is keyed by task id, not
+position), the widget re-renders at once, and the day boundary re-anchors cleanly.
+
+**One tap restores everything you shipped with.** *↺ Shipped defaults* wipes every
+customisation — the 5 shipped tasks with their exact budgets (Walk 30m · Study 15h · Eat 30m ·
+Sleep 6h · Other 2h), the 00:00 day start, all icons, colours and names — and puts back
+exactly what the app shipped. Today's tracked progress is kept.
+
+## What's fixed
+
+**The widget header no longer shows the previous task after a switch.** The old task name (and
+its live countdown) persisted in the header/banner row after tapping a different activity,
+while the rows updated correctly. The header and banner are now re-rendered from the current
+plan and state on every repaint and every tap — no stale name, no orphaned countdown — with
+zero change to anything else.
+
+## Upgrading from v1.2
+
+Everything about v1.2 is preserved: the five shipped tasks, auto-start at 00:00, Sleep
+auto-triggering first, user choice after that, auto-fallback to Other, the User Left lockout,
+boot downtime charged to Other — all exactly as before. Your tracked progress carries over
+untouched (consumed time is migrated to the new id-keyed storage automatically). The widget
+picker preview remains the stock 4×4. Remove the old widget and re-add it after the update if
+your launcher caches it.
+
+---
+
+## v1.2 (previous release)
 
 ## What's fixed
 

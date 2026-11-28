@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.util.Log;
 
+import com.timeline24.tracker.core.Plan;
 import com.timeline24.tracker.core.TrackerEngine;
 import com.timeline24.tracker.core.TrackerEngine.Phase;
 import com.timeline24.tracker.core.TrackerEngine.Result;
@@ -17,7 +18,8 @@ import com.timeline24.tracker.core.TrackerEngine.State;
 import java.util.TimeZone;
 
 /**
- * Android glue: persistence, settlement, alarm scheduling and widget broadcasting.
+ * Android glue: task-plan persistence, state persistence, settlement, alarm scheduling and
+ * widget broadcasting.
  *
  * <p>Reliability design — the widget must never go stale, so time updates are driven by
  * several independent mechanisms, each of which alone recovers the full state (settle is
@@ -28,8 +30,9 @@ import java.util.TimeZone;
  *       failure can never kill the chain.</li>
  *   <li>A self-perpetuating inexact repeating catch-all alarm: even if the one-shot chain
  *       were somehow lost, this one keeps firing and re-establishes everything.</li>
- *   <li>A dedicated one-shot alarm just past local midnight so the 00:00 reset (and repaint)
- *       happens even during an idle night; DATE_CHANGED is the second midnight safety net.</li>
+ *   <li>A dedicated one-shot alarm just past the local day boundary so the day reset (and
+ *       repaint) happens even during an idle night; DATE_CHANGED is the second boundary
+ *       safety net.</li>
  *   <li>Launcher/system driven updates: APPWIDGET_UPDATE (updatePeriodMillis) and system
  *       date/time broadcasts (DATE_CHANGED / TIME_SET / TIMEZONE_CHANGED / BOOT_COMPLETED)
  *       all funnel through the same settlement. Tapping the widget's refresh affordance
@@ -38,7 +41,10 @@ import java.util.TimeZone;
  *
  * <p>All state lives in two SharedPreferences files (primary + mirror) and every settlement
  * is committed synchronously, so neither process death nor a corrupted file can lose or
- * double-count time.
+ * double-count time. Consumed time is keyed by task id ({@code c_<id>}), so editing the task
+ * list never misaligns what was already tracked. The task plan itself (names, icons, colours,
+ * budgets, day boundary) lives in its own file and is validated/repaired on every load; the
+ * shipped defaults are the exact v1.2 behaviour.
  */
 public final class Tracker {
 
@@ -47,19 +53,23 @@ public final class Tracker {
   /** Fired by the ~60-second alarm (signature-guarded so third parties cannot spam it). */
   public static final String ACTION_TICK = "com.timeline24.tracker.TICK";
   public static final String ACTION_REFRESH = "com.timeline24.tracker.REFRESH";
-  /** Action carried by the midnight-reset one-shot alarm (handled exactly like a tick). */
+  /** Action carried by the boundary-reset one-shot alarm (handled exactly like a tick). */
   public static final String ACTION_RESET = "com.timeline24.tracker.TICK_RESET";
   /** Action carried by the list's pending-intent template (extras merged with fill-in). */
   public static final String ACTION_TAP = "com.timeline24.tracker.TAP";
 
   private static final String PREFS = "tracker_state";
   private static final String PREFS_MIRROR = "tracker_state_mirror";
+  private static final String CONFIG = "tracker_config";
   private static final Object LOCK = new Object();
   private static final int TICK_RC = 42;
   private static final int CATCHALL_RC = 43;
   private static final int MIDNIGHT_RC = 44;
   private static final int REFRESH_RC = 201;
   private static final int LIST_TAP_RC = 200;
+
+  /** v1.2 positional consumed keys (c0..c4) → shipped task ids, for one-way migration. */
+  private static final String[] LEGACY_IDS = {"walk", "study", "eat", "sleep", "other"};
 
   private Tracker() {}
 
@@ -76,60 +86,208 @@ public final class Tracker {
     }
   }
 
+  // ------------------------------------------------------------- task plan
+
+  /**
+   * Loads the stored task plan, repairing mild corruption in place. Never returns null and
+   * never throws — worst case the shipped defaults come back.
+   */
+  public static Plan loadPlan(Context c) {
+    try {
+      SharedPreferences p = c.getSharedPreferences(CONFIG, Context.MODE_PRIVATE);
+      int count = p.getInt("count", -1);
+      if (count < 0) {
+        return Plan.shipped();
+      }
+      String[] ids = new String[count], names = new String[count],
+          icons = new String[count], styles = new String[count];
+      long[] limits = new long[count];
+      for (int i = 0; i < count; i++) {
+        ids[i] = p.getString("id_" + i, null);
+        names[i] = p.getString("name_" + i, null);
+        icons[i] = p.getString("icon_" + i, null);
+        styles[i] = p.getString("style_" + i, null);
+        limits[i] = p.getLong("limit_" + i, -1L);
+      }
+      String overflow = p.getString("overflow_id", null);
+      String autoStart = p.getString("autostart_id", null);
+      int boundary = p.getInt("boundary", 0);
+      // Any structural/budget violation falls back (repaired) to something sane — the Day
+      // invariant can never be observed broken by callers.
+      return Plan.repair(ids, names, icons, styles, limits, boundary, overflow, autoStart);
+    } catch (Throwable t) {
+      Log.w(TAG, "loadPlan failed — using shipped defaults", t);
+      return Plan.shipped();
+    }
+  }
+
+  private static void writePlan(Context c, Plan plan) {
+    SharedPreferences.Editor e = c.getSharedPreferences(CONFIG, Context.MODE_PRIVATE).edit();
+    e.putInt("v", 2);
+    e.putInt("count", plan.count());
+    for (int i = 0; i < plan.count(); i++) {
+      e.putString("id_" + i, plan.id[i]);
+      e.putString("name_" + i, plan.name[i]);
+      e.putString("icon_" + i, plan.icon[i]);
+      e.putString("style_" + i, plan.style[i]);
+      e.putLong("limit_" + i, plan.limit[i]);
+    }
+    e.putString("overflow_id", plan.overflowId);
+    e.putString("autostart_id", plan.autoStartId);
+    e.putInt("boundary", plan.boundaryMinute);
+    e.apply();
+  }
+
+  /**
+   * Applies a new task plan (or just a new day boundary stored inside it). Re-settles against
+   * the new configuration, reconciles the active pointer (the armed task may have vanished or
+   * run out of budget), persists and repaints the widget — works mid-day, mid-task.
+   *
+   * <p>The caller is responsible for constructing a budget-valid plan (see
+   * {@link TrackerEngine#moveBudget}, {@link TrackerEngine#addTask},
+   * {@link TrackerEngine#deleteTask}); anything else is rejected defensively.
+   */
+  public static boolean applyConfig(Context c, Plan newPlan) {
+    synchronized (LOCK) {
+      try {
+        ensureV2Migration(c);
+        long now = System.currentTimeMillis();
+        TimeZone tz = TimeZone.getDefault();
+        writePlan(c, newPlan);
+        // Re-load state against the NEW plan (consumed is keyed by task id, so existing
+        // progress maps cleanly; unknown/deleted tasks simply vanish from the stats).
+        State s = read(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE), newPlan);
+        if (s == null) {
+          s = read(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE), newPlan);
+        }
+        if (s == null) {
+          s = new State();
+          TrackerEngine.freshInstall(s, newPlan, now, tz);
+        }
+        TrackerEngine.settle(s, newPlan, now, false, tz);
+        // Boundary was re-anchored (or the armed task vanished / shrank): re-pin the open day.
+        s.nextMidnight = TrackerEngine.nextBoundary(newPlan, now, tz);
+        if (s.phase == Phase.TRACKING) {
+          long start = TrackerEngine.startOfToday(newPlan, now, tz);
+          if (s.dayStart > start) {
+            s.dayStart = start; // day boundary moved into the past: widen the current day
+          }
+        }
+        TrackerEngine.reconcile(s, newPlan, now, tz);
+        s.lastSettleElapsed = SystemClock.elapsedRealtime();
+        persist(c, s, newPlan);
+        schedule(c, now);
+        push(c, s);
+        return true;
+      } catch (Throwable t) {
+        Log.w(TAG, "applyConfig failed", t);
+        return false;
+      }
+    }
+  }
+
+  /**
+   * Restores the SHIPPED configuration — task list, names, icons, colours, budgets and the
+   * 00:00 day boundary — wiping every customisation, then settles/repaints like any save.
+   * Today's tracked progress for tasks that exist in the shipped plan is kept.
+   */
+  public static boolean resetToShippedDefaults(Context c) {
+    return applyConfig(c, Plan.shipped());
+  }
+
   // ------------------------------------------------------------- persistence
 
-  private static State read(SharedPreferences p) {
+  private static State read(SharedPreferences p, Plan plan) {
     if (p == null || !p.contains("v")) return null;
     State s = new State();
     int ph = p.getInt("phase", 0);
     Phase[] phases = Phase.values();
     s.phase = (ph >= 0 && ph < phases.length) ? phases[ph] : Phase.WAITING;
     s.active = p.getInt("active", -1);
+    if (s.active >= plan.count()) {
+      s.active = -1; // armed task deleted — reconcile() re-arms the catch-all
+    }
     s.dayStart = p.getLong("dayStart", 0L);
     s.nextMidnight = p.getLong("nextMidnight", 0L);
     s.lastSettleWall = p.getLong("lastWall", 0L);
     s.lastSettleElapsed = p.getLong("lastElapsed", 0L);
-    for (int i = 0; i < TrackerEngine.COUNT; i++) {
-      s.consumed[i] = p.getLong("c" + i, 0L);
+    s.consumed = new long[plan.count()];
+    for (int i = 0; i < plan.count(); i++) {
+      s.consumed[i] = Math.max(0L, p.getLong("c_" + plan.id[i], 0L));
     }
     return s;
   }
 
   public static State load(Context c) {
-    State s = read(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE));
+    ensureV2Migration(c);
+    Plan plan = loadPlan(c);
+    State s = read(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE), plan);
     if (s == null) {
       // Primary missing or unreadable: fall back to the mirror before declaring
       // this a fresh install, so a corrupted file can never silently reset a day.
-      s = read(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE));
+      s = read(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE), plan);
     }
     return s;
   }
 
   public static void persist(Context c, State s) {
-    write(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(), s);
-    write(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE).edit(), s);
+    persist(c, s, loadPlan(c));
   }
 
-  private static void write(SharedPreferences.Editor e, State s) {
-    e.putInt("v", 1);
+  private static void persist(Context c, State s, Plan plan) {
+    write(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(), s, plan);
+    write(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE).edit(), s, plan);
+  }
+
+  private static void write(SharedPreferences.Editor e, State s, Plan plan) {
+    e.putInt("v", 2);
     e.putInt("phase", s.phase.ordinal());
     e.putInt("active", s.active);
     e.putLong("dayStart", s.dayStart);
     e.putLong("nextMidnight", s.nextMidnight);
     e.putLong("lastWall", s.lastSettleWall);
     e.putLong("lastElapsed", s.lastSettleElapsed);
-    for (int i = 0; i < TrackerEngine.COUNT; i++) {
-      e.putLong("c" + i, s.consumed[i]);
+    for (int i = 0; i < plan.count(); i++) {
+      e.putLong("c_" + plan.id[i], Math.max(0L, s.consumed[i]));
     }
     e.commit(); // synchronous: survives instant process death / shutdown
   }
 
-  private static State ensure(Context c) {
-    State s = load(c);
+  /**
+   * One-way migration of the v1.2 consumed-time keys (positional c0..c4) onto the shipped
+   * task ids (c_walk..c_other), so v1.2 users keep today's progress after upgrading.
+   * Idempotent and cheap after the first run.
+   */
+  private static void ensureV2Migration(Context c) {
+    try {
+      SharedPreferences cfg = c.getSharedPreferences(CONFIG, Context.MODE_PRIVATE);
+      if (cfg.getBoolean("migrated_v2", false)) return;
+      SharedPreferences primary = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+      SharedPreferences mirror = c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
+      SharedPreferences.Editor ep = primary.edit();
+      SharedPreferences.Editor em = mirror.edit();
+      for (int i = 0; i < LEGACY_IDS.length; i++) {
+        long fromPrimary = primary.getLong("c" + i, -1L);
+        long fromMirror = mirror.getLong("c" + i, -1L);
+        long v = fromPrimary >= 0L ? fromPrimary : (fromMirror >= 0L ? fromMirror : 0L);
+        String key = "c_" + LEGACY_IDS[i];
+        if (!primary.contains(key)) ep.putLong(key, v);
+        if (!mirror.contains(key)) em.putLong(key, v);
+      }
+      ep.apply();
+      em.apply();
+      cfg.edit().putBoolean("migrated_v2", true).apply();
+    } catch (Throwable t) {
+      Log.w(TAG, "legacy migration failed (non-fatal)", t);
+    }
+  }
+
+  private static State readOrFresh(Context c, Plan plan) {
+    State s = load(c); // migration + plan load + fallback
     if (s == null) {
       s = new State();
-      TrackerEngine.freshInstall(s, System.currentTimeMillis(), TimeZone.getDefault());
-      persist(c, s);
+      TrackerEngine.freshInstall(s, plan, System.currentTimeMillis(), TimeZone.getDefault());
+      persist(c, s, plan);
     }
     return s;
   }
@@ -143,13 +301,15 @@ public final class Tracker {
    */
   public static SyncOutcome sync(Context c, boolean forceBoot) {
     synchronized (LOCK) {
-      State s = ensure(c);
+      ensureV2Migration(c);
+      Plan plan = loadPlan(c);
+      State s = readOrFresh(c, plan);
       long now = System.currentTimeMillis();
       long elapsed = SystemClock.elapsedRealtime();
       boolean boot = forceBoot || TrackerEngine.looksLikeReboot(s, now, elapsed);
-      Result r = TrackerEngine.settle(s, now, boot, TimeZone.getDefault());
+      Result r = TrackerEngine.settle(s, plan, now, boot, TimeZone.getDefault());
       s.lastSettleElapsed = elapsed;
-      persist(c, s);
+      persist(c, s, plan);
       return new SyncOutcome(s, r, now);
     }
   }
@@ -216,16 +376,18 @@ public final class Tracker {
   public static void onSelect(Context c, int id) {
     synchronized (LOCK) {
       try {
-        State s = ensure(c);
         long now = System.currentTimeMillis();
+        ensureV2Migration(c);
+        Plan plan = loadPlan(c);
+        State s = readOrFresh(c, plan);
         long elapsed = SystemClock.elapsedRealtime();
         if (TrackerEngine.looksLikeReboot(s, now, elapsed)) {
           // Boot broadcast was missed but the user is interacting: recover first.
-          TrackerEngine.settle(s, now, true, TimeZone.getDefault());
+          TrackerEngine.settle(s, plan, now, true, TimeZone.getDefault());
         }
-        TrackerEngine.select(s, id, now, TimeZone.getDefault());
+        TrackerEngine.select(s, plan, id, now, TimeZone.getDefault());
         s.lastSettleElapsed = elapsed;
-        persist(c, s);
+        persist(c, s, plan);
         schedule(c, now);
         push(c, s);
       } catch (Throwable t) {
@@ -238,23 +400,25 @@ public final class Tracker {
     }
   }
 
-  /** Local midnight moved (timezone/clock change): re-anchor boundaries, settle, repaint. */
+  /** Local timezone moved: re-anchor boundaries, settle, repaint. */
   public static void onTimezoneChanged(Context c) {
     synchronized (LOCK) {
       try {
-        State s = ensure(c);
         long now = System.currentTimeMillis();
+        ensureV2Migration(c);
+        Plan plan = loadPlan(c);
+        State s = readOrFresh(c, plan);
         TimeZone tz = TimeZone.getDefault();
         // Settle against the CURRENT boundaries first, so a pending day rollover is never
-        // skipped (e.g. a timezone change exactly at 00:00), then re-anchor to the new zone.
-        TrackerEngine.settle(s, now, false, tz);
-        s.nextMidnight = TrackerEngine.nextMidnight(now, tz);
+        // skipped (e.g. a timezone change exactly at the boundary), then re-anchor.
+        TrackerEngine.settle(s, plan, now, false, tz);
+        s.nextMidnight = TrackerEngine.nextBoundary(plan, now, tz);
         if (s.phase == Phase.TRACKING) {
-          s.dayStart = TrackerEngine.startOfToday(now, tz);
+          s.dayStart = TrackerEngine.startOfToday(plan, now, tz);
         }
-        TrackerEngine.settle(s, now, false, tz);
+        TrackerEngine.settle(s, plan, now, false, tz);
         s.lastSettleElapsed = SystemClock.elapsedRealtime();
-        persist(c, s);
+        persist(c, s, plan);
         schedule(c, now);
         push(c, s);
       } catch (Throwable t) {
@@ -264,12 +428,12 @@ public final class Tracker {
   }
 
   /**
-   * The phone's clock/date changed (NTP sync, manual change, or the date flipped at
-   * midnight). Settle against the NEW wall clock — a manual clock change is NOT a reboot,
+   * The phone's clock/date changed (NTP sync, manual change, or the date flipped at the day
+   * boundary). Settle against the NEW wall clock — a manual clock change is NOT a reboot,
    * so the wall-clock gap is charged honestly to the running activity. The monotonic-clock
    * reset check inside sync() still catches a genuine reboot on this path too.
-   * This is the midnight-reset safety net: even if every alarm had been lost, the system
-   * DATE_CHANGED broadcast drives the reset at 00:00.
+   * This is the boundary-reset safety net: even if every alarm had been lost, the system
+   * DATE_CHANGED broadcast drives the reset at the boundary.
    */
   public static void onTimeChanged(Context c) {
     syncAndRender(c, false);
@@ -287,7 +451,7 @@ public final class Tracker {
   }
 
   private static void RemoteViewsCompat(Context c, State s) {
-    android.widget.RemoteViews rv = WidgetRenderer.build(c, s, false);
+    android.widget.RemoteViews rv = WidgetRenderer.build(c, s, loadPlan(c), false);
     AppWidgetManagerCompat(c, rv);
     notifyListChanged(c);
   }
@@ -359,8 +523,8 @@ public final class Tracker {
    *       event and on TIME_SET, so refresh follows system time;</li>
    *   <li>a self-perpetuating inexact repeating catch-all, which never needs re-arming and
    *       therefore cannot die — any single fire re-establishes the minute one-shot;</li>
-   *   <li>a dedicated one-shot just past local midnight so the 00:00 day-reset lands even
-   *       during an idle night (DATE_CHANGED is a second midnight safety net).</li>
+   *   <li>a dedicated one-shot just past the local day boundary so the reset lands even
+   *       during an idle night (DATE_CHANGED is a second safety net).</li>
    * </ul>
    */
   public static void schedule(Context c, long now) {
@@ -372,17 +536,19 @@ public final class Tracker {
     // Catch-all: same PendingIntent re-used, so re-arming is idempotent and cheap.
     am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, 60_000L,
         catchAllIntent(c));
-    // Midnight reset one-shot: fires just past 00:00 so the new day (Sleep from zero)
-    // is applied and repainted even if the phone idles straight through midnight.
+    // Day-boundary reset one-shot: fires just past the boundary so the new day (Sleep from
+    // zero, or the auto-start task) is applied and repainted even if the phone idles straight
+    // through it.
     try {
-      long mid = TrackerEngine.nextMidnight(now, TimeZone.getDefault());
+      Plan plan = loadPlan(c);
+      long mid = TrackerEngine.nextBoundary(plan, now, TimeZone.getDefault());
       long delay = mid - now;
       if (delay > 0L && delay <= 26L * 3_600_000L) {
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
             SystemClock.elapsedRealtime() + delay + 500L, midnightIntent(c));
       }
     } catch (Throwable t) {
-      Log.w(TAG, "midnight alarm schedule failed", t);
+      Log.w(TAG, "boundary alarm schedule failed", t);
     }
   }
 
