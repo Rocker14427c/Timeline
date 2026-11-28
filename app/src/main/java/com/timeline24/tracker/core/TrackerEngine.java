@@ -173,15 +173,23 @@ public final class TrackerEngine {
   }
 
   /**
-   * Detects a reboot without relying solely on the BOOT_COMPLETED broadcast: the monotonic
-   * clock resets on reboot while the wall clock keeps running. With 90s of slack this cannot
-   * false-positive on process death, deep sleep or normal clock drift.
+   * Detects a reboot without relying solely on the BOOT_COMPLETED broadcast.
+   *
+   * <p>Only a reset of the monotonic clock ({@code SystemClock.elapsedRealtime}) counts as a
+   * reboot: inside one boot it never decreases, so a value that now reads earlier than the
+   * last settlement can only mean the device rebooted since then.
+   *
+   * <p>A jump of the WALL clock is NOT a reboot. Manually moving the clock in Settings (or an
+   * NTP correction, or a date change) leaves the monotonic clock running, and that time must
+   * be charged honestly to the running activity like any other wall time — not thrown into
+   * Other as "untracked downtime".
+   *
+   * @param nowWall wall clock at the check (unused — retained for call-site clarity)
    */
   public static boolean looksLikeReboot(State s, long nowWall, long nowElapsed) {
-    if (s == null || s.lastSettleElapsed <= 0L || s.lastSettleWall <= 0L) return false;
-    if (nowWall < s.lastSettleWall) return true;
-    long expected = s.lastSettleElapsed + (nowWall - s.lastSettleWall);
-    return nowElapsed + 90_000L < expected;
+    if (s == null || s.lastSettleElapsed <= 0L) return false;
+    // 2s of slack for exotic OEM timers; the monotonic clock never moves backwards otherwise.
+    return nowElapsed + 2_000L < s.lastSettleElapsed;
   }
 
   // -------------------------------------------------------------- read-outs

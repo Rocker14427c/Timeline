@@ -5,4 +5,5 @@
     <string name="widget_description">Five daily activities in one 24-hour budget — Walk, Study, Eat, Sleep and Other, with automatic fallback, midnight reset and reboot recovery.</string>
     <string name="status_active">ACTIVE</string>
     <string name="row_locked">Locked</string>
+    <string name="refresh_widget">Refresh the widget now</string>
 </resources>

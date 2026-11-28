@@ -9,8 +9,9 @@
     android:background="@drawable/bg_widget"
     android:padding="8dp">
 
-    <!-- Header -->
+    <!-- Header: tap anywhere to refresh the widget on demand -->
     <LinearLayout
+        android:id="@+id/header_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
@@ -40,15 +41,25 @@
             android:layout_weight="1"
             android:text="" />
 
-        <TextView
+        <Chronometer
             android:id="@+id/header_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text=""
+            android:text="Waiting"
             android:textSize="9dp"
             android:maxLines="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium" />
+
+        <ImageView
+            android:id="@+id/header_refresh"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="5dp"
+            android:padding="2dp"
+            android:src="@drawable/ic_refresh"
+            android:alpha="0.72"
+            android:contentDescription="@string/refresh_widget" />
     </LinearLayout>
 
     <!-- State banner (waiting / user left) -->
@@ -82,7 +93,7 @@
             android:layout_weight="1"
             android:text="" />
 
-        <TextView
+        <Chronometer
             android:id="@+id/banner_right"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

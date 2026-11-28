@@ -82,6 +82,7 @@ public class EngineTest {
     rebootCrossMidnightLongOff();
     noDoubleCount();
     noBootSignalRecovery();
+    timeSetForwardChargesActive();
     clockJumps();
     invariantsRandomSim();
     timezone();
@@ -340,7 +341,7 @@ public class EngineTest {
     s.lastSettleElapsed = 50_000_000L; // pretend the app ran 13.9h of monotonic time
 
     long nowWall = now + 3 * HOUR + 10 * MIN;
-    long nowElapsed = 50_100_000L; // only 100s of monotonic time passed → reboot happened
+    long nowElapsed = 60_000L; // monotonic clock reset → only 60s since boot → reboot happened
     check(TrackerEngine.looksLikeReboot(s, nowWall, nowElapsed), "reboot detected without broadcast");
 
     TrackerEngine.settle(s, nowWall, true, UTC);
@@ -350,6 +351,40 @@ public class EngineTest {
     long okElapsed = 50_000_000L + 10 * MIN;
     check(!TrackerEngine.looksLikeReboot(s, nowWall, okElapsed),
         "normal process death (elapsed continues) is not mistaken for a reboot");
+  }
+
+  static void timeSetForwardChargesActive() {
+    // Regression for the reported bug: the tracker starts at 00:00 with Sleep, the user
+    // moves the clock from 00:00 to 05:50 in Settings, and comes back. Sleep must have
+    // consumed 5h50m (10m left) — the gap must NOT be dumped into Other.
+    long midnight = t("2026-01-28 00:00");
+    State s = atDayStart(midnight); // Sleep auto-starts at 00:00
+    s.lastSettleElapsed = 10 * 60_000L; // app ran 10 minutes of monotonic time
+
+    // Wall clock jumps forward 00:00 → 05:50; monotonic clock keeps running normally.
+    long wallJumped = t("2026-01-28 05:50");
+    long monoAfterJump = s.lastSettleElapsed + 60_000L;
+    check(!TrackerEngine.looksLikeReboot(s, wallJumped, monoAfterJump),
+        "a manual time change is not a reboot, even with a huge forward jump");
+
+    TrackerEngine.settle(s, wallJumped, false, UTC);
+    eq(s.consumed[TrackerEngine.SLEEP], 5 * HOUR + 50 * MIN,
+        "Sleep charged for the whole 00:00→05:50 wall gap");
+    eq(TrackerEngine.remainingOf(s, TrackerEngine.SLEEP), 10 * MIN,
+        "exactly 10 minutes of Sleep left after the jump");
+    eq(s.consumed[TrackerEngine.OTHER], 0L, "Other untouched by a manual time change");
+    eq(s.active, (Integer) TrackerEngine.SLEEP, "Sleep still running after the jump");
+
+    // Across midnight, an unsettled gap is split exactly at 00:00: the previous day
+    // closes out and the new day starts with Sleep from zero.
+    State s2 = atDayStart(midnight);
+    TrackerEngine.settle(s2, t("2026-01-28 01:30"), false, UTC);
+    TrackerEngine.settle(s2, t("2026-01-29 00:30"), false, UTC);
+    eq(s2.phase, Phase.TRACKING, "new day running after late-noticed rollover");
+    eq(s2.active, (Integer) TrackerEngine.SLEEP, "new day starts with Sleep");
+    eq(s2.consumed[TrackerEngine.SLEEP], 30 * MIN,
+        "new day accrued only its own 00:00→00:30, not yesterday leftovers");
+    eq(s2.dayStart, t("2026-01-29 00:00"), "new day anchored at the new midnight");
   }
 
   static void clockJumps() {

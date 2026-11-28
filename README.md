@@ -29,8 +29,8 @@ during waiting / user-left states. The rows live in a scrollable list: all five 
 Install: `adb install -r 24h-activity-tracker.apk` (or sideload the file), then add the widget:
 **long-press home screen → Widgets → 24H Tracker → drag the 4×4 widget out**.
 The in-app screen shows the live widget render, designed-state previews and tap simulation,
-plus one-top buttons for *exact alarms* and *battery exemption* (both recommended on
-aggressive phones — see Troubleshooting below).
+plus a one-top button for *battery exemption* (recommended on aggressive phones — see
+Troubleshooting below). No alarm permission of any kind is requested or used.
 
 ## Behaviour contract (as implemented and verified)
 
@@ -51,21 +51,28 @@ aggressive phones — see Troubleshooting below).
   downtime at 00:00 across the two days' Other budgets, and the new day still starts with
   Sleep. Ordinary app closure, swipe-away and screen-off are *not* reboots — tracking simply
   continues (accounting is timestamp-based, not tick-based).
-- **Refresh.** A minute-aligned exact alarm (~60 s, locked to the phone's wall-clock minute
-  boundaries) settles and repaints. Repaints are skipped while the screen is off (unless a
-  state transition happened) for battery efficiency. Deep Doze may stretch one update to a
-  ~9-minute system window; the accounting stays exact regardless, because every settle
+- **Refresh — live and on demand.** The header shows a second-by-second countdown of the
+  running activity (and the waiting banner a live countdown to 00:00), rendered by the
+  launcher itself so it ticks even in deep idle. On top of that, the whole widget re-settles
+  and repaints at least every minute on the system clock: a minute-aligned one-shot driver
+  (permission-free, re-anchored on every event), a self-perpetuating catch-all alarm, the
+  launcher's own cycle, and `DATE_CHANGED` at midnight. Tapping the header (or its ↻ glyph,
+  or the banner) forces an immediate re-settle and repaint. Deep Doze may stretch a system
+  update window; the accounting stays exact regardless, because every settle
   recomputes real elapsed time from wall-clock anchors.
-- **The widget cannot go stale.** Updates are driven by three *independent* mechanisms, each
-  of which alone recovers the full state on its next fire — so a midnight reset or a minute
-  refresh never depends on a single alarm chain surviving:
-  1. the exact minute chain, **re-armed before any rendering** so a rendering failure can
-     never kill it;
+- **The widget cannot go stale.** Updates are driven by several *independent* mechanisms,
+  each of which alone recovers the full state on its next fire — so a midnight reset or a
+  minute refresh never depends on a single alarm chain surviving:
+  1. the minute-aligned one-shot driver, **re-armed before any rendering** so a rendering
+     failure can never kill it (no exact-alarm permission needed);
   2. a self-perpetuating inexact repeating catch-all alarm that never needs re-arming and
-     re-establishes the exact chain whenever it fires;
-  3. system-driven updates: the launcher's own `updatePeriodMillis` cycle, plus
+     re-establishes the one-shot on every fire;
+  3. a dedicated one-shot timer just past local midnight for the 00:00 reset;
+  4. system-driven updates: the launcher's own `updatePeriodMillis` cycle, plus
      `DATE_CHANGED` / `TIME_SET` / `TIMEZONE_CHANGED` / `BOOT_COMPLETED` broadcasts — the
-     date-flip broadcast fires the 00:00 reset at midnight even if every alarm was lost.
+     date-flip broadcast fires the 00:00 reset at midnight even if every alarm was lost;
+  5. the launcher-rendered Chronometer countdown, which ticks live with zero app wakeups,
+     and tap-to-refresh on the header.
 - **Reliability.** State is committed synchronously to two mirrored preference files on every
   event (a corrupted primary file falls back to the mirror instead of resetting your day);
   reboot detection is redundant (BOOT_COMPLETED broadcast **and** a monotonic-clock-reset
@@ -78,10 +85,7 @@ aggressive phones — see Troubleshooting below).
 - **Battery:** open the app once and tap *Battery ✓* so the system exempts the tracker from
   battery optimization. On MIUI/OneUI/OxygenOS also allow *autostart* and set the app to
   *No battery restrictions* — otherwise the OS may silently stop minute updates.
-- **Exact alarms:** Android 12+ may ask for the *Alarms & reminders* permission — the app's
-  *Exact alarms* button opens that dialog. Without it the widget still refreshes, just with a
-  less precise cadence under Doze.
-- **Force-stopping the app** (or an OEM "cleaner" doing it) stops all alarms and broadcasts
+- **Force-stopping the app** (or an OEM "cleaner" doing it) stops all background execution
   until you open the app again — this is an Android platform rule that no widget can bypass.
   Normal swiping away or closing the app is *fine*: tracking continues and the widget keeps
   updating.
@@ -113,7 +117,7 @@ aggressive phones — see Troubleshooting below).
 app/src/main/java/com/timeline24/tracker/
   core/TrackerEngine.java   ← pure state machine (no Android imports)
   core/Fmt.java             ← "5h 20m / 15h", "9h 40m remaining", "Starts in 08h 25m"
-  Tracker.java              ← persistence (mirrored), settlement, layered alarm scheduling
+  Tracker.java              ← persistence (mirrored), settlement, permission-free refresh drivers
   WidgetRenderer.java       ← root RemoteViews: header, banner, scrollable list
   WidgetService.java        ← list factory: settles, binds the five rows, fill-in taps
   MainWidgetProvider.java   ← widget provider (updates, timezone changes)

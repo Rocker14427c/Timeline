@@ -6,8 +6,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Build;
-import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -22,17 +20,20 @@ import java.util.TimeZone;
  * Android glue: persistence, settlement, alarm scheduling and widget broadcasting.
  *
  * <p>Reliability design — the widget must never go stale, so time updates are driven by
- * THREE independent mechanisms, each of which alone recovers the full state (settle is
+ * several independent mechanisms, each of which alone recovers the full state (settle is
  * timestamp-based, so any missed mechanism loses nothing):
  * <ol>
- *   <li>A minute-aligned exact alarm chain (setExactAndAllowWhileIdle), re-armed on every
- *       event BEFORE any rendering happens, so a rendering failure can never kill the chain.</li>
- *   <li>A self-perpetuating inexact repeating alarm as a catch-all: even if the exact chain
- *       were somehow lost, this one keeps firing (Doze may coalesce it, but it never dies and
- *       re-establishes the exact chain on every fire).</li>
+ *   <li>A minute-aligned one-shot alarm (setAndAllowWhileIdle — no exact-alarm permission
+ *       needed), re-armed on every event BEFORE any rendering happens, so a rendering
+ *       failure can never kill the chain.</li>
+ *   <li>A self-perpetuating inexact repeating catch-all alarm: even if the one-shot chain
+ *       were somehow lost, this one keeps firing and re-establishes everything.</li>
+ *   <li>A dedicated one-shot alarm just past local midnight so the 00:00 reset (and repaint)
+ *       happens even during an idle night; DATE_CHANGED is the second midnight safety net.</li>
  *   <li>Launcher/system driven updates: APPWIDGET_UPDATE (updatePeriodMillis) and system
  *       date/time broadcasts (DATE_CHANGED / TIME_SET / TIMEZONE_CHANGED / BOOT_COMPLETED)
- *       all funnel through the same settlement.</li>
+ *       all funnel through the same settlement. Tapping the widget's refresh affordance
+ *       forces a full settle + repaint at any time.</li>
  * </ol>
  *
  * <p>All state lives in two SharedPreferences files (primary + mirror) and every settlement
@@ -46,6 +47,8 @@ public final class Tracker {
   /** Fired by the ~60-second alarm (signature-guarded so third parties cannot spam it). */
   public static final String ACTION_TICK = "com.timeline24.tracker.TICK";
   public static final String ACTION_REFRESH = "com.timeline24.tracker.REFRESH";
+  /** Action carried by the midnight-reset one-shot alarm (handled exactly like a tick). */
+  public static final String ACTION_RESET = "com.timeline24.tracker.TICK_RESET";
   /** Action carried by the list's pending-intent template (extras merged with fill-in). */
   public static final String ACTION_TAP = "com.timeline24.tracker.TAP";
 
@@ -54,6 +57,8 @@ public final class Tracker {
   private static final Object LOCK = new Object();
   private static final int TICK_RC = 42;
   private static final int CATCHALL_RC = 43;
+  private static final int MIDNIGHT_RC = 44;
+  private static final int REFRESH_RC = 201;
   private static final int LIST_TAP_RC = 200;
 
   private Tracker() {}
@@ -164,7 +169,8 @@ public final class Tracker {
 
   /**
    * Periodic ~60s tick: settle, re-arm FIRST (so rendering problems can never kill the
-   * chain), then repaint when it matters. Never throws — the alarm chain outlives anything.
+   * chain), then repaint — every minute, per the system clock. Never throws — the alarm
+   * chain outlives anything.
    */
   public static void tick(Context c) {
     SyncOutcome o;
@@ -184,11 +190,7 @@ public final class Tracker {
       Log.w(TAG, "tick schedule failed", t);
     }
     try {
-      boolean interactive =
-          ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isInteractive();
-      if (o.result.visualChanged || interactive) {
-        push(c, o.state);
-      }
+      push(c, o.state);
     } catch (Throwable t) {
       Log.w(TAG, "tick push failed", t);
     }
@@ -243,6 +245,9 @@ public final class Tracker {
         State s = ensure(c);
         long now = System.currentTimeMillis();
         TimeZone tz = TimeZone.getDefault();
+        // Settle against the CURRENT boundaries first, so a pending day rollover is never
+        // skipped (e.g. a timezone change exactly at 00:00), then re-anchor to the new zone.
+        TrackerEngine.settle(s, now, false, tz);
         s.nextMidnight = TrackerEngine.nextMidnight(now, tz);
         if (s.phase == Phase.TRACKING) {
           s.dayStart = TrackerEngine.startOfToday(now, tz);
@@ -260,29 +265,14 @@ public final class Tracker {
 
   /**
    * The phone's clock/date changed (NTP sync, manual change, or the date flipped at
-   * midnight). Settle against the new wall clock, re-anchor the minute alarms to the new
-   * minute boundaries and repaint. This is the midnight-reset safety net: even if every
-   * alarm had been lost, the system DATE_CHANGED broadcast drives the reset at 00:00.
+   * midnight). Settle against the NEW wall clock — a manual clock change is NOT a reboot,
+   * so the wall-clock gap is charged honestly to the running activity. The monotonic-clock
+   * reset check inside sync() still catches a genuine reboot on this path too.
+   * This is the midnight-reset safety net: even if every alarm had been lost, the system
+   * DATE_CHANGED broadcast drives the reset at 00:00.
    */
   public static void onTimeChanged(Context c) {
-    synchronized (LOCK) {
-      try {
-        State s = ensure(c);
-        long now = System.currentTimeMillis();
-        long elapsed = SystemClock.elapsedRealtime();
-        if (TrackerEngine.looksLikeReboot(s, now, elapsed)) {
-          TrackerEngine.settle(s, now, true, TimeZone.getDefault());
-        } else {
-          TrackerEngine.settle(s, now, false, TimeZone.getDefault());
-        }
-        s.lastSettleElapsed = elapsed;
-        persist(c, s);
-        schedule(c, now);
-        push(c, s);
-      } catch (Throwable t) {
-        Log.w(TAG, "onTimeChanged failed", t);
-      }
-    }
+    syncAndRender(c, false);
   }
 
   // ----------------------------------------------------------------- widget
@@ -320,11 +310,26 @@ public final class Tracker {
     }
   }
 
-  /** Tap on a list row (pending-intent template; the row's fill-in supplies the id). */
+  /**
+   * Tap on a list row (pending-intent template; the row's fill-in supplies the id).
+   *
+   * <p>The template MUST be mutable: the fill-in intent carrying the row id is merged into it
+   * at tap time by the system (see {@code PendingIntent.send(Context, int, Intent)} — with an
+   * immutable template the fill-in is silently ignored and the tap never reaches us).
+   * The intent is explicit (our own TapReceiver) and the only mergeable extra is the row id,
+   * which TapReceiver bounds-checks anyway.
+   */
   public static PendingIntent listTapTemplate(Context c) {
     Intent i = new Intent(c, TapReceiver.class).setAction(ACTION_TAP);
-    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE;
     return PendingIntent.getBroadcast(c, LIST_TAP_RC, i, flags);
+  }
+
+  /** Tap-to-refresh: full settle + repaint. No fill-in involved, so immutable is fine. */
+  public static PendingIntent refreshPendingIntent(Context c) {
+    Intent i = new Intent(c, TapReceiver.class).setAction(ACTION_REFRESH);
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+    return PendingIntent.getBroadcast(c, REFRESH_RC, i, flags);
   }
 
   private static PendingIntent tickIntent(Context c) {
@@ -339,14 +344,23 @@ public final class Tracker {
     return PendingIntent.getBroadcast(c, CATCHALL_RC, i, flags);
   }
 
+  private static PendingIntent midnightIntent(Context c) {
+    Intent i = new Intent(c, TickReceiver.class).setAction(ACTION_RESET);
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+    return PendingIntent.getBroadcast(c, MIDNIGHT_RC, i, flags);
+  }
+
   /**
-   * Arms BOTH alarm drivers:
+   * Arms the refresh drivers. No exact alarms and no SCHEDULE_EXACT_ALARM permission are
+   * used anywhere:
    * <ul>
-   *   <li>the minute-aligned exact chain (fires at the next wall-clock minute boundary,
-   *       aligned to the phone's time — re-anchored on every event and on TIME_SET);</li>
+   *   <li>a minute-aligned one-shot via setAndAllowWhileIdle (fires even in Doze, throttled
+   *       by the system) — re-anchored to the phone's wall-clock minute boundary on every
+   *       event and on TIME_SET, so refresh follows system time;</li>
    *   <li>a self-perpetuating inexact repeating catch-all, which never needs re-arming and
-   *       therefore cannot die. In Doze it may be coalesced to ~9-minute windows, but any
-   *       single fire re-establishes the exact chain.</li>
+   *       therefore cannot die — any single fire re-establishes the minute one-shot;</li>
+   *   <li>a dedicated one-shot just past local midnight so the 00:00 day-reset lands even
+   *       during an idle night (DATE_CHANGED is a second midnight safety net).</li>
    * </ul>
    */
   public static void schedule(Context c, long now) {
@@ -354,20 +368,28 @@ public final class Tracker {
     long nextMinute = (now / 60_000L + 1L) * 60_000L;
     long trigger = SystemClock.elapsedRealtime() + Math.max(1000L, nextMinute - now);
     PendingIntent pi = tickIntent(c);
-    boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
-    if (exact) {
-      am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
-    } else {
-      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
-    }
+    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
     // Catch-all: same PendingIntent re-used, so re-arming is idempotent and cheap.
     am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, 60_000L,
         catchAllIntent(c));
+    // Midnight reset one-shot: fires just past 00:00 so the new day (Sleep from zero)
+    // is applied and repainted even if the phone idles straight through midnight.
+    try {
+      long mid = TrackerEngine.nextMidnight(now, TimeZone.getDefault());
+      long delay = mid - now;
+      if (delay > 0L && delay <= 26L * 3_600_000L) {
+        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + delay + 500L, midnightIntent(c));
+      }
+    } catch (Throwable t) {
+      Log.w(TAG, "midnight alarm schedule failed", t);
+    }
   }
 
   public static void cancelTickAlarm(Context c) {
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     am.cancel(tickIntent(c));
     am.cancel(catchAllIntent(c));
+    am.cancel(midnightIntent(c));
   }
 }

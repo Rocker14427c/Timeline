@@ -53,7 +53,7 @@ echo "$BADGE" | grep -q "launchable-activity" \
   && echo "$BADGE" | grep -q "MainActivity" \
   && ok "launcher activity" || bad "launcher activity"
 
-# Permissions: boot receiver allowed, INTERNET forbidden
+# Permissions: boot receiver allowed, INTERNET forbidden, exact alarms removed entirely
 echo "$BADGE" | grep -q "uses-permission:'android.permission.RECEIVE_BOOT_COMPLETED'" \
   && ok "BOOT_COMPLETED permission" || bad "BOOT_COMPLETED permission"
 if echo "$BADGE" | grep -q "uses-permission:'android.permission.INTERNET'"; then
@@ -61,6 +61,13 @@ if echo "$BADGE" | grep -q "uses-permission:'android.permission.INTERNET'"; then
 else
   ok "no INTERNET permission (fully offline)"
 fi
+for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
+  if echo "$BADGE" | grep -q "uses-permission:'android.permission.$p'"; then
+    bad "alarm permission $p must NOT be requested (alarm feature removed)"
+  else
+    ok "no $p permission (alarm feature removed)"
+  fi
+done
 
 # Widget provider, list service and system-event receiver registered in the manifest
 echo "$MAN" | grep -q "com.timeline24.tracker.MainWidgetProvider" \
@@ -83,7 +90,7 @@ echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget m
 echo "$WIDGET_XML" | grep -q "1800000" && ok "updatePeriodMillis safety net armed" || bad "updatePeriodMillis"
 
 # Every widget view id compiled into resources
-for id in header_dot header_status banner banner_left banner_right \
+for id in header_root header_dot header_title header_status header_refresh banner banner_left banner_right \
           list list_loading preview_row_host \
           item_root row_card iconbtn glow icbg ico badge name pill used rem \
           bar_walk bar_study bar_eat bar_sleep bar_other; do
@@ -99,6 +106,7 @@ for c in walk study eat sleep other; do
   echo "$RES" | grep -q "drawable/ic_$c" && ok "drawable ic_$c" || bad "drawable ic_$c"
   echo "$RES" | grep -q "drawable/icbg_${c}_glow" && ok "drawable icbg_${c}_glow" || bad "drawable icbg_${c}_glow"
 done
+echo "$RES" | grep -q "drawable/ic_refresh" && ok "drawable ic_refresh" || bad "drawable ic_refresh missing"
 
 # Every application class landed in classes.dex
 for cls in TrackerEngine Fmt Tracker WidgetRenderer WidgetService MainWidgetProvider \

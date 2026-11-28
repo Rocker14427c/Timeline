@@ -11,7 +11,6 @@ import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -46,7 +45,6 @@ public class MainActivity extends Activity {
   private TextView statusLine;
   private FrameLayout widgetFrame;
   private TextView previewNote;
-  private Button alarmButton;
   private int previewMode = -1; // -1 = show the real state
 
   @Override
@@ -106,10 +104,6 @@ public class MainActivity extends Activity {
 
     buildCards(o.state);
     statusLine.setText(describe(o.state));
-
-    boolean exactOk = Build.VERSION.SDK_INT < 31
-        || ((android.app.AlarmManager) getSystemService(ALARM_SERVICE)).canScheduleExactAlarms();
-    alarmButton.setText(exactOk ? "Exact alarms ✓" : "Enable exact alarms");
   }
 
   private LinearLayout findHost(ViewGroup parent) {
@@ -288,15 +282,6 @@ public class MainActivity extends Activity {
     });
     buttons.addView(refresh, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-    alarmButton = styledButton("Exact alarms");
-    alarmButton.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View v) {
-        handleAlarmButton();
-      }
-    });
-    buttons.addView(alarmButton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
     Button battery = styledButton("Battery ✓");
     battery.setOnClickListener(new View.OnClickListener() {
       @Override
@@ -310,31 +295,17 @@ public class MainActivity extends Activity {
     help.setText("How it works\n"
         + "• Long-press your home screen → Widgets → 24H Tracker → drag the 4×4 widget out.\n"
         + "• Tap a circular icon to make that activity run; its ring glows while active.\n"
+        + "• The header shows a live second-by-second countdown; tap it (or the ↻ glyph) to\n"
+        + "   refresh the widget instantly. Everything also refreshes on system time every minute.\n"
         + "• When a timer hits its daily limit, Other takes over automatically.\n"
         + "• When Other hits 2h, the day ends: User Left ❌ until 00:00.\n"
-        + "• Every day resets at 00:00 and starts with Sleep. Reboots never lose time.");
+        + "• Every day resets at 00:00 and starts with Sleep. Reboots never lose time.\n"
+        + "• No alarm permission is needed or used — tracking follows the system clock.");
     help.setTextColor(0xFF8A94AB);
     help.setTextSize(12);
     help.setPadding(0, dp(16), 0, 0);
     help.setLineSpacing(dp(3), 1f);
     root.addView(help);
-  }
-
-  private void handleAlarmButton() {
-    if (Build.VERSION.SDK_INT >= 31) {
-      android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
-      if (!am.canScheduleExactAlarms()) {
-        try {
-          startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-              Uri.parse("package:" + getPackageName())));
-        } catch (Exception e) {
-          Toast.makeText(this, "Open Settings → Apps → 24H Tracker → Alarms & reminders",
-              Toast.LENGTH_LONG).show();
-        }
-        return;
-      }
-    }
-    Toast.makeText(this, "Exact alarms are enabled ✓", Toast.LENGTH_SHORT).show();
   }
 
   /** Asks the system to exempt the tracker from battery optimization (OEM kills). */

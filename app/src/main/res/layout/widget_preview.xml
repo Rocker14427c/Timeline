@@ -41,6 +41,13 @@
             android:textSize="9dp"
             android:textColor="@color/study"
             android:fontFamily="sans-serif-medium" />
+
+        <ImageView
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="5dp"
+            android:src="@drawable/ic_refresh"
+            android:alpha="0.72" />
     </LinearLayout>
 
     <!-- Walk -->
