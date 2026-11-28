@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - "**"
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +36,7 @@ jobs:
           path: dist/24h-activity-tracker.apk
 
       - name: Commit APK to the branch (delivery under restricted network)
+        if: github.ref_type == 'branch'
         run: |
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
@@ -41,6 +44,36 @@ jobs:
           git add -f dist/24h-activity-tracker.apk
           git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
+
+  # Publish the APK as a GitHub Release whenever a v* tag is pushed.
+  # Uploads happen from GitHub's own infrastructure, so no local network access needed.
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build signed APK
+        run: |
+          bash run-tests.sh
+          bash build.sh
+
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/24h-activity-tracker.apk \
+            --title "24H Activity Tracker ${GITHUB_REF_NAME#v}" \
+            --notes-file RELEASE_NOTES.md
 
   # Deep verification of the built APK. Always runs the static SDK-tool checks;
   # when a KVM-capable runner is available it additionally boots an emulator and
