@@ -43,8 +43,8 @@ import java.util.TimeZone;
  * is committed synchronously, so neither process death nor a corrupted file can lose or
  * double-count time. Consumed time is keyed by task id ({@code c_<id>}), so editing the task
  * list never misaligns what was already tracked. The task plan itself (names, icons, colours,
- * budgets, day boundary) lives in its own file and is validated/repaired on every load; the
- * shipped defaults are the exact v1.2 behaviour.
+ * budgets, day boundary, split parts) lives in its own file and is validated/repaired on
+ * every load; the shipped defaults are the exact v1.2 behaviour.
  */
 public final class Tracker {
 
@@ -88,10 +88,8 @@ public final class Tracker {
 
   // ------------------------------------------------------------- task plan
 
-  /**
-   * Loads the stored task plan, repairing mild corruption in place. Never returns null and
-   * never throws — worst case the shipped defaults come back.
-   */
+  /** Loads the stored task plan, repairing mild corruption in place. Never returns null and
+   * never throws — worst case the shipped defaults come back. */
   public static Plan loadPlan(Context c) {
     try {
       SharedPreferences p = c.getSharedPreferences(CONFIG, Context.MODE_PRIVATE);
@@ -102,19 +100,34 @@ public final class Tracker {
       String[] ids = new String[count], names = new String[count],
           icons = new String[count], styles = new String[count];
       long[] limits = new long[count];
+      int[] partCount = new int[count];
+      long[][] partLimits = new long[count][];
       for (int i = 0; i < count; i++) {
         ids[i] = p.getString("id_" + i, null);
         names[i] = p.getString("name_" + i, null);
         icons[i] = p.getString("icon_" + i, null);
         styles[i] = p.getString("style_" + i, null);
         limits[i] = p.getLong("limit_" + i, -1L);
+        partCount[i] = p.getInt("parts_" + i, 1);
+        int pc = Math.max(1, partCount[i]);
+        long[] pl = new long[pc];
+        long total = 0L;
+        for (int j = 0; j < pc; j++) {
+          pl[j] = p.getLong("part_" + i + "_" + j, -1L);
+          if (pl[j] < 0L) pl[j] = 0L;
+          total += pl[j];
+        }
+        if (total != limits[i]) {
+          // rescale last part to match the task limit
+          if (pc > 0) pl[pc - 1] += (limits[i] - total);
+        }
+        partLimits[i] = pl;
       }
       String overflow = p.getString("overflow_id", null);
       String autoStart = p.getString("autostart_id", null);
       int boundary = p.getInt("boundary", 0);
-      // Any structural/budget violation falls back (repaired) to something sane — the Day
-      // invariant can never be observed broken by callers.
-      return Plan.repair(ids, names, icons, styles, limits, boundary, overflow, autoStart);
+      return Plan.repair(ids, names, icons, styles, limits, boundary, overflow, autoStart,
+          partCount, partLimits);
     } catch (Throwable t) {
       Log.w(TAG, "loadPlan failed — using shipped defaults", t);
       return Plan.shipped();
@@ -131,6 +144,10 @@ public final class Tracker {
       e.putString("icon_" + i, plan.icon[i]);
       e.putString("style_" + i, plan.style[i]);
       e.putLong("limit_" + i, plan.limit[i]);
+      e.putInt("parts_" + i, plan.partCount[i]);
+      for (int j = 0; j < plan.partCount[i]; j++) {
+        e.putLong("part_" + i + "_" + j, plan.partLimits[i][j]);
+      }
     }
     e.putString("overflow_id", plan.overflowId);
     e.putString("autostart_id", plan.autoStartId);
@@ -215,7 +232,34 @@ public final class Tracker {
     for (int i = 0; i < plan.count(); i++) {
       s.consumed[i] = Math.max(0L, p.getLong("c_" + plan.id[i], 0L));
     }
+
+    // -------- split parts
+    int n = plan.count();
+    s.currentPart = new int[n];
+    ArraysFill(s.currentPart, -1);
+    s.partDone = new boolean[n][];
+    for (int i = 0; i < n; i++) {
+      s.currentPart[i] = p.getInt("cp_" + plan.id[i], -1);
+      int pc = plan.partCount[i];
+      s.partDone[i] = new boolean[pc];
+      for (int j = 0; j < pc; j++) {
+        s.partDone[i][j] = p.getBoolean("pd_" + plan.id[i] + "_" + j, false);
+      }
+    }
+
+    // -------- history + streak
+    for (int k = 0; k < 14; k++) {
+      s.historyDays[k] = p.getLong("hd_" + k, 0L);
+      s.historyCompleted[k] = (byte) (p.getInt("hc_" + k, 0) != 0 ? 1 : 0);
+    }
+    s.streak = p.getInt("streak", 0);
+    s.lastFinalizedDay = p.getLong("lfd", 0L);
+
     return s;
+  }
+
+  private static void ArraysFill(int[] a, int v) {
+    for (int i = 0; i < a.length; i++) a[i] = v;
   }
 
   public static State load(Context c) {
@@ -250,14 +294,30 @@ public final class Tracker {
     for (int i = 0; i < plan.count(); i++) {
       e.putLong("c_" + plan.id[i], Math.max(0L, s.consumed[i]));
     }
+
+    // -------- split parts
+    for (int i = 0; i < plan.count(); i++) {
+      e.putInt("cp_" + plan.id[i], i < s.currentPart.length ? s.currentPart[i] : -1);
+      if (i < s.partDone.length && s.partDone[i] != null) {
+        for (int j = 0; j < s.partDone[i].length; j++) {
+          e.putBoolean("pd_" + plan.id[i] + "_" + j, s.partDone[i][j]);
+        }
+      }
+    }
+
+    // -------- history + streak
+    for (int k = 0; k < 14; k++) {
+      e.putLong("hd_" + k, s.historyDays[k]);
+      e.putInt("hc_" + k, s.historyCompleted[k] != 0 ? 1 : 0);
+    }
+    e.putInt("streak", s.streak);
+    e.putLong("lfd", s.lastFinalizedDay);
     e.commit(); // synchronous: survives instant process death / shutdown
   }
 
-  /**
-   * One-way migration of the v1.2 consumed-time keys (positional c0..c4) onto the shipped
+  /** One-way migration of the v1.2 consumed-time keys (positional c0..c4) onto the shipped
    * task ids (c_walk..c_other), so v1.2 users keep today's progress after upgrading.
-   * Idempotent and cheap after the first run.
-   */
+   * Idempotent and cheap after the first run. */
   private static void ensureV2Migration(Context c) {
     try {
       SharedPreferences cfg = c.getSharedPreferences(CONFIG, Context.MODE_PRIVATE);

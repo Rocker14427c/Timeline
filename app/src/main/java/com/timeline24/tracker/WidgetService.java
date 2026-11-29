@@ -95,6 +95,15 @@ public class WidgetService extends RemoteViewsService {
       row.setViewVisibility(BAR_RES[j], BAR_RES[j] == mine ? View.VISIBLE : View.GONE);
     }
 
+    // Split-part segments: ----|----|---- (shown only for split tasks).
+    String segs = WidgetRenderer.splitSegments(s, plan, i);
+    if (segs.isEmpty()) {
+      row.setViewVisibility(R.id.segments, View.GONE);
+    } else {
+      row.setTextViewText(R.id.segments, segs);
+      row.setViewVisibility(R.id.segments, View.VISIBLE);
+    }
+
     // Times.
     row.setTextViewText(R.id.used, Fmt.used(s.consumed[i], plan.limit[i]));
     row.setTextColor(R.id.used, locked ? TEXT_MUTED : complete ? TEXT_SECONDARY : TEXT_USED);

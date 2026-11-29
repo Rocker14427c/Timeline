@@ -1,3 +1,59 @@
+# 24H Activity Tracker v1.4
+
+## What's new
+
+**Modern, clutter-free UI.** The app now opens on a start screen that explains what the
+tracker is for (one 24-hour budget for your whole day) and how to use it (tap a task icon to
+start it, when a task hits its limit the next task takes over, customise everything, your
+streak builds after 3+ completed days). During onboarding the app asks once for battery
+optimisation exemption — after that there is no battery button anywhere in the app, and no
+refresh button either: the widget auto-refreshes in realtime (minute-aligned settle plus
+live countdown between updates).
+
+**Task splitting.** Any task can be divided into equal parts (e.g. Eat 30m → 3 × 10m) from
+the customise screen. When the current part fills, the task pauses and “Other” takes over
+automatically; tap the task again to run the next part. Parts render as segments inside every
+widget row — `████|----|----` — so you can see exactly how a task is subdivided at a glance.
+
+**Daily history & streak.** The last 14 days are saved. A day counts as “completed” when
+every planned task reaches its limit. A streak of 3+ consecutive completed days is shown on
+the home screen and in the widget header (🔥 3-day streak), just like the best habit apps —
+no “User Left” required to keep it alive.
+
+**Recovery from User Left.** When the day is locked because “Other” ran out, you can borrow
+time from another task and add it to the task that caused the lockout. The longer the day has
+been locked, the more “Other” must hold before the lock lifts — this keeps the 24-hour total
+exact because time that passed while locked cannot be reclaimed.
+
+**Live countdown in the widget header.** The remaining time of the running activity counts
+down in realtime against the wall clock, so you see the seconds tick down between the
+automatic minute updates — no more static “task • time” display.
+
+**Everything keeps the 24-hour rule absolute.** Time is never created — it is always moved
+between tasks. Every edit takes effect immediately, even mid-task.
+
+## What's carried forward from v1.3
+
+- Full customisation: task names, icons (15 glyphs), colours (5 accents), per-task budgets,
+  add/delete tasks (max 12), day start (default 00:00), one-tap restore to shipped defaults.
+- Consumed time keyed by task id — editing the task list never misaligns tracked progress.
+- Automatic fallback to the catch-all (Other), User Left lockout, midnight reset, reboot
+  recovery, permission-free minute refresh drivers, dual-mirrored state persistence.
+
+## Install
+
+1. Download `24h-activity-tracker.apk` below and sideload it (allow install from unknown
+   sources).
+2. **Remove the old widget from your home screen first**, open the app once, then re-add the
+   widget: long-press home screen → Widgets → 24H Tracker.
+3. During onboarding, allow battery optimisation exemption (recommended on MIUI/OneUI/
+   OxygenOS together with the autostart permission).
+
+Fully offline — no accounts, cloud services, ads or analytics — the app does not even request
+the INTERNET permission.
+
+---
+
 # 24H Activity Tracker v1.3
 
 ## What's new

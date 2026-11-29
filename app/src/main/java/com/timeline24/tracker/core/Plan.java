@@ -12,7 +12,9 @@ package com.timeline24.tracker.core;
  *   <li>boundaryMinute is a minute-of-day in [0, 1439] (the local wall-clock instant the
  *       tracking day starts at; 0 = 00:00, the shipped default);</li>
  *   <li>overflowId (the catch-all that absorbs everything else) and autoStartId (the task
- *       that starts each new day) both reference tasks present in the plan.</li>
+ *       that starts each new day) both reference tasks present in the plan;</li>
+ *   <li>partCount[i] &ge; 1 and partLimits[i] sums to exactly limit[i] — split parts
+ *       subdivide a task's budget without changing the 24 h total.</li>
  * </ul>
  *
  * <p>Instances are immutable. Budget edits go through {@link TrackerEngine#moveBudget},
@@ -36,8 +38,20 @@ public final class Plan {
   public final String overflowId;
   public final String autoStartId;
 
+  /** Number of parts each task is split into (1 = not split). */
+  public final int[] partCount;
+  /** partLimits[i][j] = duration of part j of task i; sums to limit[i]. */
+  public final long[][] partLimits;
+
   public Plan(String[] id, String[] name, String[] icon, String[] style, long[] limit,
               int boundaryMinute, String overflowId, String autoStartId) {
+    this(id, name, icon, style, limit, boundaryMinute, overflowId, autoStartId, null, null);
+  }
+
+  /** Full constructor including split parts. */
+  public Plan(String[] id, String[] name, String[] icon, String[] style, long[] limit,
+              int boundaryMinute, String overflowId, String autoStartId,
+              int[] partCount, long[][] partLimits) {
     if (id == null || name == null || icon == null || style == null || limit == null) {
       throw new IllegalArgumentException("plan arrays must not be null");
     }
@@ -84,6 +98,37 @@ public final class Plan {
     if (!containsId(id, autoStartId)) {
       throw new IllegalArgumentException("auto-start task not in plan: " + autoStartId);
     }
+
+    // ---- split parts
+    int[] pc;
+    long[][] pl;
+    if (partCount == null || partLimits == null) {
+      pc = new int[n];
+      pl = new long[n][];
+      for (int i = 0; i < n; i++) {
+        pc[i] = 1;
+        pl[i] = new long[]{limit[i]};
+      }
+    } else {
+      pc = partCount.clone();
+      pl = new long[n][];
+      for (int i = 0; i < n; i++) {
+        if (pc[i] < 1) pc[i] = 1;
+        if (partLimits[i] == null || partLimits[i].length != pc[i]) {
+          pl[i] = new long[]{limit[i]};
+          pc[i] = 1;
+        } else {
+          pl[i] = partLimits[i].clone();
+          long partTotal = 0L;
+          for (long p : pl[i]) partTotal += p;
+          if (partTotal != limit[i]) {
+            // rescale the last part to absorb rounding differences
+            long diff = limit[i] - partTotal;
+            pl[i][pc[i] - 1] += diff;
+          }
+        }
+      }
+    }
     this.id = id.clone();
     this.name = name.clone();
     this.icon = icon.clone();
@@ -92,6 +137,8 @@ public final class Plan {
     this.boundaryMinute = boundaryMinute;
     this.overflowId = overflowId;
     this.autoStartId = autoStartId;
+    this.partCount = pc;
+    this.partLimits = pl;
   }
 
   static boolean containsId(String[] ids, String taskId) {
@@ -133,7 +180,19 @@ public final class Plan {
     return t;
   }
 
-  /** Shipped defaults = exactly the v1.2 out-of-the-box behaviour. */
+  /** True when task {@code i} is split into more than one part. */
+  public boolean isSplit(int i) {
+    return i >= 0 && i < partCount.length && partCount[i] > 1;
+  }
+
+  /** Duration of part {@code j} of task {@code i}. */
+  public long partLimit(int i, int j) {
+    if (i < 0 || i >= partLimits.length) return 0L;
+    if (j < 0 || j >= partLimits[i].length) return 0L;
+    return partLimits[i][j];
+  }
+
+  /** Shipped defaults = exactly the v1.2 out-of-the-box behaviour (no splits). */
   public static Plan shipped() {
     return new Plan(
         new String[]{"walk", "study", "eat", "sleep", "other"},
@@ -159,6 +218,14 @@ public final class Plan {
   public static Plan repair(String[] id, String[] name, String[] icon, String[] style,
                             long[] limit, int boundaryMinute,
                             String overflowId, String autoStartId) {
+    return repair(id, name, icon, style, limit, boundaryMinute, overflowId, autoStartId,
+        null, null);
+  }
+
+  public static Plan repair(String[] id, String[] name, String[] icon, String[] style,
+                            long[] limit, int boundaryMinute,
+                            String overflowId, String autoStartId,
+                            int[] partCount, long[][] partLimits) {
     if (id == null || name == null || icon == null || style == null || limit == null) {
       return shipped();
     }
@@ -215,12 +282,40 @@ public final class Plan {
         need -= t;
       }
     }
-    return new Plan(i2, nm2, ic2, st2, lm2, min, ov, as);
+
+    // Normalize split parts to match the (possibly repaired) limits.
+    int[] pc2 = new int[n];
+    long[][] pl2 = new long[n][];
+    if (partCount != null && partLimits != null) {
+      for (int i = 0; i < n; i++) {
+        int c = i < partCount.length ? partCount[i] : 1;
+        if (c < 1) c = 1;
+        long[] parts = i < partLimits.length && partLimits[i] != null
+            ? partLimits[i].clone() : new long[]{lm2[i]};
+        if (parts.length != c) {
+          parts = new long[]{lm2[i]};
+          c = 1;
+        }
+        long partTotal = 0L;
+        for (long p : parts) partTotal += p;
+        long diff = lm2[i] - partTotal;
+        if (c > 0) parts[c - 1] += diff;
+        pc2[i] = c;
+        pl2[i] = parts;
+      }
+    } else {
+      for (int i = 0; i < n; i++) {
+        pc2[i] = 1;
+        pl2[i] = new long[]{lm2[i]};
+      }
+    }
+    return new Plan(i2, nm2, ic2, st2, lm2, min, ov, as, pc2, pl2);
   }
 
   /** Deep copy (draft editing). */
   public Plan copy() {
-    return new Plan(id, name, icon, style, limit, boundaryMinute, overflowId, autoStartId);
+    return new Plan(id, name, icon, style, limit, boundaryMinute, overflowId, autoStartId,
+        partCount, partLimits);
   }
 
   public String describe() {

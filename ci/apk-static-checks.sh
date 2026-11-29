@@ -50,7 +50,7 @@ echo "$BADGE" | grep -qE "versionCode:'[0-9]+'" && ok "versionCode present" || b
 
 # Launchable activity
 echo "$BADGE" | grep -q "launchable-activity" \
-  && echo "$BADGE" | grep -q "MainActivity" \
+  && echo "$BADGE" | grep -q "StartScreenActivity" \
   && ok "launcher activity" || bad "launcher activity"
 
 # Permissions: boot receiver allowed, INTERNET forbidden, exact alarms removed entirely
@@ -90,9 +90,9 @@ echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget m
 echo "$WIDGET_XML" | grep -q "1800000" && ok "updatePeriodMillis safety net armed" || bad "updatePeriodMillis"
 
 # Every widget view id compiled into resources
-for id in header_root header_dot header_title header_status header_refresh banner banner_left banner_right \
+for id in header_root header_dot header_title header_status header_refresh header_streak banner banner_left banner_right \
           list list_loading preview_row_host \
-          item_root row_card iconbtn glow icbg ico badge name pill used rem \
+          item_root row_card iconbtn glow icbg ico badge name segments used rem \
           bar_walk bar_study bar_eat bar_sleep bar_other; do
   echo "$RES" | grep -q "id/$id" && ok "resource id $id" || bad "resource id $id missing"
 done
@@ -122,7 +122,7 @@ for cls in Plan TrackerEngine Fmt; do
     && ok "class core.$cls in dex" || bad "class core.$cls missing from dex"
 done
 for cls in Tracker WidgetRenderer WidgetService MainWidgetProvider \
-           TickReceiver TapReceiver SystemEventsReceiver MainActivity CustomiseActivity; do
+           TickReceiver TapReceiver SystemEventsReceiver MainActivity CustomiseActivity StartScreenActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done

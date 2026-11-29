@@ -9,23 +9,22 @@ import com.timeline24.tracker.core.Plan;
 import com.timeline24.tracker.core.TrackerEngine;
 import com.timeline24.tracker.core.TrackerEngine.Phase;
 import com.timeline24.tracker.core.TrackerEngine.State;
+import com.timeline24.tracker.core.TrackerEngine.SplitInfo;
 
 /**
  * Builds the widget's root RemoteViews: header, state banner and the scrollable activity
  * list. The rows themselves are bound by {@link WidgetService}'s factory so the list can
  * scroll and always shows the freshest settled state.
  *
- * <p>The header (and the waiting banner) render their countdown as plain TextViews that are
- * <b>rebuilt by the app on every repaint</b> — the minute tick (and every tap) rewrites the
- * whole line, so a stale task name can never survive an update. (v1.2 used a
- * launcher-rendered Chronometer for second-by-second ticks; on some launchers the running
- * chronometer kept showing the previous task's name and countdown after an activity switch,
- * because the per-second ticking state never made it onto the recycled view tree. Rebinding
- * the text through the same path as every other widget field fixes that class of bug.)
+ * <p><b>Live countdown:</b> the header's remaining-time TextView is recomputed against the
+ * wall clock on every repaint ({@code remaining - (now - lastSettleWall)}), so the seconds
+ * tick down in realtime between the minute-aligned settle ticks. Tapping the header (or the
+ * refresh glyph, or the banner) forces a full settle + repaint on demand. Every render
+ * writes ALL dynamic fields so no stale attribute can survive an update.
  *
- * Tapping the header (or its refresh glyph, or the banner) forces a full settle + repaint
- * on demand. Every render writes ALL dynamic fields so no stale attribute can survive an
- * update.
+ * <p><b>Split parts:</b> split tasks render their parts as segments inside the row —
+ * {@code ----|----|----} — with completed parts filled in. Tapping a split task runs the
+ * next incomplete part; when a part fills, the task stops and the catch-all takes over.
  */
 public final class WidgetRenderer {
 
@@ -82,6 +81,32 @@ public final class WidgetRenderer {
   }
 
   /**
+   * Builds the split-parts segment string for a row: {@code ----|----|----}
+   * where each {@code -} block is a part and {@code |} is a part boundary.
+   * Completed parts are shown filled ({@code ████}), pending parts as dashes.
+   */
+  public static String splitSegments(State s, Plan p, int i) {
+    if (!p.isSplit(i)) return "";
+    StringBuilder b = new StringBuilder();
+    int total = p.partCount[i];
+    int cp = TrackerEngine.currentPart(s, i);
+    boolean running = s.phase == Phase.TRACKING && s.active == i;
+    for (int j = 0; j < total; j++) {
+      boolean done = s.partDone[i][j];
+      boolean cur = running && cp == j;
+      if (done) {
+        b.append("████");
+      } else if (cur) {
+        b.append("▶▶▶▶");
+      } else {
+        b.append("----");
+      }
+      if (j < total - 1) b.append("|");
+    }
+    return b.toString();
+  }
+
+  /**
    * @param preview when true the scrollable list is hidden and an inline container is
    *                shown instead, into which MainActivity applies the real row views.
    */
@@ -105,13 +130,24 @@ public final class WidgetRenderer {
 
     rv.setTextColor(R.id.header_status, statusColor);
     if (hasActive) {
-      // "Sleep · 5:58:14 left" — rebuilt on every repaint (minute tick + every tap).
+      // "Study · 5:58:14 left" — remaining time is computed against the wall clock so the
+      // seconds tick down in realtime between settle ticks.
+      long settledRemaining = TrackerEngine.remainingOf(s, plan, s.active);
+      long liveRemaining = Math.max(0L, settledRemaining - (now - s.lastSettleWall));
       rv.setTextViewText(R.id.header_status,
-          plan.name[s.active] + " · " + Fmt.hms(TrackerEngine.remainingOf(s, plan, s.active))
-              + " left");
+          plan.name[s.active] + " · " + Fmt.hms(liveRemaining) + " left");
     } else {
       rv.setTextViewText(R.id.header_status,
           s.phase == Phase.WAITING ? "Waiting" : "User Left ❌");
+    }
+
+    // Streak chip on the header (shown when streak >= 3).
+    if (s.streak >= 3) {
+      rv.setViewVisibility(R.id.header_streak, android.view.View.VISIBLE);
+      rv.setTextViewText(R.id.header_streak, "🔥 " + s.streak + " day streak");
+      rv.setTextColor(R.id.header_streak, 0xFFF5B942);
+    } else {
+      rv.setViewVisibility(R.id.header_streak, android.view.View.GONE);
     }
 
     // Tap-to-refresh: the whole header (and the refresh glyph on it) re-settles the
@@ -136,7 +172,9 @@ public final class WidgetRenderer {
       rv.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner_red);
       rv.setTextViewText(R.id.banner_left, "User Left ❌");
       rv.setTextColor(R.id.banner_left, CORAL);
-      rv.setTextViewText(R.id.banner_right, "Resets at " + boundary);
+      // Live countdown to reset.
+      long toReset = Math.max(0L, s.nextMidnight - now);
+      rv.setTextViewText(R.id.banner_right, "Resets in " + Fmt.hms(toReset));
       rv.setTextColor(R.id.banner_right, TEXT_TERTIARY);
     } else {
       rv.setViewVisibility(R.id.banner, android.view.View.GONE);

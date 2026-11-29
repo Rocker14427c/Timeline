@@ -101,6 +101,17 @@
                     android:fontFamily="sans-serif-medium" />
             </LinearLayout>
 
+            <!-- Split-part segments shown only for split tasks -->
+            <TextView
+                android:id="@+id/segments"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="seg|seg|seg"
+                android:textSize="8dp"
+                android:textColor="#8A94AB"
+                android:visibility="gone"
+                android:layout_marginTop="2dp" />
+
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="5dp"

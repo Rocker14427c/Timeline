@@ -22,6 +22,19 @@ import java.util.TimeZone;
  *       Sleep from zero — including after USER_LEFT and including across reboots.</li>
  * </ul>
  *
+ * <p>Split parts: a task may be divided into N parts (e.g. Eat 30m → 3 × 10m). When the
+ * currently running part fills, the task stops and the catch-all automatically takes over.
+ * The user taps the task again to run the next part. Completed parts are tracked per task.
+ *
+ * <p>History + streak: each day that ends with every non-catch-all task complete is a
+ * "completed day". The last 14 days are kept; a streak of 3+ consecutive completed days
+ * is reported.
+ *
+ * <p>Recovery: from USER_LEFT the user can borrow time from other tasks (reducing their
+ * remaining budget) and add it to the task that caused USER_LEFT. The longer it has been
+ * since USER_LEFT, the more remaining budget "Other" must hold before the lock is lifted —
+ * keeping the 24 h total exact.
+ *
  * <p>Everything is parameterised by a {@link Plan}: an arbitrary task set whose limits always
  * total exactly 24 hours. The shipped 5-task plan with a 00:00 boundary behaves byte-for-byte
  * like the pre-customisation engine.
@@ -45,11 +58,31 @@ public final class TrackerEngine {
     public long lastSettleElapsed = 0L;
     /** Consumed time per activity, in milliseconds; sized to the plan's task count. */
     public long[] consumed = new long[0];
+
+    // -------- split parts
+    /** Current part index being accumulated for each task, or -1 when not active. */
+    public int[] currentPart = new int[0];
+    /** partDone[i][j] == true when part j of task i is fully completed. */
+    public boolean[][] partDone = new boolean[0][];
+
+    // -------- daily history + streak (last 14 days)
+    /** Day-start epoch ms for each of the last 14 history slots. 0 = empty slot. */
+    public long[] historyDays = new long[14];
+    /** historyCompleted[k] == 1 when historyDays[k] was a completed day. */
+    public byte[] historyCompleted = new byte[14];
+    /** Current consecutive completed-day streak. */
+    public int streak = 0;
+    /** Epoch ms of the last day that was finalized (for streak rollover detection). */
+    public long lastFinalizedDay = 0L;
   }
 
   /** Outcome of an operation, used to decide whether the widget needs a repaint. */
   public static final class Result {
     public boolean visualChanged;
+    /** Set when a part boundary was crossed (widget should redraw segment bars). */
+    public boolean partChanged;
+    /** Set when the day finalized (history/streak may have changed). */
+    public boolean dayFinalized;
   }
 
   private TrackerEngine() {}
@@ -65,6 +98,8 @@ public final class TrackerEngine {
     s.lastSettleWall = now;
     s.consumed = new long[p.count()];
     Arrays.fill(s.consumed, 0L);
+    initSplitState(s, p);
+    initHistory(s);
   }
 
   /** Resizes/reorders the consumed array to match {@code p} (used when the plan changes length). */
@@ -73,6 +108,50 @@ public final class TrackerEngine {
     long[] fit = new long[p.count()];
     System.arraycopy(s.consumed, 0, fit, 0, Math.min(s.consumed.length, fit.length));
     s.consumed = fit;
+    fitSplitState(s, p);
+  }
+
+  /** Initialize split tracking arrays to match the plan. */
+  private static void initSplitState(State s, Plan p) {
+    int n = p.count();
+    s.currentPart = new int[n];
+    Arrays.fill(s.currentPart, -1);
+    s.partDone = new boolean[n][];
+    for (int i = 0; i < n; i++) {
+      s.partDone[i] = new boolean[p.partCount[i]];
+    }
+  }
+
+  private static void fitSplitState(State s, Plan p) {
+    int n = p.count();
+    if (s.currentPart != null && s.currentPart.length == n) {
+      // still resize partDone rows
+      for (int i = 0; i < n; i++) {
+        int need = p.partCount[i];
+        if (i < s.partDone.length && s.partDone[i] != null && s.partDone[i].length == need) continue;
+        boolean[] pd = new boolean[need];
+        if (i < s.partDone.length && s.partDone[i] != null) {
+          System.arraycopy(s.partDone[i], 0, pd, 0, Math.min(s.partDone[i].length, need));
+        }
+        s.partDone[i] = pd;
+      }
+      return;
+    }
+    int[] cp = new int[n];
+    Arrays.fill(cp, -1);
+    boolean[][] pd = new boolean[n][];
+    for (int i = 0; i < n; i++) {
+      pd[i] = new boolean[p.partCount[i]];
+    }
+    s.currentPart = cp;
+    s.partDone = pd;
+  }
+
+  private static void initHistory(State s) {
+    Arrays.fill(s.historyDays, 0L);
+    Arrays.fill(s.historyCompleted, (byte) 0);
+    s.streak = 0;
+    s.lastFinalizedDay = 0L;
   }
 
   /** The next local day-boundary strictly after {@code now} (00:00 when boundaryMinute == 0). */
@@ -105,6 +184,11 @@ public final class TrackerEngine {
     return c;
   }
 
+  /** Day-start epoch ms for {@code now} under plan {@code p}. */
+  public static long dayKey(Plan p, long now, TimeZone tz) {
+    return startOfToday(p, now, tz);
+  }
+
   // -------------------------------------------------------------- main ops
 
   /**
@@ -120,6 +204,8 @@ public final class TrackerEngine {
     if (s.nextMidnight <= 0L || s.consumed == null || s.consumed.length != p.count()) {
       freshInstall(s, p, now, tz);
     }
+    fitSplitState(s, p);
+
     int guard = 0;
     int overflow = p.overflowIndex();
     while (guard++ < 48) {
@@ -131,9 +217,6 @@ public final class TrackerEngine {
             s.lastSettleWall = now;
             return r;
           }
-          // USER_LEFT may only be entered from downtime that happens inside a day that was
-          // already running *before* the gap began. If the day was itself (re)started by this
-          // settle (reboot across a boundary) the new day must start with Sleep regardless.
           boolean allowUserLeft = s.dayStart > 0L && s.dayStart < s.lastSettleWall;
           charge(s, p, gap, boot, allowUserLeft, r);
           s.lastSettleWall = now;
@@ -151,16 +234,71 @@ public final class TrackerEngine {
           charge(s, p, pre, boot, false, r);
         }
       }
+      finalizeDay(s, p, mid, tz, r);
       startDay(s, p, mid, tz);
       r.visualChanged = true;
+      r.dayFinalized = true;
     }
     return r; // pathological clock jump; never loops forever
   }
 
   /**
+   * Finalizes the day ending at {@code boundary}: records completion in history and updates
+   * the streak. A day is "completed" when every non-catch-all task has reached its limit.
+   */
+  private static void finalizeDay(State s, Plan p, long boundary, TimeZone tz, Result r) {
+    int overflow = p.overflowIndex();
+    boolean completed = true;
+    for (int i = 0; i < p.count(); i++) {
+      if (i == overflow) continue;
+      if (s.consumed[i] < p.limit[i]) {
+        completed = false;
+        break;
+      }
+    }
+    // Insert this day into the history ring (14 slots), newest first.
+    long dayKey = boundary;
+    int insertAt = -1;
+    for (int k = 0; k < 14; k++) {
+      if (s.historyDays[k] == dayKey) {
+        insertAt = k;
+        break;
+      }
+    }
+    if (insertAt < 0) {
+      // shift older entries down, drop the oldest
+      System.arraycopy(s.historyDays, 0, s.historyDays, 1, 13);
+      System.arraycopy(s.historyCompleted, 0, s.historyCompleted, 1, 13);
+      s.historyDays[0] = dayKey;
+      s.historyCompleted[0] = completed ? (byte) 1 : 0;
+      insertAt = 0;
+    } else {
+      s.historyCompleted[insertAt] = completed ? (byte) 1 : 0;
+    }
+    s.lastFinalizedDay = dayKey;
+    recomputeStreak(s);
+  }
+
+  /** Recomputes the consecutive completed-day streak from the history ring. */
+  private static void recomputeStreak(State s) {
+    int streak = 0;
+    // Walk from newest (slot 0) backwards; a gap breaks the streak.
+    for (int k = 0; k < 14; k++) {
+      if (s.historyDays[k] <= 0L) break;
+      if (s.historyCompleted[k] == 1) {
+        streak++;
+      } else {
+        break; // first non-completed day breaks the consecutive chain
+      }
+    }
+    s.streak = streak;
+  }
+
+  /**
    * User tap on an activity icon. Settles first, then applies the selection rules:
    * tapping the active activity is a no-op (never resets), completed activities are locked,
-   * anything else becomes active and resumes its previous progress.
+   * anything else becomes active and resumes its previous progress. For split tasks, tapping
+   * starts the next incomplete part.
    */
   public static Result select(State s, Plan p, int id, long now, TimeZone tz) {
     Result r = settle(s, p, now, false, tz);
@@ -169,9 +307,58 @@ public final class TrackerEngine {
     if (id == s.active) return r;
     if (s.consumed[id] >= p.limit[id]) return r;
     s.active = id;
+    // For split tasks, start/resume the first incomplete part.
+    if (p.isSplit(id)) {
+      s.currentPart[id] = nextIncompletePart(p, id, s.partDone[id]);
+    }
     s.lastSettleWall = now;
     r.visualChanged = true;
+    r.partChanged = true;
     return r;
+  }
+
+  /** First part index of task {@code i} that is not yet done, or -1 if all done. */
+  private static int nextIncompletePart(Plan p, int i, boolean[] done) {
+    for (int j = 0; j < p.partCount[i]; j++) {
+      if (!done[j]) return j;
+    }
+    return -1;
+  }
+
+  /** True when task {@code i} has at least one incomplete part. */
+  public static boolean hasIncompletePart(State s, Plan p, int i) {
+    if (!p.isSplit(i)) return false;
+    for (int j = 0; j < p.partCount[i]; j++) {
+      if (!s.partDone[i][j]) return true;
+    }
+    return false;
+  }
+
+  /** Part index currently running for task {@code i}, or -1. */
+  public static int currentPart(State s, int i) {
+    if (i < 0 || i >= s.currentPart.length) return -1;
+    return s.currentPart[i];
+  }
+
+  /** Consumed time on the current part of task {@code i}. */
+  public static long currentPartConsumed(State s, Plan p, int i) {
+    int cp = currentPart(s, i);
+    if (cp < 0) return 0L;
+    // consumed[i] is total for the task; subtract completed parts to get current-part progress.
+    long done = 0L;
+    for (int j = 0; j < cp; j++) {
+      done += p.partLimit(i, j);
+    }
+    return Math.max(0L, s.consumed[i] - done);
+  }
+
+  /** Remaining time on the current part of task {@code i}. */
+  public static long currentPartRemaining(State s, Plan p, int i) {
+    int cp = currentPart(s, i);
+    if (cp < 0) return p.limit[i] - s.consumed[i];
+    long partLim = p.partLimit(i, cp);
+    long used = currentPartConsumed(s, p, i);
+    return Math.max(0L, partLim - used);
   }
 
   /**
@@ -187,6 +374,7 @@ public final class TrackerEngine {
       fitState(s, p);
       r.visualChanged = true;
     }
+    fitSplitState(s, p);
     if (s.phase != Phase.TRACKING) {
       return r;
     }
@@ -225,6 +413,16 @@ public final class TrackerEngine {
     return s.consumed[i] >= p.limit[i];
   }
 
+  /** True when task {@code i} is fully done — all parts complete for split tasks. */
+  public static boolean isFullyDone(State s, Plan p, int i) {
+    if (s.consumed[i] >= p.limit[i]) return true;
+    if (!p.isSplit(i)) return false;
+    for (boolean d : s.partDone[i]) {
+      if (!d) return false;
+    }
+    return true;
+  }
+
   /** Progress in 1/1000 units, clamped. */
   public static int progressOf(State s, Plan p, int i) {
     long limit = p.limit[i];
@@ -233,12 +431,50 @@ public final class TrackerEngine {
     return (int) Math.min(1000L, Math.max(0L, Math.round(pr)));
   }
 
+  /** Part-level progress in 1/1000 units for the current part of task {@code i}. */
+  public static int partProgressOf(State s, Plan p, int i) {
+    if (!p.isSplit(i)) return progressOf(s, p, i);
+    int cp = currentPart(s, i);
+    if (cp < 0) return 0;
+    long partLim = p.partLimit(i, cp);
+    if (partLim <= 0L) return 1000;
+    long used = currentPartConsumed(s, p, i);
+    double pr = 1000.0 * used / (double) partLim;
+    return (int) Math.min(1000L, Math.max(0L, Math.round(pr)));
+  }
+
+  /** Number of completed parts for task {@code i}. */
+  public static int completedParts(State s, Plan p, int i) {
+    if (!p.isSplit(i)) return isComplete(s, p, i) ? 1 : 0;
+    int c = 0;
+    for (boolean d : s.partDone[i]) if (d) c++;
+    return c;
+  }
+
   public static boolean isActive(State s, int i) {
     return s.phase == Phase.TRACKING && s.active == i;
   }
 
   public static boolean selectable(State s, Plan p, int i) {
     return s.phase == Phase.TRACKING && s.active != i && !isComplete(s, p, i);
+  }
+
+  /** True when a split task can be tapped to run its next part. */
+  public static class SplitInfo {
+    public boolean split;
+    public int currentPart;
+    public int totalParts;
+    public int completedParts;
+    public long currentPartRemaining;
+  }
+  public static SplitInfo splitInfo(State s, Plan p, int i) {
+    SplitInfo info = new SplitInfo();
+    info.split = p.isSplit(i);
+    info.currentPart = currentPart(s, i);
+    info.totalParts = p.partCount[i];
+    info.completedParts = completedParts(s, p, i);
+    info.currentPartRemaining = currentPartRemaining(s, p, i);
+    return info;
   }
 
   // ------------------------------------------- budget editing (24h invariant)
@@ -305,6 +541,11 @@ public final class TrackerEngine {
     String[] icons = plan.icon.clone();
     String[] styles = plan.style.clone();
     long[] limits = plan.limit.clone();
+    int[] pc = plan.partCount.clone();
+    long[][] pl = new long[plan.count()][];
+    for (int i = 0; i < plan.count(); i++) {
+      pl[i] = plan.partLimits[i].clone();
+    }
 
     long applied = 0L;
     if (deltaMs > 0L) {
@@ -316,6 +557,13 @@ public final class TrackerEngine {
       }
       limits[taskIndex] += applied;
       limits[donorIndex] -= applied;
+      // Rescale the task's last part to absorb the change.
+      if (pc[taskIndex] > 0) {
+        pl[taskIndex][pc[taskIndex] - 1] += applied;
+      }
+      if (pc[donorIndex] > 0) {
+        pl[donorIndex][pc[donorIndex] - 1] -= applied;
+      }
     } else {
       long ownRemaining = Math.max(0L, limits[taskIndex] - s.consumed[taskIndex]);
       applied = Math.min(-deltaMs, ownRemaining);
@@ -325,9 +573,15 @@ public final class TrackerEngine {
       }
       limits[taskIndex] -= applied;
       limits[donorIndex] += applied;
+      if (pc[taskIndex] > 0) {
+        pl[taskIndex][pc[taskIndex] - 1] -= applied;
+      }
+      if (pc[donorIndex] > 0) {
+        pl[donorIndex][pc[donorIndex] - 1] += applied;
+      }
     }
     return BudgetEdit.done(new Plan(ids, names, icons, styles, limits,
-        plan.boundaryMinute, plan.overflowId, plan.autoStartId), applied);
+        plan.boundaryMinute, plan.overflowId, plan.autoStartId, pc, pl), applied);
   }
 
   /**
@@ -341,6 +595,38 @@ public final class TrackerEngine {
     }
     long delta = newLimitMs - plan.limit[taskIndex];
     return moveBudget(s, plan, taskIndex, delta, donorIndex);
+  }
+
+  /**
+   * Splits task {@code taskIndex} into {@code partCount} equal parts. The total budget is
+   * unchanged — only the subdivision changes. Returns a new plan with the parts set.
+   */
+  public static BudgetEdit splitTask(State s, Plan plan, int taskIndex, int partCount) {
+    if (taskIndex < 0 || taskIndex >= plan.count()) {
+      return BudgetEdit.fail("No such task");
+    }
+    if (partCount < 1) {
+      return BudgetEdit.fail("A task needs at least one part");
+    }
+    if (partCount > 24) {
+      return BudgetEdit.fail("At most 24 parts per task");
+    }
+    long limit = plan.limit[taskIndex];
+    long base = limit / partCount;
+    long rem = limit % partCount;
+    long[] parts = new long[partCount];
+    for (int j = 0; j < partCount; j++) {
+      parts[j] = base + (j < rem ? 1 : 0);
+    }
+    int[] pc = plan.partCount.clone();
+    pc[taskIndex] = partCount;
+    long[][] pl = new long[plan.count()][];
+    for (int i = 0; i < plan.count(); i++) {
+      pl[i] = plan.partLimits[i].clone();
+    }
+    pl[taskIndex] = parts;
+    return BudgetEdit.done(new Plan(plan.id, plan.name, plan.icon, plan.style, plan.limit,
+        plan.boundaryMinute, plan.overflowId, plan.autoStartId, pc, pl), limit);
   }
 
   /**
@@ -367,6 +653,8 @@ public final class TrackerEngine {
     String[] icons = new String[n - 1];
     String[] styles = new String[n - 1];
     long[] limits = new long[n - 1];
+    int[] pc = new int[n - 1];
+    long[][] pl = new long[n - 1][];
     int write = 0;
     for (int i = 0; i < n; i++) {
       if (i == index) continue;
@@ -374,12 +662,13 @@ public final class TrackerEngine {
       names[write] = plan.name[i];
       icons[write] = plan.icon[i];
       styles[write] = plan.style[i];
-      // The deleted task's ENTIRE budget is donated to the catch-all → day stays 24h.
       limits[write] = plan.limit[i] + (i == overflow ? plan.limit[index] : 0L);
+      pc[write] = plan.partCount[i];
+      pl[write] = plan.partLimits[i].clone();
       write++;
     }
     return BudgetEdit.done(new Plan(ids, names, icons, styles, limits,
-        plan.boundaryMinute, plan.overflowId, plan.autoStartId), plan.limit[index]);
+        plan.boundaryMinute, plan.overflowId, plan.autoStartId, pc, pl), plan.limit[index]);
   }
 
   /**
@@ -419,19 +708,148 @@ public final class TrackerEngine {
     String[] ids = new String[n + 1], names = new String[n + 1],
         icons = new String[n + 1], styles = new String[n + 1];
     long[] limits = new long[n + 1];
+    int[] pc = new int[n + 1];
+    long[][] pl = new long[n + 1][];
     System.arraycopy(plan.id, 0, ids, 0, n);
     System.arraycopy(plan.name, 0, names, 0, n);
     System.arraycopy(plan.icon, 0, icons, 0, n);
     System.arraycopy(plan.style, 0, styles, 0, n);
     System.arraycopy(plan.limit, 0, limits, 0, n);
+    System.arraycopy(plan.partCount, 0, pc, 0, n);
+    System.arraycopy(plan.partLimits, 0, pl, 0, n);
     ids[n] = taskId.trim();
     names[n] = name.trim();
     icons[n] = icon;
     styles[n] = style;
     limits[n] = applied;
+    pc[n] = 1;
+    pl[n] = new long[]{applied};
     limits[donorIndex] -= applied;
+    if (pc[donorIndex] > 0) {
+      pl[donorIndex][pc[donorIndex] - 1] -= applied;
+    }
     return BudgetEdit.done(new Plan(ids, names, icons, styles, limits,
-        plan.boundaryMinute, plan.overflowId, plan.autoStartId), applied);
+        plan.boundaryMinute, plan.overflowId, plan.autoStartId, pc, pl), applied);
+  }
+
+  // ------------------------------------------- recovery from USER_LEFT
+
+  /**
+   * Outcome of a recovery attempt from USER_LEFT.
+   */
+  public static final class RecoveryResult {
+    public boolean ok;
+    /** Human-readable reason when refused. */
+    public String reason;
+    /** Milliseconds moved from donor to the recovered task. */
+    public long appliedMs;
+    /** True when USER_LEFT was cleared and tracking resumed. */
+    public boolean recovered;
+  }
+
+  /**
+   * Attempts to recover from USER_LEFT by moving {@code moveMs} from {@code donorIndex} to
+   * {@code taskIndex} (the task that caused USER_LEFT).
+   *
+   * <p>The longer it has been since USER_LEFT was entered, the more remaining budget the
+   * catch-all ("Other") must hold before the lock can be lifted — this keeps the 24 h total
+   * exact: time that passed while the day was locked cannot be reclaimed, so "Other" must
+   * have enough buffer to absorb it.
+   *
+   * @param now current wall-clock time
+   * @param userLeftSince epoch ms when USER_LEFT was entered (= nextMidnight of the locked day,
+   *                      or the day boundary if unknown)
+   * @return result with {@link #recovered} true when the day was unlocked and tracking resumed.
+   */
+  public static RecoveryResult recoverFromUserLeft(State s, Plan p, int taskIndex,
+                                                   int donorIndex, long moveMs, long now,
+                                                   long userLeftSince) {
+    RecoveryResult res = new RecoveryResult();
+    if (s.phase != Phase.USER_LEFT) {
+      res.ok = false;
+      res.reason = "Not in User Left — nothing to recover";
+      return res;
+    }
+    if (taskIndex < 0 || taskIndex >= p.count()) {
+      res.ok = false;
+      res.reason = "No such task";
+      return res;
+    }
+    int overflow = p.overflowIndex();
+    if (donorIndex < 0 || donorIndex >= p.count()) {
+      res.ok = false;
+      res.reason = "No such donor task";
+      return res;
+    }
+    if (donorIndex == taskIndex) {
+      res.ok = false;
+      res.reason = "A task cannot lend to itself";
+      return res;
+    }
+    if (moveMs <= 0L) {
+      res.ok = false;
+      res.reason = "Nothing to move";
+      return res;
+    }
+    if (s.consumed == null || s.consumed.length != p.count()) {
+      fitState(s, p);
+    }
+
+    // How long has the day been locked? More time locked → Other must hold more buffer.
+    long lockedMs = Math.max(0L, now - userLeftSince);
+    // Required Other buffer = locked time (rounded up to the minute) + a small grace.
+    long requiredOtherBuffer = (lockedMs / 60_000L + 1L) * 60_000L;
+    long otherRemaining = Math.max(0L, p.limit[overflow] - s.consumed[overflow]);
+    if (otherRemaining < requiredOtherBuffer) {
+      res.ok = false;
+      res.reason = "Other needs at least "
+          + Fmt.hm(requiredOtherBuffer) + " remaining to unlock ("
+          + Fmt.hm(lockedMs) + " has passed while locked)";
+      return res;
+    }
+
+    // Donor can only give its whole remaining time.
+    long donorRemaining = Math.max(0L, p.limit[donorIndex] - s.consumed[donorIndex]);
+    long applied = Math.min(moveMs, donorRemaining);
+    if (applied <= 0L) {
+      res.ok = false;
+      res.reason = "Not enough remaining time in " + p.name[donorIndex];
+      return res;
+    }
+
+    // Apply the move: taskIndex gets more budget, donor gives it up.
+    String[] ids = p.id.clone();
+    String[] names = p.name.clone();
+    String[] icons = p.icon.clone();
+    String[] styles = p.style.clone();
+    long[] limits = p.limit.clone();
+    int[] pc = p.partCount.clone();
+    long[][] pl = new long[p.count()][];
+    for (int i = 0; i < p.count(); i++) {
+      pl[i] = p.partLimits[i].clone();
+    }
+    limits[taskIndex] += applied;
+    limits[donorIndex] -= applied;
+    if (pc[taskIndex] > 0) pl[taskIndex][pc[taskIndex] - 1] += applied;
+    if (pc[donorIndex] > 0) pl[donorIndex][pc[donorIndex] - 1] -= applied;
+    Plan newPlan = new Plan(ids, names, icons, styles, limits,
+        p.boundaryMinute, p.overflowId, p.autoStartId, pc, pl);
+
+    // Recompute consumed for the task under the new plan (consumed cannot exceed new limit).
+    long[] newConsumed = s.consumed.clone();
+    newConsumed[taskIndex] = Math.min(newConsumed[taskIndex], limits[taskIndex]);
+    newConsumed[donorIndex] = Math.min(newConsumed[donorIndex], limits[donorIndex]);
+
+    // Unlock: the recovered task becomes active and tracking resumes.
+    s.phase = Phase.TRACKING;
+    s.active = taskIndex;
+    s.consumed = newConsumed;
+    s.lastSettleWall = now;
+    res.ok = true;
+    res.appliedMs = applied;
+    res.recovered = true;
+    res.reason = "Recovered — " + p.name[taskIndex] + " is running again";
+    return res;
   }
 
   // -------------------------------------------------------------- internals
@@ -444,6 +862,7 @@ public final class TrackerEngine {
     s.dayStart = boundary;
     s.lastSettleWall = boundary;   // accrual starts at the boundary even when noticed late
     s.nextMidnight = nextBoundary(p, boundary, tz);
+    initSplitState(s, p);
   }
 
   /** If the armed task vanished or is complete, roll forward to the catch-all (or end the day). */
@@ -483,7 +902,8 @@ public final class TrackerEngine {
   /**
    * Charges {@code elapsed} milliseconds of real time. Normal tracking cascades through the
    * active activity into the catch-all; reboot downtime goes straight to the catch-all and
-   * leaves the active activity untouched.
+   * leaves the active activity untouched. For split tasks, when the current part fills, the
+   * task stops and the catch-all takes over.
    */
   private static void charge(State s, Plan p, long elapsed, boolean boot, boolean allowUserLeft,
                              Result r) {
@@ -512,6 +932,32 @@ public final class TrackerEngine {
     if (take > 0L) {
       s.consumed[a] += take;
     }
+
+    // Split-part boundary: when the current part of a split task fills, stop the task
+    // and hand over to the catch-all.
+    if (p.isSplit(a) && s.currentPart[a] >= 0) {
+      int cp = s.currentPart[a];
+      long partUsed = currentPartConsumed(s, p, a);
+      if (partUsed >= p.partLimit(a, cp) && !s.partDone[a][cp]) {
+        s.partDone[a][cp] = true;
+        s.currentPart[a] = -1; // stop the task
+        s.active = overflow;
+        r.visualChanged = true;
+        r.partChanged = true;
+        long remO = Math.max(0L, p.limit[overflow] - s.consumed[overflow]);
+        long takeO = Math.min(Math.max(0L, elapsed - take), remO);
+        if (takeO > 0L) {
+          s.consumed[overflow] += takeO;
+        }
+        if (s.consumed[overflow] >= p.limit[overflow]) {
+          s.phase = Phase.USER_LEFT;
+          s.active = -1;
+          r.visualChanged = true;
+        }
+        return;
+      }
+    }
+
     if (s.consumed[a] < p.limit[a]) {
       return; // still running
     }

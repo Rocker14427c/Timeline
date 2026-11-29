@@ -4,12 +4,10 @@ import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.graphics.drawable.ClipDrawable;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -30,26 +28,25 @@ import com.timeline24.tracker.core.TrackerEngine;
 import com.timeline24.tracker.core.TrackerEngine.Phase;
 import com.timeline24.tracker.core.TrackerEngine.State;
 
-import java.util.TimeZone;
-
 /**
- * Companion screen: mirrors the real widget layout by applying the actual RemoteViews,
- * offers tap simulation (same code path as the widget), live status and the entry point to
- * the customisation screen. It also re-settles and re-arms everything on open, which doubles
- * as a manual recovery entry.
+ * Companion screen: modern, clutter-free view of the tracker.
+ *
+ * <p>Shows: today's tasks with live progress, a streak chip, the live widget preview and a
+ * single entry point to customisation. No refresh button (the widget auto-refreshes in
+ * realtime), no battery button (handled once in onboarding).
  */
 public class MainActivity extends Activity {
 
-  public static final String EXTRA_PREVIEW = "preview"; // 0 waiting, 1 tracking, 2 user left
-  public static final String EXTRA_SELECT = "select";   // select activity by index
-  public static final String EXTRA_TICK = "tick";       // run a settle now
+  public static final String EXTRA_PREVIEW = "preview";
+  public static final String EXTRA_SELECT = "select";
+  public static final String EXTRA_TICK = "tick";
 
   private LinearLayout cardsHost;
-  private LinearLayout tapsHost;
+  private TextView streakChip;
   private TextView statusLine;
   private FrameLayout widgetFrame;
   private TextView previewNote;
-  private int previewMode = -1; // -1 = show the real state
+  private int previewMode = -1;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -96,7 +93,6 @@ public class MainActivity extends Activity {
     widgetFrame.removeAllViews();
     widgetFrame.addView(rendered);
 
-    // Apply the real list-row RemoteViews inline (the on-device list binds via WidgetService).
     if (rendered instanceof ViewGroup) {
       LinearLayout host = findHost((ViewGroup) rendered);
       if (host != null) {
@@ -107,11 +103,8 @@ public class MainActivity extends Activity {
     }
 
     previewNote.setVisibility(previewMode >= 0 ? View.VISIBLE : View.GONE);
-
     buildCards(o.state, plan);
-    if (tapsHost != null) {
-      buildTapRow(tapsHost);
-    }
+    updateStreakChip(o.state);
     statusLine.setText(describe(o.state, plan));
   }
 
@@ -139,7 +132,7 @@ public class MainActivity extends Activity {
       case TRACKING:
         if (s.active >= 0 && s.active < plan.count()) {
           b.append(plan.name[s.active]).append(" is running · ")
-              .append(Fmt.remaining(TrackerEngine.remainingOf(s, plan, s.active))).append('.');
+              .append(Fmt.remaining(TrackerEngine.remainingOf(s, plan, s.active))).append(".");
         } else {
           b.append("Tracking active.");
         }
@@ -151,13 +144,12 @@ public class MainActivity extends Activity {
     return b.toString();
   }
 
-  /** Synthetic states so the designed widget states can be inspected on demand. */
   private State synthetic(int mode) {
     Plan shipped = Plan.shipped();
     State s = new State();
     long now = System.currentTimeMillis();
-    TimeZone tz = TimeZone.getDefault();
-    TrackerEngine.freshInstall(s, shipped, now, tz); // WAITING
+    java.util.TimeZone tz = java.util.TimeZone.getDefault();
+    TrackerEngine.freshInstall(s, shipped, now, tz);
     if (mode == 1) {
       s.phase = Phase.TRACKING;
       s.active = shipped.indexOf("study");
@@ -186,216 +178,154 @@ public class MainActivity extends Activity {
 
   private void buildUi() {
     ScrollView scroll = new ScrollView(this);
-    scroll.setBackgroundColor(0xFF151923);
+    scroll.setBackgroundColor(0xFF0F1419);
     scroll.setFillViewport(true);
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     int pad = dp(20);
-    root.setPadding(pad, dp(24), pad, dp(24));
+    root.setPadding(pad, dp(20), pad, dp(20));
     scroll.addView(root);
     setContentView(scroll);
 
+    // Header: app mark + title.
+    LinearLayout header = new LinearLayout(this);
+    header.setOrientation(LinearLayout.HORIZONTAL);
+    header.setGravity(Gravity.CENTER_VERTICAL);
+    header.setPadding(0, 0, 0, dp(16));
+
+    TextView mark = new TextView(this);
+    mark.setText("24H");
+    mark.setTextColor(0xFF36B779);
+    mark.setTextSize(26);
+    mark.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+    header.addView(mark);
+
     TextView title = new TextView(this);
-    title.setText("24-Hour Activity Tracker");
+    title.setText("Today");
     title.setTextColor(0xFFF1F5F9);
-    title.setTextSize(22);
+    title.setTextSize(20);
     title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-    root.addView(title);
+    title.setPadding(dp(10), 0, 0, 0);
+    header.addView(title);
+    root.addView(header);
 
-    TextView subtitle = new TextView(this);
-    subtitle.setText("Fully offline home-screen widget · your tasks, your 24 hours");
-    subtitle.setTextColor(0xFF94A3B8);
-    subtitle.setTextSize(12);
-    subtitle.setPadding(0, dp(4), 0, 0);
-    root.addView(subtitle);
+    // Streak chip.
+    streakChip = new TextView(this);
+    streakChip.setTextColor(0xFFF5B942);
+    streakChip.setTextSize(12);
+    streakChip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+    streakChip.setPadding(dp(10), dp(6), dp(10), dp(6));
+    GradientDrawable chipBg = new GradientDrawable();
+    chipBg.setCornerRadius(dp(14));
+    chipBg.setColor(0x1AF5B942);
+    streakChip.setBackground(chipBg);
+    streakChip.setVisibility(View.GONE);
+    root.addView(streakChip, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    // Customise entry point — the headline feature for your own timetable.
-    Button customise = styledButton("✎  Customise tasks, budgets & day start");
-    customise.setTextColor(0xFF151923);
-    customise.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF36B779));
-    customise.setOnClickListener(new View.OnClickListener() {
-      @Override public void onClick(View v) {
-        startActivity(new Intent(MainActivity.this, CustomiseActivity.class));
-      }
-    });
-    LinearLayout.LayoutParams ccp = new LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
-    ccp.topMargin = dp(14);
-    root.addView(customise, ccp);
+    // Status line.
+    statusLine = new TextView(this);
+    statusLine.setTextColor(0xFF94A3B8);
+    statusLine.setTextSize(12);
+    statusLine.setPadding(0, dp(4), 0, dp(16));
+    root.addView(statusLine);
 
+    // Task cards.
+    TextView cardsLabel = new TextView(this);
+    cardsLabel.setText("TASKS TODAY");
+    cardsLabel.setTextColor(0xFF64748B);
+    cardsLabel.setTextSize(10);
+    cardsLabel.setPadding(0, dp(12), 0, dp(8));
+    root.addView(cardsLabel);
+
+    cardsHost = new LinearLayout(this);
+    cardsHost.setOrientation(LinearLayout.VERTICAL);
+    root.addView(cardsHost);
+
+    // Widget preview.
     TextView previewLabel = new TextView(this);
-    previewLabel.setText("WIDGET (LIVE RENDER)");
+    previewLabel.setText("HOME SCREEN WIDGET (LIVE)");
     previewLabel.setTextColor(0xFF64748B);
     previewLabel.setTextSize(10);
-    previewLabel.setLetterSpacing(0.15f);
     previewLabel.setPadding(0, dp(20), 0, dp(8));
     root.addView(previewLabel);
 
     widgetFrame = new FrameLayout(this);
-    root.addView(widgetFrame);
+    root.addView(widgetFrame, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(220)));
 
     previewNote = new TextView(this);
-    previewNote.setText("↑ Synthetic preview — this is one of the widget's designed states.");
+    previewNote.setText("Synthetic preview — one of the widget's designed states.");
     previewNote.setTextColor(0xFF64748B);
     previewNote.setTextSize(11);
     previewNote.setPadding(0, dp(6), 0, 0);
     previewNote.setVisibility(View.GONE);
     root.addView(previewNote);
 
-    statusLine = new TextView(this);
-    statusLine.setTextColor(0xFF94A3B8);
-    statusLine.setTextSize(13);
-    statusLine.setPadding(0, dp(16), 0, 0);
-    root.addView(statusLine);
+    // Action buttons row (clutter-free: just two buttons).
+    LinearLayout actions = new LinearLayout(this);
+    actions.setOrientation(LinearLayout.HORIZONTAL);
+    actions.setPadding(0, dp(16), 0, 0);
+    root.addView(actions);
 
-    cardsHost = new LinearLayout(this);
-    cardsHost.setOrientation(LinearLayout.VERTICAL);
-    root.addView(cardsHost);
-
-    TextView tapLabel = new TextView(this);
-    tapLabel.setText("SIMULATE WIDGET TAPS");
-    tapLabel.setTextColor(0xFF64748B);
-    tapLabel.setTextSize(10);
-    tapLabel.setLetterSpacing(0.15f);
-    tapLabel.setPadding(0, dp(20), 0, dp(8));
-    root.addView(tapLabel);
-
-    HorizontalScrollView tapScroll = new HorizontalScrollView(this);
-    tapScroll.setHorizontalScrollBarEnabled(false);
-    tapsHost = new LinearLayout(this);
-    tapsHost.setOrientation(LinearLayout.HORIZONTAL);
-    tapScroll.addView(tapsHost);
-    root.addView(tapScroll);
-
-    LinearLayout buttons = new LinearLayout(this);
-    buttons.setOrientation(LinearLayout.HORIZONTAL);
-    buttons.setPadding(0, dp(12), 0, 0);
-    root.addView(buttons);
-
-    Button add = styledButton("Add widget to home screen");
-    add.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View v) {
-        addWidget();
+    Button customise = new Button(this);
+    customise.setText("✎  Customise tasks, budgets & day start");
+    customise.setAllCaps(false);
+    customise.setTextSize(13);
+    customise.setTextColor(0xFF151923);
+    customise.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF36B779));
+    customise.setPadding(dp(12), dp(10), dp(12), dp(10));
+    customise.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        startActivity(new Intent(MainActivity.this, CustomiseActivity.class));
       }
     });
-    buttons.addView(add, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    actions.addView(customise, new LinearLayout.LayoutParams(0,
+        ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-    Button refreshBtn = styledButton("Refresh");
-    refreshBtn.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View v) {
-        previewMode = -1;
-        Tracker.syncAndRender(MainActivity.this, false);
-        refresh();
-      }
+    Button addWidget = new Button(this);
+    addWidget.setText("Add widget to home screen");
+    addWidget.setAllCaps(false);
+    addWidget.setTextSize(13);
+    addWidget.setTextColor(0xFFE2E8F0);
+    addWidget.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF232B3B));
+    addWidget.setPadding(dp(12), dp(10), dp(12), dp(10));
+    addWidget.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) { addWidget(); }
     });
-    buttons.addView(refreshBtn, new LinearLayout.LayoutParams(
-        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    LinearLayout.LayoutParams awp = new LinearLayout.LayoutParams(0,
+        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    awp.leftMargin = dp(10);
+    actions.addView(addWidget, awp);
 
-    Button battery = styledButton("Battery ✓");
-    battery.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View v) {
-        handleBatteryButton();
-      }
-    });
-    buttons.addView(battery, new LinearLayout.LayoutParams(
-        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
+    // Compact help (single collapsible-looking line).
     TextView help = new TextView(this);
-    help.setText("How it works\n"
-        + "• Long-press your home screen → Widgets → 24H Tracker → drag the 4×4 widget out.\n"
-        + "• Tap a circular icon to make that task run; its ring glows while active.\n"
-        + "• The header shows a live countdown; tap it (or the ↻ glyph) to refresh the\n"
-        + "   widget instantly. Everything also refreshes on system time every minute.\n"
-        + "• When a timer hits its limit, Other takes over automatically.\n"
-        + "• When Other's budget is spent, the day ends: User Left ❌ until the next day.\n"
-        + "• Every day resets at your day-start time and begins with Sleep. Reboots never lose time.\n"
-        + "• ✎ Customise tasks, budgets, icons, colours, names and the day start —\n"
-        + "   every edit keeps the 24 h budget constant. “Shipped defaults” restores the\n"
-        + "   5 shipped tasks and 00:00 start exactly as shipped.\n"
-        + "• No alarm permission is needed or used — tracking follows the system clock.");
+    help.setText(
+        "• Tap a task icon in the widget to start it · the ring glows while active · the header counts down live\n"
+            + "• When a task hits its limit, the next task takes over · when “Other” is spent, the day ends (User Left)\n"
+            + "• Every day resets at your day-start time · long-press home screen → Widgets → 24H Tracker to add it");
     help.setTextColor(0xFF8A94AB);
-    help.setTextSize(12);
-    help.setPadding(0, dp(16), 0, 0);
-    help.setLineSpacing(dp(3), 1f);
+    help.setTextSize(11);
+    help.setLineSpacing(dp(2), 1.1f);
+    help.setPadding(0, dp(16), 0, dp(8));
     root.addView(help);
   }
 
-  /** Rebuilds the tap-simulation row from the current plan (called after any change). */
-  private void buildTapRow(LinearLayout taps) {
-    taps.removeAllViews();
-    Plan plan = Tracker.loadPlan(this);
-    for (int i = 0; i < plan.count(); i++) {
-      Button b = new Button(this);
-      b.setText(plan.name[i]);
-      b.setTextColor(WidgetRenderer.colorFor(plan.style[i]));
-      b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF232B3B));
-      b.setAllCaps(false);
-      b.setTextSize(11);
-      b.setPadding(dp(10), 0, dp(10), 0);
-      final int idx = i;
-      b.setOnClickListener(new View.OnClickListener() {
-        @Override
-        public void onClick(View v) {
-          previewMode = -1;
-          Tracker.onSelect(MainActivity.this, idx);
-          refresh();
-        }
-      });
-      LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
-          ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-      bp.rightMargin = dp(6);
-      taps.addView(b, bp);
+  /** Rebuilds the streak chip from the current state. */
+  private void updateStreakChip(State s) {
+    if (s.streak >= 3) {
+      streakChip.setText("🔥  " + s.streak + "-day streak — keep it going!");
+      streakChip.setVisibility(View.VISIBLE);
+    } else {
+      streakChip.setVisibility(View.GONE);
     }
   }
 
-  /** Asks the system to exempt the tracker from battery optimization (OEM kills). */
-  private void handleBatteryButton() {
-    try {
-      android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-      if (Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(getPackageName())) {
-        Toast.makeText(this, "Already exempt from battery optimization ✓", Toast.LENGTH_SHORT).show();
-        return;
-      }
-      Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-          Uri.parse("package:" + getPackageName()));
-      startActivity(i);
-    } catch (Exception e) {
-      Toast.makeText(this,
-          "Open Settings → Apps → 24H Tracker → Battery → Unrestricted for best reliability.",
-          Toast.LENGTH_LONG).show();
-    }
-  }
-
-  private Button styledButton(String text) {
-    Button b = new Button(this);
-    b.setText(text);
-    b.setAllCaps(false);
-    b.setTextSize(12);
-    b.setTextColor(0xFFE2E8F0);
-    b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF232B3B));
-    b.setPadding(dp(4), 0, dp(4), 0);
-    return b;
-  }
-
-  private void addWidget() {
-    try {
-      AppWidgetManager am = AppWidgetManager.getInstance(this);
-      boolean ok = am.requestPinAppWidget(new ComponentName(this, MainWidgetProvider.class), null, null);
-      if (!ok) throw new IllegalStateException("launcher refused pin request");
-    } catch (Exception e) {
-      Toast.makeText(this,
-          "Long-press the home screen → Widgets → 24H Tracker, then drag it out.",
-          Toast.LENGTH_LONG).show();
-    }
-  }
-
+  /** Rebuilds today's task cards from the settled state. */
   private void buildCards(State s, Plan plan) {
     cardsHost.removeAllViews();
-    int pad = dp(16);
+    int pad = dp(14);
     for (int i = 0; i < plan.count(); i++) {
       int color = WidgetRenderer.colorFor(plan.style[i]);
 
@@ -403,7 +333,7 @@ public class MainActivity extends Activity {
       card.setOrientation(LinearLayout.VERTICAL);
       GradientDrawable bg = new GradientDrawable();
       bg.setCornerRadius(dp(14));
-      bg.setColor(0x0DFFFFFF);
+      bg.setColor(0x14FFFFFF);
       card.setBackground(bg);
       card.setPadding(pad, dp(10), pad, dp(10));
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -411,39 +341,50 @@ public class MainActivity extends Activity {
       lp.topMargin = dp(8);
       cardsHost.addView(card, lp);
 
-      LinearLayout line = new LinearLayout(this);
-      line.setOrientation(LinearLayout.HORIZONTAL);
-      line.setGravity(Gravity.CENTER_VERTICAL);
+      // Top line: name + active pill + split info.
+      LinearLayout top = new LinearLayout(this);
+      top.setOrientation(LinearLayout.HORIZONTAL);
+      top.setGravity(Gravity.CENTER_VERTICAL);
 
       TextView name = new TextView(this);
       name.setText(plan.name[i]);
-      name.setTextSize(14);
+      name.setTextSize(15);
       name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
       name.setTextColor(TrackerEngine.isActive(s, i) ? color : 0xFFF1F5F9);
-      line.addView(name, new LinearLayout.LayoutParams(
-          0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      top.addView(name, new LinearLayout.LayoutParams(0,
+          LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-      TextView status = new TextView(this);
-      if (s.phase != Phase.TRACKING) {
-        status.setText("Locked");
-        status.setTextColor(0xFF5A6478);
-      } else if (TrackerEngine.isComplete(s, plan, i)) {
-        status.setText("Completed ✓");
-        status.setTextColor(color);
-      } else {
-        status.setText(Fmt.remaining(TrackerEngine.remainingOf(s, plan, i)));
-        status.setTextColor(0xFF8A94AB);
+      if (TrackerEngine.isActive(s, i)) {
+        TextView pill = new TextView(this);
+        pill.setText("ACTIVE");
+        pill.setTextSize(8);
+        pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pill.setTextColor(color);
+        GradientDrawable pillBg = new GradientDrawable();
+        pillBg.setCornerRadius(dp(6));
+        pillBg.setColor(color & 0x33FFFFFF);
+        pill.setBackground(pillBg);
+        pill.setPadding(dp(6), dp(2), dp(6), dp(2));
+        top.addView(pill, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
       }
-      status.setTextSize(12);
-      line.addView(status, new LinearLayout.LayoutParams(
-          LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-      card.addView(line);
+      card.addView(top);
 
+      // Split-part indicator.
+      TrackerEngine.SplitInfo si = TrackerEngine.splitInfo(s, plan, i);
+      if (si.split) {
+        TextView segs = new TextView(this);
+        segs.setText(WidgetRenderer.splitSegments(s, plan, i));
+        segs.setTextSize(9);
+        segs.setTextColor(0xFF8A94AB);
+        segs.setPadding(0, dp(4), 0, 0);
+        card.addView(segs);
+      }
+
+      // Progress bar.
       ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
       bar.setMax(1000);
       bar.setProgress(TrackerEngine.progressOf(s, plan, i));
-      bar.setLayoutParams(new LinearLayout.LayoutParams(
-          LinearLayout.LayoutParams.MATCH_PARENT, dp(6)));
       GradientDrawable track = new GradientDrawable();
       track.setCornerRadius(dp(3));
       track.setColor(0x14FFFFFF);
@@ -455,20 +396,41 @@ public class MainActivity extends Activity {
       layers.setId(0, android.R.id.background);
       layers.setId(1, android.R.id.progress);
       bar.setProgressDrawable(layers);
+      bar.setLayoutParams(new LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.MATCH_PARENT, dp(6)));
       LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
           LinearLayout.LayoutParams.MATCH_PARENT, dp(6));
       blp.topMargin = dp(8);
       card.addView(bar, blp);
 
+      // Times line.
       TextView times = new TextView(this);
-      times.setText(Fmt.used(s.consumed[i], plan.limit[i]) + "  ·  "
-          + Fmt.hm(TrackerEngine.remainingOf(s, plan, i)) + " left");
+      String used = Fmt.used(s.consumed[i], plan.limit[i]);
+      String left;
+      if (TrackerEngine.isComplete(s, plan, i)) {
+        left = "Completed";
+      } else {
+        left = Fmt.hm(TrackerEngine.remainingOf(s, plan, i)) + " left";
+      }
+      times.setText(used + "  ·  " + left);
       times.setTextSize(11);
       times.setTextColor(0xFF8A94AB);
       LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-          LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+          ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
       tlp.topMargin = dp(6);
       card.addView(times, tlp);
+    }
+  }
+
+  private void addWidget() {
+    try {
+      AppWidgetManager am = AppWidgetManager.getInstance(this);
+      boolean ok = am.requestPinAppWidget(new ComponentName(this, MainWidgetProvider.class), null, null);
+      if (!ok) throw new IllegalStateException("launcher refused pin request");
+    } catch (Exception e) {
+      Toast.makeText(this,
+          "Long-press the home screen → Widgets → 24H Tracker, then drag it out.",
+          Toast.LENGTH_LONG).show();
     }
   }
 
