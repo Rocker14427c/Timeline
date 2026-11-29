@@ -587,18 +587,35 @@ public final class Tracker {
    *       during an idle night (DATE_CHANGED is a second safety net).</li>
    * </ul>
    */
-  public static void schedule(Context c, long now) {
+  /**
+   * Arms the refresh drivers. When a task is actively tracking, uses 1-second live cadence
+   * so the header countdown ticks second-by-second; otherwise minute cadence.
+   *
+   * @param s current state (used to decide live vs minute cadence). May be null.
+   */
+  public static void schedule(Context c, long now, State s) {
+    boolean live = s != null && s.phase == Phase.TRACKING && s.active >= 0;
+    schedule(c, now, live);
+  }
+
+  private static void schedule(Context c, long now, boolean live) {
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-    long nextMinute = (now / 60_000L + 1L) * 60_000L;
-    long trigger = SystemClock.elapsedRealtime() + Math.max(1000L, nextMinute - now);
-    PendingIntent pi = tickIntent(c);
-    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
-    // Catch-all: same PendingIntent re-used, so re-arming is idempotent and cheap.
-    am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, 60_000L,
-        catchAllIntent(c));
-    // Day-boundary reset one-shot: fires just past the boundary so the new day (Sleep from
-    // zero, or the auto-start task) is applied and repainted even if the phone idles straight
-    // through it.
+    if (live) {
+      // Live second-by-second countdown while a task is running: 1-second one-shot that
+      // re-arms itself through tick() until the task stops.
+      long trigger = SystemClock.elapsedRealtime() + 1000L;
+      PendingIntent pi = tickIntent(c);
+      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
+      am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, 60_000L,
+          catchAllIntent(c));
+    } else {
+      long nextMinute = (now / 60_000L + 1L) * 60_000L;
+      long trigger = SystemClock.elapsedRealtime() + Math.max(1000L, nextMinute - now);
+      PendingIntent pi = tickIntent(c);
+      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
+      am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, 60_000L,
+          catchAllIntent(c));
+    }
     try {
       Plan plan = loadPlan(c);
       long mid = TrackerEngine.nextBoundary(plan, now, TimeZone.getDefault());
@@ -610,6 +627,10 @@ public final class Tracker {
     } catch (Throwable t) {
       Log.w(TAG, "boundary alarm schedule failed", t);
     }
+  }
+
+  public static void schedule(Context c, long now) {
+    schedule(c, now, false);
   }
 
   public static void cancelTickAlarm(Context c) {

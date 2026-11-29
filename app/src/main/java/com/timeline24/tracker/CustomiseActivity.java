@@ -546,6 +546,10 @@ public class CustomiseActivity extends Activity {
       draft = e.plan;
       reloadDraft();
       refreshAll();
+      // Persist so the split shows on the widget immediately.
+      Tracker.applyConfig(CustomiseActivity.this, draft);
+      reloadDraft();
+      refreshAll();
       Toast.makeText(this, draft.name[i] + " split into " + parts + " parts", Toast.LENGTH_SHORT).show();
     } else {
       Toast.makeText(this, e.reason, Toast.LENGTH_LONG).show();

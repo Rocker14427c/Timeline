@@ -1,7 +1,9 @@
 package com.timeline24.tracker;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -19,21 +21,30 @@ import android.widget.Toast;
 import com.timeline24.tracker.core.Fmt;
 
 /**
- * Onboarding / start screen. Clutter-free: tells the user what the app is for, how to use
- * it, and asks once for battery optimisation so the minute-by-minute widget refresh keeps
- * working even on aggressive OEM battery managers. After onboarding there is no separate
- * battery button — the app just works.
+ * Onboarding / start screen. Shown only on the very first launch; subsequent launches go
+ * straight to the main tracker. Clutter-free: tells the user what the app is for, how to
+ * use it, and asks once for battery optimisation so the minute-by-minute widget refresh
+ * keeps working even on aggressive OEM battery managers. After onboarding there is no
+ * separate battery button — the app just works.
  *
- * <p>The app auto-refreshes in realtime (minute-aligned settle + every tap), so no refresh
- * button is needed anywhere.
+ * <p>The app auto-refreshes in realtime (minute-aligned settle + live countdown between
+ * updates), so no refresh button is needed anywhere.
  */
 public class StartScreenActivity extends Activity {
 
-  private static final int REQ_BATTERY = 101;
+  private static final String PREFS_FIRST = "first_launch";
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    // Only show onboarding on the very first launch.
+    SharedPreferences prefs = getSharedPreferences("tracker_config", Context.MODE_PRIVATE);
+    if (!prefs.getBoolean(PREFS_FIRST, true)) {
+      startActivity(new Intent(StartScreenActivity.this, MainActivity.class));
+      finish();
+      return;
+    }
+    prefs.edit().putBoolean(PREFS_FIRST, false).apply();
     buildUi();
   }
 
@@ -144,7 +155,7 @@ public class StartScreenActivity extends Activity {
           }
           Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
               Uri.parse("package:" + getPackageName()));
-          startActivityForResult(i, REQ_BATTERY);
+          startActivity(i);
         } else {
           goToMain();
         }
@@ -199,8 +210,6 @@ public class StartScreenActivity extends Activity {
   }
 
   private void goToMain() {
-    // If already exempt (or pre-M), go straight to the tracker. Otherwise the result
-    // callback below handles the transition after the system dialog.
     if (isIgnoringBatteryOptimizations()) {
       startMain();
     }
@@ -209,14 +218,6 @@ public class StartScreenActivity extends Activity {
   private void startMain() {
     startActivity(new Intent(StartScreenActivity.this, MainActivity.class));
     finish();
-  }
-
-  @Override
-  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-    super.onActivityResult(requestCode, resultCode, data);
-    if (requestCode == REQ_BATTERY) {
-      startMain();
-    }
   }
 
   private int dp(int v) {
