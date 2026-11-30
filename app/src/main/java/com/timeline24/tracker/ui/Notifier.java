@@ -216,8 +216,9 @@ public final class Notifier {
     String title = c.getString(R.string.notif_summary_title, (int) record.completionPercent);
     String body = c.getString(R.string.notif_summary_body, completed, record.recoveryMinutes,
         RoutineEngine.visibleStreak(data.history, Prefs.timeZone(), now, data.dayStartHour));
+    // The recap needs no actions: tapping it already opens Today through the content intent.
     notify(c, CHANNEL_SUMMARY, ID_SUMMARY, title, body, RoutineEngine.ICON_PLAN, Palette.EMERALD,
-        openAction(c), now);
+        null, now);
   }
 
   private static DailyRecord newestClosedRecord(Data data, long now) {

@@ -530,7 +530,8 @@ public final class TodayScreen extends Screen {
       row.state.setTextColor(complete ? ds.positive : active ? color : ds.textMuted);
       row.bar.setProgressDrawable(barDrawable(ds, complete ? ds.positive : color));
       Widgets.setBarProgress(row.bar, permille(consumed, planned), !Ds.animationsOff(c));
-      row.root.setBackground(active ? ds.tonal(Ds.RADIUS_CARD, color, 0.12f) : ds.raised);
+      row.root.setBackground(active ? ds.tonal(Ds.RADIUS_CARD, color, 0.12f)
+          : ds.surface(Ds.RADIUS_CARD, ds.raised));
       row.noteFlag.setVisibility(task.notes == null || task.notes.trim().isEmpty()
           ? View.INVISIBLE : View.VISIBLE);
       row.iconHost.setAlpha(complete && !active ? 0.55f : 1f);
