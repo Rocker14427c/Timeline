@@ -554,7 +554,11 @@ public class MainActivity extends Activity {
       @Override public void onTextChanged(CharSequence s, int start, int before, int count) { updateSplitPreview(preview, parts, interval, automatic, task); }
       @Override public void afterTextChanged(Editable s) { }
     });
-    automatic.setOnCheckedChangeListener((buttonView, isChecked) -> updateSplitPreview(preview, parts, interval, automatic, task));
+    automatic.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+      @Override public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+        updateSplitPreview(preview, parts, interval, automatic, task);
+      }
+    });
     AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Split " + task.name)
         .setView(form).setNegativeButton("Cancel", null)
         .setNeutralButton(task.isSplit() ? "Remove split" : "", null)
