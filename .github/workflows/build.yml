@@ -27,7 +27,21 @@ jobs:
         run: bash run-tests.sh
 
       - name: Build signed APK
-        run: bash build.sh
+        run: |
+          set +e
+          bash build.sh > "$RUNNER_TEMP/apk-build.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/apk-build.log"
+          if [ "$status" -ne 0 ]; then
+            python3 - "$RUNNER_TEMP/apk-build.log" <<'PY'
+          import pathlib, sys
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-40:]
+          for line in lines:
+              message = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=APK build diagnostics::{message}")
+          PY
+            exit "$status"
+          fi
 
       - name: Upload APK artifact
         continue-on-error: true # GitHub artifact quota exhaustion must not block APK delivery
