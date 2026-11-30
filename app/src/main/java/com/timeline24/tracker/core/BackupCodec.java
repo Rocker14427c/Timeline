@@ -73,14 +73,13 @@ public final class BackupCodec {
     String text = document.trim();
     if (text.length() < 2 || text.charAt(0) != '{') return null;
 
-    int key = indexOfKey(text, "state");
-    if (key < 0) {
-      // No envelope: accept a bare payload, which is what the state store itself holds.
-      return looksLikePayload(text) ? new Info(text, null, 0L, null, 0, true) : null;
-    }
-    int colon = text.indexOf(':', key);
-    if (colon < 0) return null;
-    int start = colon + 1;
+    // A bare payload carries schema/schedule at its own top level; an envelope never does,
+    // because those keys sit inside the embedded "state" object.
+    if (looksLikePayload(text)) return new Info(text, null, 0L, null, 0, true);
+
+    // indexOfKey already returns the offset just past "state":, so the value starts here.
+    int start = indexOfKey(text, "state");
+    if (start < 0) return null;
     while (start < text.length() && Character.isWhitespace(text.charAt(start))) start++;
     if (start >= text.length()) return null;
     if (text.regionMatches(start, "null", 0, 4)) return null;
@@ -90,7 +89,11 @@ public final class BackupCodec {
         stringField(text, "timeZone"), (int) longField(text, "days"), false);
   }
 
-  /** True when the JSON text carries the markers of a tracker payload rather than some other file. */
+  /**
+   * True when the JSON object carries the markers of a tracker payload at its own top level.
+   * Depth matters: an envelope embeds a payload, so a shallow scan would accept the wrapper as
+   * if it were the state itself.
+   */
   public static boolean looksLikePayload(String text) {
     if (text == null) return false;
     return indexOfKey(text, "schema") >= 0 && indexOfKey(text, "schedule") >= 0;
@@ -98,8 +101,15 @@ public final class BackupCodec {
 
   // ------------------------------------------------------------------ scanning
 
-  /** Index just past {@code "key":}, or -1. Skips occurrences inside string literals. */
+  /**
+   * Index just past a top-level {@code "key":}, or -1.
+   *
+   * <p>Only keys of the outermost object match, and only where a key may legally appear (right
+   * after '{' or ','). That is what lets the envelope and the payload it embeds be told apart,
+   * and what keeps an escaped {@code \"state\"} inside a version string from being honoured.
+   */
   private static int indexOfKey(String text, String key) {
+    int depth = 0;
     boolean inString = false;
     boolean escaped = false;
     for (int i = 0; i < text.length(); i++) {
@@ -113,14 +123,29 @@ public final class BackupCodec {
         continue;
       }
       if (c == '"') {
-        if (!inString && text.regionMatches(i, "\"" + key + "\"", 0, key.length() + 2)) {
+        if (!inString && depth == 1 && precededByStructure(text, i)
+            && text.regionMatches(i, "\"" + key + "\"", 0, key.length() + 2)) {
           int colon = text.indexOf(':', i + key.length() + 2);
           if (colon >= 0) return colon + 1;
         }
         inString = !inString;
+        continue;
       }
+      if (inString) continue;
+      if (c == '{' || c == '[') depth++;
+      else if (c == '}' || c == ']') depth--;
     }
     return -1;
+  }
+
+  /** True when the character before {@code at} (ignoring whitespace) is '{' or ','. */
+  private static boolean precededByStructure(String text, int at) {
+    for (int i = at - 1; i >= 0; i--) {
+      char c = text.charAt(i);
+      if (Character.isWhitespace(c)) continue;
+      return c == '{' || c == ',';
+    }
+    return false;
   }
 
   /** The balanced JSON object starting at {@code start}, or {@code null} when unbalanced. */

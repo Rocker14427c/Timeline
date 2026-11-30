@@ -865,8 +865,9 @@ public final class RoutineEngineTest {
 
     // Pretty-printed documents still parse: a user may re-indent a backup before restoring it.
     String spacedPayload = payload.replace("{", "{\n  ").replace(",", ",\n  ");
-    String spaced = BackupCodec.wrap("1.3.5", 1_780_000_000_000L, "Asia/Kolkata", 14, spacedPayload)
-        .replace("{", "{\n  ").replace(",", ",\n  ");
+    String spaced = "{\n  \"format\":\"24h-tracker-backup\",\n  \"version\":\"1.3.5\","
+        + "\n  \"exportedAt\":1780000000000,\n  \"timeZone\":\"Asia/Kolkata\","
+        + "\n  \"days\":14,\n  \"state\":" + spacedPayload + "\n}";
     BackupCodec.Info pretty = BackupCodec.read(spaced);
     check(pretty != null, "indented document parses");
     check(spacedPayload.equals(pretty.payload), "indented payload is returned verbatim");

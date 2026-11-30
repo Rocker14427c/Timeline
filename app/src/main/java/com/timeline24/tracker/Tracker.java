@@ -58,12 +58,23 @@ public final class Tracker {
     catch (Throwable ignored) { return null; }
   }
 
+  /**
+   * True when a payload had to be taken from the mirror because the primary store was unreadable.
+   * The UI shows this once as the "state recovered" note instead of staying silent about it.
+   */
+  private static boolean mirrorRescue;
+
+  public static boolean mirrorRescueUsed() {
+    return mirrorRescue;
+  }
+
   private static Data ensureLocked(Context context) {
     SharedPreferences primary = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     SharedPreferences mirror = context.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
     Data a = readPayload(primary); Data b = readPayload(mirror);
     long stampA = a == null ? Long.MIN_VALUE : primary.getLong("savedAt", 0L);
     long stampB = b == null ? Long.MIN_VALUE : mirror.getLong("savedAt", 0L);
+    if (a == null && b != null) mirrorRescue = true;
     Data data = stampB > stampA ? b : a;
     if (data == null) {
       // One-time migration from the fixed-index v1.2 state. Keep all elapsed time and anchors.

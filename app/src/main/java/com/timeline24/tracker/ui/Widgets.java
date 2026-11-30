@@ -256,7 +256,7 @@ public final class Widgets {
   }
 
   public static LinearLayout switchRow(Context c, Ds ds, CharSequence title, CharSequence summary,
-      boolean checked, Switch.OnCheckedChangeListener listener) {
+      boolean checked, android.widget.CompoundButton.OnCheckedChangeListener listener) {
     LinearLayout layout = new LinearLayout(c);
     layout.setOrientation(LinearLayout.HORIZONTAL);
     layout.setGravity(Gravity.CENTER_VERTICAL);

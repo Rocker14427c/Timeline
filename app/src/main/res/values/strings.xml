@@ -133,6 +133,7 @@
     <string name="split_automatic">Automatic breaks (funded by Other)</string>
     <string name="split_total">Parts total %1$d of %2$d min</string>
     <string name="split_total_ok">Parts add up to the allocation.</string>
+    <string name="split_summary">%1$d parts · %2$d min break</string>
     <string name="split_clear">Remove split</string>
     <string name="split_equal">Equal parts</string>
     <string name="preset_title">Presets</string>
@@ -302,6 +303,7 @@
     <string name="cd_close_sheet">Close</string>
     <string name="cd_progress">%1$d percent complete</string>
     <string name="cd_more_actions">More actions for %1$s</string>
+    <string name="row_actions_title">Task actions</string>
     <string name="cd_color_swatch">Colour %1$d</string>
     <string name="cd_add_part">Add a part</string>
     <string name="cd_remove_part">Remove this part</string>

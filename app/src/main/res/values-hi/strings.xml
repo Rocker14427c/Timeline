@@ -124,6 +124,7 @@
     <string name="split_automatic">अपने-आप ब्रेक (Other के समय से)</string>
     <string name="split_total">भागों का जोड़ %2$d में से %1$d मिनट</string>
     <string name="split_total_ok">भाग मिलकर पूरी अवधि बनते हैं।</string>
+    <string name="split_summary">%1$d भाग · %2$d मिनट का विश्राम</string>
     <string name="split_clear">भाग हटाएँ</string>
     <string name="split_equal">बराबर भाग</string>
     <string name="preset_title">प्रीसेट</string>
@@ -287,6 +288,7 @@
     <string name="cd_close_sheet">बंद करें</string>
     <string name="cd_progress">%1$d प्रतिशत पूरा</string>
     <string name="cd_more_actions">%1$s के लिए और विकल्प</string>
+    <string name="row_actions_title">कार्य विकल्प</string>
     <string name="cd_color_swatch">रंग %1$d</string>
     <string name="cd_add_part">भाग जोड़ें</string>
     <string name="cd_remove_part">यह भाग हटाएँ</string>

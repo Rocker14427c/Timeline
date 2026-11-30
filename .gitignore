@@ -9,3 +9,7 @@ dist/
 *.iml
 local.properties
 .DS_Store
+
+# Python scratch caches (static checkers)
+__pycache__/
+*.pyc
