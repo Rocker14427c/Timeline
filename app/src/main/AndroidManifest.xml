@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.timeline24.tracker"
-    android:versionCode="3"
-    android:versionName="1.2">
+    android:versionCode="4"
+    android:versionName="1.3">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- No alarm permission of any kind is requested. Widget refresh uses inexact,
-         inexact-repeating and DATE_CHANGED drivers that follow the system clock. -->
-    <!-- Lets the app offer the system dialog that exempts it from battery optimization,
-         which aggressive OEM battery managers otherwise use to kill the minute updates. -->
+    <!-- No alarm permission is needed: a one-shot inexact wake-up plus system broadcasts
+         keep timestamp-based settlement reliable without an always-running service. -->
+    <!-- Used only for the optional, one-time onboarding request; declining is supported. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Signature-level guard so only this app can fire the minute tick. -->

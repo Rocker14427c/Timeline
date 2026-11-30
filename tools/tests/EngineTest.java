@@ -1,12 +1,10 @@
 import com.timeline24.tracker.core.Fmt;
 import com.timeline24.tracker.core.TrackerEngine;
 import com.timeline24.tracker.core.TrackerEngine.Phase;
-import com.timeline24.tracker.core.TrackerEngine.Result;
 import com.timeline24.tracker.core.TrackerEngine.State;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.Random;
 import java.util.TimeZone;
@@ -114,7 +112,7 @@ public class EngineTest {
     eq(s.nextMidnight, t("2026-01-28 00:00"), "waits until next local midnight");
     for (int i = 0; i < 5; i++) eq(s.consumed[i], 0L, "all progress zero at install " + i);
 
-    Result r = TrackerEngine.settle(s, now + 83 * MIN, false, UTC);
+    TrackerEngine.settle(s, now + 83 * MIN, false, UTC);
     eq(s.phase, Phase.WAITING, "still waiting later in the day");
     for (int i = 0; i < 5; i++) eq(s.consumed[i], 0L, "nothing accrues while waiting " + i);
 

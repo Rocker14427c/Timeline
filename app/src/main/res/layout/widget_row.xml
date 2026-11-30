@@ -102,6 +102,7 @@
             </LinearLayout>
 
             <FrameLayout
+                android:id="@+id/progress_container"
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="5dp">
@@ -156,6 +157,19 @@
                     android:indeterminate="false"
                     android:progressDrawable="@drawable/bar_other" />
             </FrameLayout>
+
+            <TextView
+                android:id="@+id/split_progress"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="2dp"
+                android:text="━━━━|━━━━|━━━━"
+                android:textSize="7dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.02"
+                android:maxLines="1"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout

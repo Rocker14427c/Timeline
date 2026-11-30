@@ -1,51 +1,45 @@
-# 24H Activity Tracker v1.2
+# 24H Activity Tracker v1.3
 
-## What's fixed
+## A real upgrade to the v1.2 tracker
 
-**Realtime widget refresh — including in deep idle.** The header now hosts a live,
-second-by-second countdown of the running activity, rendered by the launcher itself (a
-Chronometer), so the display never sits dead between updates — not even overnight in deep
-idle. A live countdown to 00:00 shows while the widget is waiting to start. Independently of
-the live ticker, the whole widget re-settles and repaints on the system clock: a
-minute-aligned one-shot driver plus a self-perpetuating catch-all, the launcher's own
-half-hourly cycle, and the `DATE_CHANGED` midnight net — every mechanism alone recovers the
-full state on its next fire, and accounting stays timestamp-exact throughout.
+The five shipped tasks, names, icons, colors, order, durations, Sleep-first midnight start,
+automatic progression and tap-to-switch behavior remain the default. The routine can now be
+customized without replacing the tracker with a mockup or clearing its stored state.
 
-**Tap the widget to refresh it.** The header (and the new ↻ glyph on it, and the state
-banner) now re-settles the engine against the system clock and repaints immediately on tap.
+### What's new
 
-**Task switching from the widget works again.** Row taps use a fill-in intent merged into the
-list's pending-intent template — Android 12+ silently drops fill-in extras of an *immutable*
-template, which is why tapping the icons did nothing. The template is now created as
-`FLAG_MUTABLE` (the documented mechanism for widget collection taps), and all five activity
-icons switch reliably again.
+- **Editable schedules and presets:** rename, recolor with the original icon families, reorder,
+  add, duplicate and delete tasks. Allocation edits borrow or return only future unelapsed
+  minutes and preview the counterparty. The daily budget remains 1,440 minutes. A confirmed,
+  immutable **Restore v1.2 defaults** action restores the original routine without deleting
+  local history or custom presets.
+- **Split sessions:** divide a task into active parts that sum exactly to its allocation.
+  Optional automatic breaks consume Other's existing allocation; they never add time to the
+  day. The tracker will not resume a split task after Other is exhausted.
+- **Recovery and history:** retain task identity, planned/actual/interrupted time, recovery and
+  schedule adjustments for the latest 14 local dates. Recovery previews exact donor changes,
+  uses Other first and applies only when the full amount is funded by unelapsed allocations.
+  Unresolved User Left cannot be cleared by an unfunded operation. Streaks require three
+  consecutive qualifying days.
+- **Synchronized widget:** app and widget rows use the same persisted state and dynamic task
+  IDs. The header countdown is timestamp-based and launcher-rendered; state is recomputed on
+  taps, widget lifecycle, boot, clock and time-zone events, with a one-shot inexact refresh
+  alarm. There is no per-second background service or exact-alarm permission.
+- **Redesigned app and onboarding:** Today, Customize, History and Settings screens; short
+  first-launch guidance; and a one-time optional Android battery-optimization settings flow.
+  Skipping the request is supported, and there is no repeated prompt or redundant main-screen
+  battery button.
+- **Data migration:** existing v1.2 tracker preferences are migrated into the versioned,
+  mirrored local store. Restore-defaults does not wipe the 14-day history or custom presets.
 
-**Manual time changes no longer corrupt the day.** Moving the clock in Settings (or a big NTP
-correction) was being misread as a phone reboot, dumping the entire "gap" into Other — start at
-00:00 with Sleep, jump to 05:50, and you'd see Other maxed out with ~5h 58m of Sleep left.
-Time accounting is now purely wall-clock, like deep-idle recovery always was: Sleep consumes
-exactly 5h 50m and shows exactly 10 minutes left. Only a genuine monotonic-clock reset (a real
-reboot) charges downtime to Other. This also holds across timezone changes and date flips.
+## Platform limitation
 
-**The alarm feature is removed.** The app no longer requests or uses the exact-alarm
-permissions (`SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`) and the in-app *Exact alarms* button is
-gone. Every refresh driver is permission-free. Tracking follows the system clock; no alarm of
-any kind is needed or requested.
+Android Doze, launcher policy and OEM battery managers can defer background widget row
+repaints. The launcher-rendered countdown can continue from its deadline, but a deferred update
+may leave the other row details stale until the next system delivery, app open or widget
+refresh. The app avoids an always-running service and does not claim unrestricted updates.
 
-**Instant 00:00 reset.** A dedicated one-shot alarm fires just past local midnight (with
-`DATE_CHANGED` as a second net), so the day rollover — zeroed bars, all buttons enabled, Sleep
-from zero, even after User Left — is applied and repainted at 00:00 even if the phone idles
-straight through midnight. Rollover math is timestamp-exact and splits any unsettled gap at
-00:00, so the 24-hour budget is never affected by when settlement happens to run.
+## Build and checks
 
-## Install
-
-1. Download `24h-activity-tracker.apk` below and sideload it (allow install from unknown
-   sources).
-2. **Remove the old widget from your home screen first**, open the app once, then re-add the
-   widget: long-press home screen → Widgets → 24H Tracker.
-3. Tap **Battery ✓** inside the app (recommended on MIUI/OneUI/OxygenOS together with the
-   autostart permission).
-
-Fully offline — no accounts, cloud services, ads or analytics — the app does not even request
-the INTERNET permission.
+`bash run-tests.sh` runs the pure-JVM regression suites. `bash build.sh` builds the signed APK
+with the Android SDK/JDK. CI also has static APK checks and a booted-emulator smoke script.

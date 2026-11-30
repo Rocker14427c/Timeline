@@ -9,7 +9,7 @@
     android:background="@drawable/bg_widget"
     android:padding="8dp">
 
-    <!-- Header: tap anywhere to refresh the widget on demand -->
+    <!-- Compact live status; Chronometer is rendered by the launcher without app polling. -->
     <LinearLayout
         android:id="@+id/header_root"
         android:layout_width="match_parent"
@@ -41,11 +41,21 @@
             android:layout_weight="1"
             android:text="" />
 
-        <Chronometer
+        <TextView
             android:id="@+id/header_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Waiting"
+            android:text="Sleep •"
+            android:textSize="9dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium" />
+
+        <Chronometer
+            android:id="@+id/header_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="05:58:14 left"
             android:textSize="9dp"
             android:maxLines="1"
             android:ellipsize="end"
@@ -53,12 +63,11 @@
 
         <ImageView
             android:id="@+id/header_refresh"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginStart="5dp"
-            android:padding="2dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="4dp"
+            android:padding="3dp"
             android:src="@drawable/ic_refresh"
-            android:alpha="0.72"
             android:contentDescription="@string/refresh_widget" />
     </LinearLayout>
 
