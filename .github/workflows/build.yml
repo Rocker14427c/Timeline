@@ -29,6 +29,9 @@ jobs:
       - name: Build signed APK
         run: bash build.sh
 
+      - name: Static APK verification (required)
+        run: bash ci/apk-static-checks.sh
+
       - name: Upload APK artifact
         continue-on-error: true # GitHub artifact quota exhaustion must not block APK delivery
         uses: actions/upload-artifact@v4
