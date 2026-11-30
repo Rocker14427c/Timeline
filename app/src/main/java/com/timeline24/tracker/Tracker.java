@@ -256,9 +256,78 @@ public final class Tracker {
   }
 
   public static Operation duplicateTask(final Context c, final String id) {
+    return duplicateTask(c, id, 0, null);
+  }
+
+  /**
+   * Duplicates a task with an explicit size and donor. {@code minutes <= 0} copies the source
+   * task's own allocation (the 1.3.5 behaviour); a positive value copies that many minutes.
+   */
+  public static Operation duplicateTask(final Context c, final String id, final int minutes,
+      final String donor) {
     return transact(c, new Change() {
       @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
-        return RoutineEngine.duplicateTask(d, id, now, elapsed, tz);
+        return RoutineEngine.duplicateTask(d, id, minutes, donor, now, elapsed, tz);
+      }
+    });
+  }
+
+  /** Name, glyph, accent colour, note and allocation in one atomic edit. */
+  public static Operation editTask(final Context c, final String id, final String name,
+      final int icon, final int color, final String notes, final int duration,
+      final String counterparty) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.editTask(d, id, name, icon, color, notes, duration, counterparty,
+            now, elapsed, tz);
+      }
+    });
+  }
+
+  /** Adds a task with an explicit accent colour and note. */
+  public static Operation addTask(final Context c, final String name, final int icon,
+      final int color, final String notes, final int duration, final String donor) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.addTask(d, name, icon, color, notes, duration, donor, now, elapsed, tz);
+      }
+    });
+  }
+
+  /** Applies a built-in template (an ordinary 1,440-minute schedule) through the preset path. */
+  public static Operation applyTemplate(final Context c, final String key, final String label) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.applyTemplate(d, key, label, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation renamePreset(final Context c, final String oldName, final String newName) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.renamePreset(d, oldName, newName);
+      }
+    });
+  }
+
+  public static Operation deletePreset(final Context c, final String name) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.deletePreset(d, name);
+      }
+    });
+  }
+
+  /**
+   * Advanced: moves the daily boundary for shift workers. Settles under the old boundary
+   * first, then re-anchors — the same sequence a time-zone change uses, so no rollover is
+   * skipped and no gap is charged twice.
+   */
+  public static Operation setDayStartHour(final Context c, final int hour) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.setDayStartHour(d, hour, now, elapsed, tz);
       }
     });
   }

@@ -17,9 +17,18 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Map;
 
-/** Small versioned JSON codec for the local, mirrored SharedPreferences record. */
+/**
+ * Small versioned JSON codec for the local, mirrored SharedPreferences record.
+ *
+ * <p>Schema 3 adds the per-task accent colour, the per-task note, the history-snapshot colour
+ * and the configurable day-start hour. Payloads written by schema 2 (v1.3) decode unchanged:
+ * every new field is optional and defaults to the shipped behaviour (family colour, no note,
+ * local-midnight boundary), so an in-place upgrade never loses or reinterprets stored time.
+ */
 final class RoutineCodec {
-  private static final int SCHEMA = 2;
+  private static final int SCHEMA = 3;
+  /** Oldest payload this build still decodes. */
+  private static final int SCHEMA_MIN = 2;
 
   private RoutineCodec() {}
 
@@ -28,6 +37,7 @@ final class RoutineCodec {
       JSONObject root = new JSONObject();
       root.put("schema", SCHEMA);
       root.put("retiredMinutes", data.retiredMinutes);
+      root.put("dayStartHour", RoutineEngine.normalizeHour(data.dayStartHour));
       root.put("schedule", scheduleToJson(data.schedule));
       root.put("state", stateToJson(data.state));
       JSONArray history = new JSONArray();
@@ -49,11 +59,13 @@ final class RoutineCodec {
     if (encoded == null || encoded.length() == 0) return null;
     try {
       JSONObject root = new JSONObject(encoded);
-      if (root.optInt("schema", 0) != SCHEMA) return null;
+      int schema = root.optInt("schema", 0);
+      if (schema < SCHEMA_MIN || schema > SCHEMA) return null;
       Data data = new Data();
       data.schedule = scheduleFromJson(root.getJSONObject("schedule"));
       data.state = stateFromJson(root.getJSONObject("state"));
       data.retiredMinutes = Math.max(0, root.optInt("retiredMinutes", 0));
+      data.dayStartHour = RoutineEngine.normalizeHour(root.optInt("dayStartHour", 0));
       JSONArray history = root.optJSONArray("history");
       if (history != null) {
         for (int i = 0; i < history.length(); i++) {
@@ -88,6 +100,8 @@ final class RoutineCodec {
     for (Task task : schedule.tasks) {
       JSONObject t = new JSONObject();
       t.put("id", task.id); t.put("name", task.name); t.put("icon", task.icon);
+      t.put("color", Math.max(0, Math.min(RoutineEngine.MAX_COLOR, task.color)));
+      if (task.notes != null && task.notes.length() > 0) t.put("notes", task.notes);
       t.put("duration", task.durationMinutes); t.put("interval", task.intervalMinutes);
       t.put("automaticTransitions", task.automaticTransitions);
       JSONArray parts = new JSONArray();
@@ -109,7 +123,10 @@ final class RoutineCodec {
       String id = value.optString("id", "");
       String name = value.optString("name", "");
       int duration = value.optInt("duration", 1);
-      Task task = new Task(id, name, value.optInt("icon", 4), duration);
+      Task task = new Task(id, name, clampIcon(value.optInt("icon", 4)), duration);
+      task.color = Math.max(0, Math.min(RoutineEngine.MAX_COLOR, value.optInt("color", 0)));
+      String notes = value.isNull("notes") ? null : value.optString("notes", null);
+      task.notes = notes == null || notes.trim().length() == 0 ? null : notes.trim();
       task.intervalMinutes = value.optInt("interval", 0);
       task.automaticTransitions = value.optBoolean("automaticTransitions", false);
       JSONArray parts = value.optJSONArray("parts");
@@ -216,7 +233,9 @@ final class RoutineCodec {
     JSONArray out = new JSONArray();
     for (DayTask task : tasks) {
       JSONObject t = new JSONObject(); t.put("id", task.id); t.put("name", task.name);
-      t.put("icon", task.icon); t.put("plannedMinutes", task.plannedMinutes);
+      t.put("icon", clampIcon(task.icon));
+      t.put("color", Math.max(0, Math.min(RoutineEngine.MAX_COLOR, task.color)));
+      t.put("plannedMinutes", task.plannedMinutes);
       t.put("actualMs", task.actualMs); t.put("interrupted", task.interrupted); out.put(t);
     }
     return out;
@@ -224,10 +243,16 @@ final class RoutineCodec {
 
   private static DayTask dayTaskFromJson(JSONObject in) {
     DayTask task = new DayTask(); task.id = in.optString("id", "");
-    task.name = in.optString("name", ""); task.icon = in.optInt("icon", 4);
+    task.name = in.optString("name", ""); task.icon = clampIcon(in.optInt("icon", 4));
+    task.color = Math.max(0, Math.min(RoutineEngine.MAX_COLOR, in.optInt("color", 0)));
     task.plannedMinutes = Math.max(0, in.optInt("plannedMinutes", 0));
     task.actualMs = Math.max(0L, in.optLong("actualMs", 0L));
     task.interrupted = in.optBoolean("interrupted", false); return task;
+  }
+
+  /** A glyph index from an older or hand-edited payload is clamped, never rejected. */
+  private static int clampIcon(int icon) {
+    return Math.max(0, Math.min(RoutineEngine.MAX_ICON, icon));
   }
 
   private static JSONObject longMap(Map<String, Long> map) throws JSONException {

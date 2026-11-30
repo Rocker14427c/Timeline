@@ -2,13 +2,17 @@ import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.DailyRecord;
 import com.timeline24.tracker.core.RoutineEngine.DayTask;
+import com.timeline24.tracker.core.Palette;
+import com.timeline24.tracker.core.Reports;
 import com.timeline24.tracker.core.RoutineEngine.Operation;
 import com.timeline24.tracker.core.RoutineEngine.Phase;
+import com.timeline24.tracker.core.RoutineEngine.Schedule;
 import com.timeline24.tracker.core.RoutineEngine.Task;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -38,6 +42,14 @@ public final class RoutineEngineTest {
     customPresetsAndRestore();
     restoreDefaultsPreservesElapsedBudget();
     streakThreshold();
+    expandedTaskIdentityAndNotes();
+    duplicateCarriesTheSourceAllocation();
+    duplicateCarriesTheSplitShape();
+    customDayBoundary();
+    templatesAreExactAndApplyAtomically();
+    presetManagement();
+    reportsAreDerivedNeverInvented();
+    paletteKeepsTheLockedFamilyColours();
     System.out.println("RoutineEngine: " + assertions + " assertions passed");
   }
 
@@ -520,6 +532,292 @@ public final class RoutineEngineTest {
     records.get(3).userLeft = true;
     eq(RoutineEngine.visibleStreak(records, UTC, day + 3 * 24L * 60L * MIN), 0,
         "unresolved User Left breaks the streak immediately");
+  }
+
+  // --------------------------------------------------------------- v1.3.5 upgrades
+
+  /** Per-task glyph, accent colour and note; the v1.3 call signature must stay compatible. */
+  private static void expandedTaskIdentityAndNotes() throws Exception {
+    long midnight = time("2026-02-02 00:00");
+    Data d = running(midnight);
+    Operation styled = RoutineEngine.editTask(d, "walk", "Morning walk", RoutineEngine.ICON_RUN,
+        6, "Shoes by the door", 30, "other", midnight, midnight, UTC);
+    check(styled.ok, "edit accepts an extended glyph, an accent colour and a note");
+    Task walk = d.schedule.find("walk");
+    eq(walk.name, "Morning walk", "rename applied");
+    eq(walk.icon, RoutineEngine.ICON_RUN, "glyph applied");
+    eq(walk.color, 6, "accent colour stored");
+    eq(walk.notes, "Shoes by the door", "note stored");
+    eq(walk.durationMinutes, 30, "a zero delta leaves the allocation alone");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "appearance edits preserve the daily budget");
+    check(RoutineEngine.validSchedule(d), "an extended glyph keeps the schedule valid");
+
+    // The v1.3 signature (no colour/note arguments) must not erase stored appearance.
+    check(RoutineEngine.editTask(d, "walk", "Walk", RoutineEngine.ICON_WALK, 45, "other",
+        midnight, midnight, UTC).ok, "the v1.3 edit signature still reallocates time");
+    eq(d.schedule.find("walk").color, 6, "the v1.3 signature preserves the accent colour");
+    eq(d.schedule.find("walk").notes, "Shoes by the door", "the v1.3 signature preserves the note");
+    eq(d.schedule.find("walk").durationMinutes, 45, "the v1.3 signature still edits the duration");
+    eq(d.schedule.find("other").durationMinutes, 105, "the donor is debited once");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "budget intact after the legacy edit");
+
+    // Out-of-range identity is rejected atomically.
+    check(!RoutineEngine.editTask(d, "walk", "Walk", RoutineEngine.MAX_ICON + 1,
+        RoutineEngine.COLOR_KEEP, null, 45, "other", midnight, midnight, UTC).ok,
+        "an out-of-range glyph is rejected");
+    check(!RoutineEngine.editTask(d, "walk", "Walk", RoutineEngine.ICON_WALK,
+        RoutineEngine.MAX_COLOR + 1, null, 45, "other", midnight, midnight, UTC).ok,
+        "an out-of-range colour is rejected");
+    eq(d.schedule.find("walk").icon, RoutineEngine.ICON_WALK, "a rejected edit changes no identity");
+    eq(d.schedule.find("walk").durationMinutes, 45, "a rejected edit changes no allocation");
+
+    // An empty note clears it; COLOR_AUTO returns the task to its family colour.
+    check(RoutineEngine.editTask(d, "walk", "Walk", RoutineEngine.ICON_WALK,
+        RoutineEngine.COLOR_AUTO, "", 45, "other", midnight, midnight, UTC).ok,
+        "appearance can be reset");
+    eq(d.schedule.find("walk").color, RoutineEngine.COLOR_AUTO, "colour reset to the family value");
+    eq(d.schedule.find("walk").notes, null, "an empty note clears the stored note");
+
+    // New tasks accept identity up front.
+    Operation added = RoutineEngine.addTask(d, "Meditate", RoutineEngine.ICON_REST, 8,
+        "Breathe", 20, "other", midnight, midnight, UTC);
+    check(added.ok, "add accepts an accent colour and a note");
+    Task meditate = d.schedule.tasks.get(d.schedule.tasks.size() - 1);
+    eq(meditate.icon, RoutineEngine.ICON_REST, "new task glyph");
+    eq(meditate.color, 8, "new task accent colour");
+    eq(meditate.notes, "Breathe", "new task note");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "add preserves the 24-hour budget");
+  }
+
+  /** Regression: v1.3 always copied a fixed 30 minutes regardless of the source task. */
+  private static void duplicateCarriesTheSourceAllocation() throws Exception {
+    long midnight = time("2026-02-03 00:00");
+    Data d = running(midnight);
+    int fundable = RoutineEngine.availableMinutes(d, "other");
+    Operation tooBig = RoutineEngine.duplicateTask(d, "study", midnight, midnight, UTC);
+    check(!tooBig.ok, "a copy the donor cannot fund is rejected instead of silently shrinking");
+    check(tooBig.message.contains(String.valueOf(fundable)),
+        "the rejection names the largest fundable amount so the UI can offer it");
+    eq(d.schedule.find("study").durationMinutes, 900, "a rejected duplication changes nothing");
+    eq(d.schedule.tasks.size(), 5, "a rejected duplication adds no task");
+
+    Operation sized = RoutineEngine.duplicateTask(d, "study", 60, "other", midnight, midnight, UTC);
+    check(sized.ok, "an explicitly sized copy is accepted when it is funded");
+    Task studyCopy = d.schedule.tasks.get(d.schedule.tasks.size() - 1);
+    eq(studyCopy.durationMinutes, 60, "the requested copy size is honoured");
+    eq(studyCopy.name, "Study copy", "the copy is named after its source");
+    eq(d.schedule.find("other").durationMinutes, 60, "the donor is debited by the copy size");
+
+    check(RoutineEngine.editTask(d, "eat", "Eat", RoutineEngine.ICON_EAT, 9, "No snacks",
+        30, "other", midnight, midnight, UTC).ok, "give Eat an accent and a note to copy");
+    Operation copied = RoutineEngine.duplicateTask(d, "eat", midnight, midnight, UTC);
+    check(copied.ok, "a copy the donor can fully fund succeeds");
+    Task eatCopy = d.schedule.tasks.get(d.schedule.tasks.size() - 1);
+    eq(eatCopy.durationMinutes, 30, "the copy carries the source allocation");
+    eq(eatCopy.icon, RoutineEngine.ICON_EAT, "the copy carries the source glyph");
+    eq(eatCopy.color, 9, "the copy carries the source accent colour");
+    eq(eatCopy.notes, "No snacks", "the copy carries the source note");
+    eq(eatCopy.name, "Eat copy", "copy names stay unique per source");
+    eq(d.schedule.tasks.size(), 7, "both copies are live");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "duplication preserves the 24-hour budget");
+    check(RoutineEngine.validSchedule(d), "duplicated tasks keep the schedule valid");
+  }
+
+  /** A duplicated split task keeps its parts when Other can still fund the breaks. */
+  private static void duplicateCarriesTheSplitShape() throws Exception {
+    long midnight = time("2026-02-04 00:00");
+    Data d = running(midnight);
+    check(RoutineEngine.configureSplit(d, "eat", new int[] { 10, 10, 10 }, 5, true,
+        midnight, midnight, UTC).ok, "three-part split configured");
+    check(RoutineEngine.editTask(d, "other", "Other", RoutineEngine.ICON_OTHER, 220, "study",
+        midnight, midnight, UTC).ok, "grow Other so the copy's breaks are fundable");
+    Operation copied = RoutineEngine.duplicateTask(d, "eat", midnight, midnight, UTC);
+    check(copied.ok, "a split task can be duplicated");
+    Task copy = d.schedule.tasks.get(d.schedule.tasks.size() - 1);
+    check(copy.isSplit(), "the copy carries the split shape");
+    eq(copy.partsMinutes.length, 3, "the copy carries every part");
+    eq(copy.partsMinutes[0], 10, "part durations are copied");
+    eq(copy.intervalMinutes, 5, "the interval is copied");
+    check(copy.automaticTransitions, "automatic transitions are copied");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "split duplication preserves the budget");
+    check(RoutineEngine.validSchedule(d), "split duplication keeps the schedule valid");
+  }
+
+  /** Advanced day-boundary setting; hour 0 must remain bit-for-bit the shipped behaviour. */
+  private static void customDayBoundary() throws Exception {
+    long boundary = time("2026-02-05 05:00");
+    Data d = RoutineEngine.freshData(boundary - 1, UTC);
+    eq(d.state.phase, Phase.WAITING, "a mid-night install still waits");
+    check(RoutineEngine.setDayStartHour(d, 5, boundary - 1, boundary - 1, UTC).ok,
+        "the day boundary can be moved");
+    eq(d.dayStartHour, 5, "the boundary hour is stored");
+    eq(d.state.nextMidnight, boundary, "a waiting day re-anchors to the custom boundary");
+
+    RoutineEngine.settle(d, boundary, boundary, false, UTC);
+    eq(d.state.phase, Phase.TRACKING, "tracking starts at the custom boundary");
+    eq(d.state.dayStart, boundary, "the day is anchored at 05:00");
+    eq(d.state.activeId, "sleep", "Sleep still starts first with a custom boundary");
+    eq(d.state.consumed("sleep"), 0L, "the new day starts from zero");
+
+    RoutineEngine.settle(d, boundary + 30 * MIN, boundary + 30 * MIN, false, UTC);
+    eq(d.state.consumed("sleep"), 30 * MIN, "time accrues from the custom boundary");
+    long next = d.state.nextMidnight;
+    eq(next, time("2026-02-06 05:00"), "the next boundary is 24 hours later");
+
+    RoutineEngine.settle(d, next + 10 * MIN, next + 10 * MIN, false, UTC);
+    eq(d.state.dayStart, next, "the day rolls over at 05:00, not at midnight");
+    eq(d.state.consumed("sleep"), 10 * MIN, "the new day accrues only its own time");
+    eq(d.history.size(), 2, "both tracking days are retained");
+    boolean yesterdayFound = false;
+    for (DailyRecord record : d.history) if (record.dayStart == boundary) yesterdayFound = true;
+    check(yesterdayFound, "history is keyed by the custom day boundary");
+    eq(RoutineEngine.visibleStreak(d.history, UTC, next + 10 * MIN, 5), 0,
+        "unfinished tracking days do not create a streak");
+
+    // Streaks still count tracking days once they qualify.
+    for (DailyRecord record : d.history) record.qualifying = true;
+    eq(RoutineEngine.visibleStreak(d.history, UTC, next + 10 * MIN, 5), 0,
+        "two qualifying days remain below the three-day threshold");
+
+    Data defaultDay = running(time("2026-02-06 00:00"));
+    eq(defaultDay.dayStartHour, 0, "the default boundary stays local midnight");
+    eq(defaultDay.state.dayStart, time("2026-02-06 00:00"), "default days still start at 00:00");
+    eq(defaultDay.state.nextMidnight, time("2026-02-07 00:00"), "default rollover stays midnight");
+
+    check(RoutineEngine.setDayStartHour(d, 27, next + 10 * MIN, next + 10 * MIN, UTC).ok,
+        "an out-of-range hour is normalised rather than rejected outright");
+    eq(d.dayStartHour, 0, "an invalid hour falls back to midnight");
+    check(RoutineEngine.validSchedule(d), "boundary changes never touch the schedule budget");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "boundary changes preserve the daily budget");
+  }
+
+  /** Templates are ordinary 1,440-minute schedules applied through the preset path. */
+  private static void templatesAreExactAndApplyAtomically() throws Exception {
+    String[] keys = RoutineEngine.templateKeys();
+    check(keys.length >= 5, "the picker ships at least five templates");
+    for (String key : keys) {
+      Schedule schedule = RoutineEngine.templateSchedule(key);
+      check(schedule != null, "template resolves: " + key);
+      eq(schedule.totalMinutes(), 1440, "template is exactly 24 hours: " + key);
+      check(schedule.other() != null, "template keeps the Other buffer: " + key);
+      check(schedule.find(RoutineEngine.SLEEP_ID) != null,
+          "template keeps Sleep so the day starts with it: " + key);
+      Data probe = new Data();
+      probe.schedule = schedule;
+      check(RoutineEngine.validSchedule(probe), "template passes budget validation: " + key);
+    }
+    check(RoutineEngine.templateSchedule("nonsense") == null, "an unknown template is rejected");
+    check(RoutineEngine.templateSchedule(null) == null, "a null template key is rejected");
+
+    long midnight = time("2026-02-07 00:00");
+    Data d = running(midnight);
+    RoutineEngine.select(d, "study", midnight, midnight, UTC);
+    RoutineEngine.settle(d, midnight + 90 * MIN, midnight + 90 * MIN, false, UTC);
+    long studyElapsed = d.state.consumed("study");
+    Operation applied = RoutineEngine.applyTemplate(d, RoutineEngine.TEMPLATE_SHIFT,
+        "Shift worker", midnight + 90 * MIN, midnight + 90 * MIN, UTC);
+    check(applied.ok, "a template applies through the preset path");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "a template keeps the exact daily budget");
+    check(d.schedule.find("work") != null, "template tasks are live");
+    check(d.schedule.find("study") == null, "a template replaces tasks it does not contain");
+    eq(d.state.consumed("study"), studyElapsed, "elapsed time is never discarded by a template");
+    eq(d.retiredMinutes, 90, "a removed task's elapsed time stays budgeted as retired");
+    check(RoutineEngine.validSchedule(d), "the applied template is budget-valid");
+    boolean retiredSnapshot = false;
+    for (DayTask task : d.state.dayTasks)
+      if (task.id.equals("study")) { retiredSnapshot = true; eq(task.plannedMinutes, 90,
+          "today's log keeps the removed task at its elapsed size"); }
+    check(retiredSnapshot, "today's immutable log survives a template change");
+    check(d.state.adjustments.size() > 0, "the template change is recorded in the day log");
+
+    // A brand-new day from a template still starts with Sleep at the boundary.
+    long next = d.state.nextMidnight;
+    RoutineEngine.settle(d, next, next, false, UTC);
+    eq(d.state.phase, Phase.TRACKING, "the templated schedule tracks on the next day");
+    eq(d.state.activeId, "sleep", "the templated day starts with Sleep");
+    eq(d.retiredMinutes, 0, "retired elapsed time rolls into the new day's Other");
+    eq(d.schedule.totalMinutes(), 1440, "the next day's schedule is exactly 24 hours");
+  }
+
+  /** Presets can be renamed and deleted without touching the live schedule. */
+  private static void presetManagement() throws Exception {
+    long midnight = time("2026-02-08 00:00");
+    Data d = running(midnight);
+    check(RoutineEngine.savePreset(d, "Morning").ok, "preset saved");
+    eq(d.presets.size(), 1, "one preset stored");
+    check(RoutineEngine.renamePreset(d, "Morning", "Sunrise").ok, "preset renamed");
+    eq(d.presets.get(0).name, "Sunrise", "the new name is stored");
+    check(!RoutineEngine.renamePreset(d, "Missing", "Anything").ok,
+        "renaming an unknown preset is rejected");
+    check(RoutineEngine.savePreset(d, "Evening").ok, "a second preset is saved");
+    check(!RoutineEngine.renamePreset(d, "Evening", "sunrise").ok,
+        "preset names stay unique, ignoring case");
+    eq(d.presets.size(), 2, "a rejected rename changes nothing");
+    int tasksBefore = d.schedule.tasks.size();
+    check(RoutineEngine.deletePreset(d, "Sunrise").ok, "preset deleted");
+    eq(d.presets.size(), 1, "one preset remains");
+    eq(d.presets.get(0).name, "Evening", "the surviving preset is untouched");
+    eq(d.schedule.tasks.size(), tasksBefore, "deleting a preset never touches the schedule");
+    check(!RoutineEngine.deletePreset(d, "Sunrise").ok, "deleting the same preset twice is rejected");
+    check(RoutineEngine.loadPreset(d, "Evening", midnight, midnight, UTC).ok,
+        "presets still load after rename and delete");
+  }
+
+  /** Charts and exports derive from retained history only; missing days report zero. */
+  private static void reportsAreDerivedNeverInvented() throws Exception {
+    long midnight = time("2026-02-09 00:00");
+    Data d = running(midnight);
+    RoutineEngine.select(d, "walk", midnight, midnight, UTC);
+    RoutineEngine.settle(d, midnight + 30 * MIN, midnight + 30 * MIN, false, UTC);
+    RoutineEngine.settle(d, midnight + 60 * MIN, midnight + 60 * MIN, false, UTC);
+    RoutineEngine.updateTodayRecord(d, UTC);
+
+    String csv = Reports.exportCsv(d, UTC);
+    check(csv.startsWith("date,day_start_local,task_id,task_name,planned_minutes,actual_minutes,"),
+        "the CSV header is stable for spreadsheet import");
+    check(csv.contains("2026-02-09"), "the CSV carries the local date");
+    check(csv.contains("walk"), "the CSV carries task ids");
+    eq(csv.split("\n").length, d.history.get(0).tasks.size() + 1,
+        "one CSV row per planned task plus the header");
+
+    int[] actual = Reports.actualMinutesPerDay(d, UTC, midnight + 60 * MIN, 7);
+    eq(actual.length, 7, "the weekly chart covers seven days");
+    eq(actual[6], 60, "today's tracked minutes are reported");
+    eq(actual[5], 0, "a day without a record reports zero instead of invented data");
+    int[] planned = Reports.plannedMinutesPerDay(d, UTC, midnight + 60 * MIN, 7);
+    eq(planned[6], 1440, "today's planned minutes are the full budget");
+    long[] starts = Reports.recentDayStarts(d, UTC, midnight + 60 * MIN, 7);
+    eq(starts[6], midnight, "the newest bar is today's boundary");
+    eq(starts[0], midnight - 6L * 24L * 60L * MIN, "bars are ordered oldest first");
+
+    LinkedHashMap<String, Reports.Totals> totals = Reports.perTaskTotals(d);
+    eq(totals.get("walk").actualMinutes, 30L, "per-task actual total");
+    eq(totals.get("walk").plannedMinutes, 30L, "per-task planned total");
+    eq(totals.get("sleep").actualMinutes, 0L, "an unused task reports zero");
+    eq(Reports.qualifyingDays(d), 0, "no qualifying day yet");
+    eq(Reports.bestStreak(d), 0, "no streak yet");
+    check(Reports.donutSegments(d.history.get(0)).size() > 0,
+        "the day donut has a segment for every tracked task");
+  }
+
+  /** The five shipped family colours are locked; accents layer on top of them. */
+  private static void paletteKeepsTheLockedFamilyColours() {
+    eq(Palette.SWATCHES.length, RoutineEngine.MAX_COLOR + 1,
+        "the palette covers every storable colour index");
+    eq(Palette.familyColor(RoutineEngine.ICON_WALK), 0xFFF5B942, "Walk keeps its locked amber");
+    eq(Palette.familyColor(RoutineEngine.ICON_STUDY), 0xFFF06470, "Study keeps its locked coral");
+    eq(Palette.familyColor(RoutineEngine.ICON_EAT), 0xFF36B779, "Eat keeps its locked emerald");
+    eq(Palette.familyColor(RoutineEngine.ICON_SLEEP), 0xFFA78BFA, "Sleep keeps its locked lavender");
+    eq(Palette.familyColor(RoutineEngine.ICON_OTHER), 0xFF94A3B8, "Other keeps its locked slate");
+    eq(Palette.colorOf(RoutineEngine.ICON_WALK, RoutineEngine.COLOR_AUTO), 0xFFF5B942,
+        "COLOR_AUTO resolves to the family colour");
+    eq(Palette.colorOf(RoutineEngine.ICON_WALK, 6), Palette.SWATCHES[6],
+        "a custom accent wins over the family colour");
+    eq(Palette.colorOf(RoutineEngine.ICON_CODE, RoutineEngine.COLOR_AUTO),
+        Palette.familyColor(RoutineEngine.ICON_CODE), "new glyphs resolve deterministically");
+    check(Palette.onColor(Palette.AMBER) != Palette.onColor(0xFF111720),
+        "contrast selection yields a readable foreground");
+    eq(Palette.withAlpha(Palette.CORAL, 0x33), 0x33F06470, "alpha replacement keeps the channels");
   }
 
   private static Data running(long midnight) {
