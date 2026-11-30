@@ -24,7 +24,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:text="@string/widget_title"
-            android:textSize="9dp"
+            android:textSize="9sp"
             android:textColor="#AEB9CE"
             android:letterSpacing="0.14"
             android:fontFamily="sans-serif-medium" />
@@ -38,7 +38,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Study • 09:40:00 left"
-            android:textSize="8dp"
+            android:textSize="8sp"
             android:textColor="@color/study"
             android:maxLines="1"
             android:ellipsize="end"
@@ -59,11 +59,13 @@
         android:paddingBottom="4dp">
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:background="@drawable/icbg_walk" />
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_marginStart="-32dp"
@@ -82,7 +84,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Walk"
-                android:textSize="11dp"
+                android:textSize="11sp"
                 android:textColor="@color/text_primary"
                 android:fontFamily="sans-serif-medium" />
 
@@ -106,7 +108,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="12m / 30m"
-                android:textSize="10dp"
+                android:textSize="10sp"
                 android:textColor="#E6EBF4"
                 android:fontFamily="sans-serif-medium" />
 
@@ -115,7 +117,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="18m remaining"
-                android:textSize="9dp"
+                android:textSize="9sp"
                 android:textColor="@color/text_tertiary" />
         </LinearLayout>
     </LinearLayout>
@@ -140,18 +142,21 @@
             android:clipToPadding="false">
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_gravity="center"
                 android:background="@drawable/icbg_study_glow" />
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:layout_gravity="center"
                 android:background="@drawable/icbg_study" />
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
                 android:layout_gravity="center"
@@ -177,7 +182,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Study"
-                    android:textSize="11dp"
+                    android:textSize="11sp"
                     android:textColor="@color/text_primary"
                     android:fontFamily="sans-serif-medium" />
 
@@ -186,7 +191,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
                     android:text="@string/status_active"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:textColor="@color/study"
                     android:letterSpacing="0.08"
                     android:background="@drawable/pill_study"
@@ -217,7 +222,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="5h 20m / 15h"
-                android:textSize="10dp"
+                android:textSize="10sp"
                 android:textColor="#E6EBF4"
                 android:fontFamily="sans-serif-medium" />
 
@@ -226,7 +231,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="9h 40m remaining"
-                android:textSize="9dp"
+                android:textSize="9sp"
                 android:textColor="@color/text_tertiary" />
         </LinearLayout>
     </LinearLayout>
@@ -245,11 +250,13 @@
         android:paddingBottom="4dp">
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:background="@drawable/icbg_eat" />
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_marginStart="-32dp"
@@ -268,7 +275,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Eat"
-                android:textSize="11dp"
+                android:textSize="11sp"
                 android:textColor="@color/text_primary"
                 android:fontFamily="sans-serif-medium" />
 
@@ -292,7 +299,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="3m / 30m"
-                android:textSize="10dp"
+                android:textSize="10sp"
                 android:textColor="#E6EBF4"
                 android:fontFamily="sans-serif-medium" />
 
@@ -301,7 +308,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="27m remaining"
-                android:textSize="9dp"
+                android:textSize="9sp"
                 android:textColor="@color/text_tertiary" />
         </LinearLayout>
     </LinearLayout>
@@ -320,11 +327,13 @@
         android:paddingBottom="4dp">
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:background="@drawable/icbg_sleep" />
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_marginStart="-32dp"
@@ -343,7 +352,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Sleep"
-                android:textSize="11dp"
+                android:textSize="11sp"
                 android:textColor="@color/text_primary"
                 android:fontFamily="sans-serif-medium" />
 
@@ -367,7 +376,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="1h 50m / 6h"
-                android:textSize="10dp"
+                android:textSize="10sp"
                 android:textColor="#E6EBF4"
                 android:fontFamily="sans-serif-medium" />
 
@@ -376,7 +385,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="4h 10m remaining"
-                android:textSize="9dp"
+                android:textSize="9sp"
                 android:textColor="@color/text_tertiary" />
         </LinearLayout>
     </LinearLayout>
@@ -395,11 +404,13 @@
         android:paddingBottom="4dp">
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:background="@drawable/icbg_other" />
 
         <ImageView
+                android:importantForAccessibility="no"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_marginStart="-32dp"
@@ -418,7 +429,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Other"
-                android:textSize="11dp"
+                android:textSize="11sp"
                 android:textColor="@color/text_primary"
                 android:fontFamily="sans-serif-medium" />
 
@@ -442,7 +453,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="36m / 2h"
-                android:textSize="10dp"
+                android:textSize="10sp"
                 android:textColor="#E6EBF4"
                 android:fontFamily="sans-serif-medium" />
 
@@ -451,7 +462,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="1h 24m remaining"
-                android:textSize="9dp"
+                android:textSize="9sp"
                 android:textColor="@color/text_tertiary" />
         </LinearLayout>
     </LinearLayout>

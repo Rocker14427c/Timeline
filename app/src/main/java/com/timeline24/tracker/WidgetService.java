@@ -98,11 +98,25 @@ public class WidgetService extends RemoteViewsService {
     row.setTextColor(R.id.used, locked ? TEXT_MUTED : complete ? TEXT_SECONDARY : TEXT_USED);
     String remaining;
     int remainingColor;
-    if (complete) { remaining = "Completed ✓"; remainingColor = color; }
-    else if (locked) { remaining = "Locked"; remainingColor = TEXT_MUTED; }
-    else { remaining = Fmt.remaining(RoutineEngine.remainingMs(data, task.id)); remainingColor = TEXT_TERTIARY; }
+    String state;
+    if (complete) {
+      remaining = context.getString(R.string.complete_tick);
+      remainingColor = color;
+      state = remaining;
+    } else if (locked) {
+      remaining = context.getString(R.string.row_locked);
+      remainingColor = TEXT_MUTED;
+      state = remaining;
+    } else {
+      remaining = Fmt.remaining(RoutineEngine.remainingMs(data, task.id));
+      remainingColor = TEXT_TERTIARY;
+      state = active ? context.getString(R.string.status_active) : remaining;
+    }
     row.setTextViewText(R.id.rem, remaining);
     row.setTextColor(R.id.rem, remainingColor);
+    // The glyphs inside the row are decorative, so TalkBack gets one summary for the whole row.
+    row.setContentDescription(R.id.item_root, context.getString(R.string.cd_widget_row,
+        task.name, Fmt.used(used, planned), state));
     row.setOnClickFillInIntent(R.id.item_root, new Intent().putExtra("task_id", task.id));
     return row;
   }

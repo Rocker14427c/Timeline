@@ -295,6 +295,7 @@
 
     <!-- Accessibility -->
     <string name="cd_task_icon">%1$s icon</string>
+    <string name="cd_widget_row">%1$s, %2$s, %3$s</string>
     <string name="cd_switch_task">Switch to %1$s</string>
     <string name="cd_open_editor">Edit %1$s</string>
     <string name="cd_move_up">Move %1$s earlier</string>

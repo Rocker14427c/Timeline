@@ -10,6 +10,7 @@ import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.Phase;
 import com.timeline24.tracker.core.RoutineEngine.Task;
+import com.timeline24.tracker.ui.TimeFmt;
 
 /** Root RemoteViews builder. The launcher-owned Chronometer is the live, low-power ticker. */
 public final class WidgetRenderer {
@@ -46,7 +47,8 @@ public final class WidgetRenderer {
     if (tracking) {
       long remaining = RoutineEngine.liveRemainingMs(data, now);
       views.setTextViewText(R.id.header_status, active.name + " •");
-      views.setChronometer(R.id.header_countdown, elapsedNow + Math.max(0L, remaining), "%s left", true);
+      views.setChronometer(R.id.header_countdown, elapsedNow + Math.max(0L, remaining),
+          context.getString(R.string.remaining_short), true);
       views.setChronometerCountDown(R.id.header_countdown, true);
       views.setTextColor(R.id.header_countdown, TEXT_SECONDARY);
     } else {
@@ -55,13 +57,15 @@ public final class WidgetRenderer {
       views.setChronometer(R.id.header_countdown, elapsedNow, "", false);
     }
     if (state.phase == Phase.WAITING) {
-      views.setTextViewText(R.id.header_status, "Waiting");
+      views.setTextViewText(R.id.header_status, context.getString(R.string.hero_waiting));
       views.setViewVisibility(R.id.header_countdown, View.GONE);
     } else if (state.phase == Phase.COMPLETED) {
-      views.setTextViewText(R.id.header_status, "Day complete ✓");
+      views.setTextViewText(R.id.header_status,
+          context.getString(R.string.widget_state_completed));
       views.setViewVisibility(R.id.header_countdown, View.GONE);
     } else {
-      views.setTextViewText(R.id.header_status, "User Left");
+      views.setTextViewText(R.id.header_status,
+          context.getString(R.string.widget_state_user_left));
       views.setViewVisibility(R.id.header_countdown, View.GONE);
     }
 
@@ -72,18 +76,22 @@ public final class WidgetRenderer {
     if (state.phase == Phase.WAITING) {
       views.setViewVisibility(R.id.banner, View.VISIBLE);
       views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner);
-      views.setTextViewText(R.id.banner_left, "Starts at 00:00");
+      views.setTextViewText(R.id.banner_left, context.getString(R.string.widget_state_waiting,
+          TimeFmt.clock(context, state.nextMidnight)));
       views.setTextColor(R.id.banner_left, TEXT_PRIMARY);
       long delay = Math.max(0L, state.nextMidnight - now);
-      views.setChronometer(R.id.banner_right, elapsedNow + delay, "Starts in %s", true);
+      views.setChronometer(R.id.banner_right, elapsedNow + delay,
+          context.getString(R.string.hero_starts_in), true);
       views.setChronometerCountDown(R.id.banner_right, true);
       views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
     } else if (state.phase == Phase.USER_LEFT) {
       views.setViewVisibility(R.id.banner, View.VISIBLE);
       views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner_red);
-      views.setTextViewText(R.id.banner_left, "User Left");
+      views.setTextViewText(R.id.banner_left,
+          context.getString(R.string.widget_state_user_left));
       views.setTextColor(R.id.banner_left, CORAL);
-      views.setTextViewText(R.id.banner_right, "Resets at 00:00");
+      views.setTextViewText(R.id.banner_right, context.getString(R.string.widget_resets,
+          TimeFmt.clock(context, state.nextMidnight)));
       views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
     } else {
       views.setViewVisibility(R.id.banner, View.GONE);

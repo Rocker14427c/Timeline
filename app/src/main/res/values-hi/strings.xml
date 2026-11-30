@@ -280,6 +280,7 @@
     <string name="widget_open_app">ट्रैकर खोलें</string>
 
     <string name="cd_task_icon">%1$s आइकन</string>
+    <string name="cd_widget_row">%1$s, %2$s, %3$s</string>
     <string name="cd_switch_task">%1$s पर बदलें</string>
     <string name="cd_open_editor">%1$s बदलें</string>
     <string name="cd_move_up">%1$s को ऊपर ले जाएँ</string>
