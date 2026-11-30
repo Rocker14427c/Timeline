@@ -5,8 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Minute-aligned visual refresh, fired by the alarm we arm in {@link Tracker#schedule}.
- * Guarded by a signature-level permission so other apps cannot wake us.
+ * Automatic settle tick, fired by the state-aware alarm in {@link Tracker#schedule}.
+ * It runs each second while a task is active and at minute cadence otherwise; the widget's
+ * native Chronometer handles the visible per-second countdown. Signature-guarded against spam.
  */
 public class TickReceiver extends BroadcastReceiver {
   @Override

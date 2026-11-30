@@ -29,25 +29,27 @@
             android:letterSpacing="0.14"
             android:fontFamily="sans-serif-medium" />
 
-        <View
+        <TextView
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="Study"
+            android:textSize="9dp"
+            android:gravity="end"
+            android:textColor="@color/study"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Study active"
-            android:textSize="9dp"
+            android:layout_marginStart="6dp"
+            android:text="5:58:14"
+            android:textSize="10dp"
             android:textColor="@color/study"
             android:fontFamily="sans-serif-medium" />
-
-        <ImageView
-            android:layout_width="14dp"
-            android:layout_height="14dp"
-            android:layout_marginStart="5dp"
-            android:src="@drawable/ic_refresh"
-            android:alpha="0.72" />
     </LinearLayout>
 
     <!-- Walk -->

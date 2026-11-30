@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.timeline24.tracker"
-    android:versionCode="6"
-    android:versionName="1.4.1">
+    android:versionCode="7"
+    android:versionName="1.4.2">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -10,11 +10,11 @@
     <!-- No alarm permission of any kind is requested. Widget refresh uses inexact,
          inexact-repeating and DATE_CHANGED drivers that follow the system clock. -->
     <!-- Lets the app offer the system dialog that exempts it from battery optimization,
-         which aggressive OEM battery managers otherwise use to kill the minute updates.
+         which aggressive OEM battery managers may otherwise use to delay widget updates.
          Requested once during onboarding — no separate battery button needed afterwards. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- Signature-level guard so only this app can fire the minute tick. -->
+    <!-- Signature-level guard so only this app can fire the automatic settle tick. -->
     <permission
         android:name="com.timeline24.tracker.SEND_TICK"
         android:protectionLevel="signature" />
@@ -39,7 +39,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Companion screen: live widget preview, tap simulation, history & streak. -->
+        <!-- Companion screen: today's task cards, streak, widget setup and customisation entry. -->
         <activity
             android:name=".MainActivity"
             android:exported="false"

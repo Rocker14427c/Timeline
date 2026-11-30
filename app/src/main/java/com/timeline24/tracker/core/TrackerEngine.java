@@ -630,6 +630,44 @@ public final class TrackerEngine {
   }
 
   /**
+   * Splits task {@code taskIndex} into custom part durations given by {@code parts}.
+   * The parts array must sum to exactly the task's limit. Each part can have a different
+   * duration (e.g. Eat 30m -> 5m + 10m + 15m).
+   */
+  public static BudgetEdit splitTaskCustom(State s, Plan plan, int taskIndex, long[] parts) {
+    if (taskIndex < 0 || taskIndex >= plan.count()) {
+      return BudgetEdit.fail("No such task");
+    }
+    if (parts == null || parts.length < 1) {
+      return BudgetEdit.fail("A task needs at least one part");
+    }
+    if (parts.length > 24) {
+      return BudgetEdit.fail("At most 24 parts per task");
+    }
+    long limit = plan.limit[taskIndex];
+    long total = 0L;
+    for (long p : parts) {
+      if (p <= 0L) {
+        return BudgetEdit.fail("Each part must be at least 1 minute");
+      }
+      total += p;
+    }
+    if (total != limit) {
+      return BudgetEdit.fail("Parts must sum to exactly the task's budget ("
+          + Fmt.hm(limit) + "), got " + Fmt.hm(total));
+    }
+    int[] pc = plan.partCount.clone();
+    pc[taskIndex] = parts.length;
+    long[][] pl = new long[plan.count()][];
+    for (int i = 0; i < plan.count(); i++) {
+      pl[i] = plan.partLimits[i].clone();
+    }
+    pl[taskIndex] = parts.clone();
+    return BudgetEdit.done(new Plan(plan.id, plan.name, plan.icon, plan.style, plan.limit,
+        plan.boundaryMinute, plan.overflowId, plan.autoStartId, pc, pl), limit);
+  }
+
+  /**
    * Removes task {@code index} from the plan. The deleted task's <b>entire</b> budget is
    * donated to the catch-all (overflow) task, so the day stays exactly 24 hours. Time already
    * consumed by the deleted task disappears from the statistics; the deletion is refused for

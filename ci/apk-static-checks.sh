@@ -22,6 +22,7 @@ BADGE=$( "$BT/aapt2" dump badging "$APK" 2>&1 )
 RES=$( "$BT/aapt2" dump resources "$APK" 2>&1 )
 MAN=$( "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" 2>&1 )
 WIDGET_XML=$( "$BT/aapt2" dump xmltree --file res/xml/widget_info.xml "$APK" 2>&1 )
+ROOT_XML=$( "$BT/aapt2" dump xmltree --file res/layout/widget_root.xml "$APK" 2>&1 )
 DEX=$( unzip -p "$APK" classes.dex | strings )
 SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
 
@@ -37,6 +38,9 @@ SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
   echo
   echo "=== widget_info.xml ==="
   echo "$WIDGET_XML"
+  echo
+  echo "=== widget_root.xml ==="
+  echo "$ROOT_XML"
   echo
   echo "=== apksigner verify ==="
   echo "$SIG"
@@ -88,10 +92,12 @@ echo "$RES" | grep -q "xml/widget_info" && ok "widget_info packaged" || bad "wid
 echo "$WIDGET_XML" | grep -q "initialLayout" && ok "widget initialLayout" || bad "widget initialLayout"
 echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget minWidth"
 echo "$WIDGET_XML" | grep -q "1800000" && ok "updatePeriodMillis safety net armed" || bad "updatePeriodMillis"
+echo "$ROOT_XML" | grep -q "Chronometer" \
+  && ok "native live countdown in widget header" || bad "native Chronometer missing from widget header"
 
 # Every widget view id compiled into resources
-for id in header_root header_dot header_title header_status header_refresh header_streak banner banner_left banner_right \
-          list list_loading preview_row_host \
+for id in header_root header_dot header_title header_status header_countdown header_streak banner banner_left banner_right \
+          list list_loading \
           item_root row_card iconbtn glow icbg ico badge name segments used rem \
           bar_walk bar_study bar_eat bar_sleep bar_other; do
   echo "$RES" | grep -q "id/$id" && ok "resource id $id" || bad "resource id $id missing"
@@ -114,7 +120,12 @@ for c in walk study eat sleep other; do
   echo "$RES" | grep -q "drawable/ic_$c" && ok "drawable ic_$c" || bad "drawable ic_$c"
   echo "$RES" | grep -q "drawable/icbg_${c}_glow" && ok "drawable icbg_${c}_glow" || bad "drawable icbg_${c}_glow"
 done
-echo "$RES" | grep -q "drawable/ic_refresh" && ok "drawable ic_refresh" || bad "drawable ic_refresh missing"
+echo "$RES" | grep -q "drawable/ic_settings" && ok "drawable ic_settings" || bad "drawable ic_settings missing"
+if echo "$RES" | grep -Eq "drawable/ic_refresh|id/header_refresh|string/refresh_widget"; then
+  bad "obsolete refresh control is still packaged"
+else
+  ok "no manual refresh control packaged"
+fi
 
 # Every application class landed in classes.dex
 for cls in Plan TrackerEngine Fmt; do

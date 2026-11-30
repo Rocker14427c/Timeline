@@ -15,10 +15,6 @@ import com.timeline24.tracker.core.Plan;
 public class TapReceiver extends BroadcastReceiver {
   @Override
   public void onReceive(Context context, Intent intent) {
-    if (Tracker.ACTION_REFRESH.equals(intent.getAction())) {
-      Tracker.syncAndRender(context, false);
-      return;
-    }
     int id = intent.getIntExtra("id", -1);
     Plan plan = Tracker.loadPlan(context);
     if (id >= 0 && id < plan.count()) {

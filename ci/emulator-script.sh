@@ -60,13 +60,10 @@ expect active -1
 expect c0 0
 shot 02-select-ignored-while-waiting
 
-echo "== designed-state previews (exact widget RemoteViews render) =="
-adb shell am start -n "$PKG/.MainActivity" --ei preview 1
+echo "== compact companion screen =="
+adb shell am start -n "$PKG/.MainActivity"
 sleep 2
-shot 03-preview-tracking
-adb shell am start -n "$PKG/.MainActivity" --ei preview 2
-sleep 2
-shot 04-preview-user-left
+shot 03-main-screen
 
 echo "== midnight → Sleep auto-starts =="
 dev_set_epoch "$(next_midnight_epoch)"
@@ -75,7 +72,7 @@ sleep 2
 expect phase 1
 expect active 3
 expect c0 0
-shot 05-midnight-sleep-active
+shot 04-midnight-sleep-active
 
 echo "== select Study, switch preserves progress, accrual is real =="
 adb shell am start -n "$PKG/.MainActivity" --ei select 1
@@ -87,7 +84,7 @@ sleep 2
 C1=$(getp c1)
 if [ "$C1" -lt 60000 ]; then echo "FAIL: study did not accrue a minute ($C1)"; exit 1; fi
 echo "ok: study accrued ${C1}ms in ~65s of real time"
-shot 06-study-running
+shot 05-study-running
 
 echo "== back to Sleep, then Study again — progress preserved both ways =="
 adb shell am start -n "$PKG/.MainActivity" --ei select 3
@@ -110,7 +107,7 @@ adb shell am start -n "$PKG/.MainActivity" --ei tick 1
 sleep 2
 expect c0 1800000
 expect active 4
-shot 07-walk-complete-other-fallback
+shot 06-walk-complete-other-fallback
 
 echo "== Other to its limit → User Left, everything locks =="
 dev_jump $(( 125 * 60 ))
@@ -119,7 +116,7 @@ sleep 2
 expect phase 2
 expect c4 7200000
 expect active -1
-shot 08-user-left
+shot 07-user-left
 
 echo "== locked even though other activities still have unused time =="
 adb shell am start -n "$PKG/.MainActivity" --ei select 1
@@ -135,7 +132,7 @@ expect phase 1
 expect active 3
 expect c0 0
 expect c4 0
-shot 09-new-day-sleep
+shot 08-new-day-sleep
 
 echo "== REBOOT RECOVERY: downtime → Other, progress + resume preserved =="
 adb shell am start -n "$PKG/.MainActivity" --ei select 1
@@ -161,7 +158,7 @@ sleep 2
 S3=$(getp c1)
 if [ "$S3" -le "$S2" ]; then echo "FAIL: study did not resume after boot"; exit 1; fi
 echo "ok: study resumed accruing after reboot"
-shot 10-after-reboot-recovery
+shot 09-after-reboot-recovery
 
 echo
 echo "ALL EMULATOR CHECKS PASSED ✅"

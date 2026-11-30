@@ -1,4 +1,4 @@
-# 24H Activity Tracker v1.4
+# 24H Activity Tracker v1.4.2
 
 ## What's new
 
@@ -7,13 +7,13 @@ tracker is for (one 24-hour budget for your whole day) and how to use it (tap a 
 start it, when a task hits its limit the next task takes over, customise everything, your
 streak builds after 3+ completed days). During onboarding the app asks once for battery
 optimisation exemption — after that there is no battery button anywhere in the app, and no
-refresh button either: the widget auto-refreshes in realtime (minute-aligned settle plus
-live countdown between updates).
+refresh button either: state settlements run every second while a task is active (minute-aligned
+otherwise), and the native widget Chronometer keeps the header countdown live between updates.
 
-**Task splitting.** Any task can be divided into equal parts (e.g. Eat 30m → 3 × 10m) from
-the customise screen. When the current part fills, the task pauses and “Other” takes over
-automatically; tap the task again to run the next part. Parts render as segments inside every
-widget row — `████|----|----` — so you can see exactly how a task is subdivided at a glance.
+**Task splitting.** Any task can be divided into equal or custom-duration parts (e.g. Eat
+30m → 5m + 10m + 15m) from the customise screen. When the current part fills, the task pauses
+and “Other” takes over automatically; tap the task again to run the next part. ASCII segments
+such as `####|>>>>|----` show completed, active and pending parts in every widget row.
 
 **Daily history & streak.** The last 14 days are saved. A day counts as “completed” when
 every planned task reaches its limit. A streak of 3+ consecutive completed days is shown on
@@ -25,9 +25,9 @@ time from another task and add it to the task that caused the lockout. The longe
 been locked, the more “Other” must hold before the lock lifts — this keeps the 24-hour total
 exact because time that passed while locked cannot be reclaimed.
 
-**Live countdown in the widget header.** The remaining time of the running activity counts
-down in realtime against the wall clock, so you see the seconds tick down between the
-automatic minute updates — no more static “task • time” display.
+**Live countdown in the widget header.** A native Android Chronometer ticks down to the
+active task or split-part limit every second in the launcher, independent of widget repaint
+cadence. Automatic engine settlements keep transitions current; no refresh button is exposed.
 
 **Everything keeps the 24-hour rule absolute.** Time is never created — it is always moved
 between tasks. Every edit takes effect immediately, even mid-task.
@@ -38,7 +38,7 @@ between tasks. Every edit takes effect immediately, even mid-task.
   add/delete tasks (max 12), day start (default 00:00), one-tap restore to shipped defaults.
 - Consumed time keyed by task id — editing the task list never misaligns tracked progress.
 - Automatic fallback to the catch-all (Other), User Left lockout, midnight reset, reboot
-  recovery, permission-free minute refresh drivers, dual-mirrored state persistence.
+  recovery, permission-free state-aware update drivers, dual-mirrored state persistence.
 
 ## Install
 
@@ -107,17 +107,12 @@ your launcher caches it.
 
 ## What's fixed
 
-**Realtime widget refresh — including in deep idle.** The header now hosts a live,
-second-by-second countdown of the running activity, rendered by the launcher itself (a
-Chronometer), so the display never sits dead between updates — not even overnight in deep
-idle. A live countdown to 00:00 shows while the widget is waiting to start. Independently of
-the live ticker, the whole widget re-settles and repaints on the system clock: a
-minute-aligned one-shot driver plus a self-perpetuating catch-all, the launcher's own
-half-hourly cycle, and the `DATE_CHANGED` midnight net — every mechanism alone recovers the
-full state on its next fire, and accounting stays timestamp-exact throughout.
-
-**Tap the widget to refresh it.** The header (and the new ↻ glyph on it, and the state
-banner) now re-settles the engine against the system clock and repaints immediately on tap.
+**Realtime widget countdown and automatic updates.** The header hosts a live, second-by-second
+countdown rendered by the launcher itself (a Chronometer), so it continues between state
+settlements. The app settles every second while a task is active and at minute cadence
+otherwise; a self-perpetuating catch-all, the launcher's own update cycle, and the
+`DATE_CHANGED` midnight net provide independent recovery paths. No manual refresh control is
+exposed, and accounting stays timestamp-exact throughout.
 
 **Task switching from the widget works again.** Row taps use a fill-in intent merged into the
 list's pending-intent template — Android 12+ silently drops fill-in extras of an *immutable*
@@ -132,10 +127,10 @@ Time accounting is now purely wall-clock, like deep-idle recovery always was: Sl
 exactly 5h 50m and shows exactly 10 minutes left. Only a genuine monotonic-clock reset (a real
 reboot) charges downtime to Other. This also holds across timezone changes and date flips.
 
-**The alarm feature is removed.** The app no longer requests or uses the exact-alarm
-permissions (`SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`) and the in-app *Exact alarms* button is
-gone. Every refresh driver is permission-free. Tracking follows the system clock; no alarm of
-any kind is needed or requested.
+**No exact-alarm permission is needed.** The app does not request
+`SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`, and the in-app *Exact alarms* button is gone.
+Automatic state settlements use permission-free inexact alarms plus system broadcasts, with
+cadence adjusted to the current tracking state.
 
 **Instant 00:00 reset.** A dedicated one-shot alarm fires just past local midnight (with
 `DATE_CHANGED` as a second net), so the day rollover — zeroed bars, all buttons enabled, Sleep

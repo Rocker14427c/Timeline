@@ -23,12 +23,12 @@ import com.timeline24.tracker.core.Fmt;
 /**
  * Onboarding / start screen. Shown only on the very first launch; subsequent launches go
  * straight to the main tracker. Clutter-free: tells the user what the app is for, how to
- * use it, and asks once for battery optimisation so the minute-by-minute widget refresh
- * keeps working even on aggressive OEM battery managers. After onboarding there is no
+ * use it, and asks once for battery optimisation so automatic widget state updates are less
+ * likely to be delayed by aggressive OEM battery managers. After onboarding there is no
  * separate battery button — the app just works.
  *
- * <p>The app auto-refreshes in realtime (minute-aligned settle + live countdown between
- * updates), so no refresh button is needed anywhere.
+ * <p>State settles every second while a task is active and at minute cadence otherwise; the
+ * native widget countdown runs between updates, so no refresh button is needed anywhere.
  */
 public class StartScreenActivity extends Activity {
 
@@ -99,7 +99,7 @@ public class StartScreenActivity extends Activity {
         "1. Tap any circular task icon in the widget to start that task — its ring glows while running.",
         "2. When a task hits its limit, the next task (or “Other”) takes over automatically.",
         "3. ✎ Customise tasks, budgets, icons, colours and your day-start time — every edit keeps 24 h exact.",
-        "4. Split a task into parts (e.g. Eat → 3 × 10 min); when a part fills, the task pauses.",
+        "4. Split a task into equal or custom parts (e.g. Eat → 5 + 10 + 15 min); when a part fills, Other takes over.",
         "5. Your streak builds after 3+ consecutive days where every planned task is complete.",
         "6. Everything resets at your day start. Reboots never lose tracked time."
     };
@@ -210,9 +210,12 @@ public class StartScreenActivity extends Activity {
   }
 
   private void goToMain() {
-    if (isIgnoringBatteryOptimizations()) {
-      startMain();
+    if (!isIgnoringBatteryOptimizations()) {
+      Toast.makeText(this,
+          "The tracker still works without the exemption, but some phones may delay widget updates.",
+          Toast.LENGTH_LONG).show();
     }
+    startMain();
   }
 
   private void startMain() {

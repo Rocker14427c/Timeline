@@ -53,7 +53,7 @@ public class WidgetService extends RemoteViewsService {
     return R.id.bar_other;
   }
 
-  /** Builds the RemoteViews for one task row. Shared with MainActivity's preview. */
+  /** Builds the RemoteViews for one task row. */
   static RemoteViews buildRow(Context c, State s, Plan plan, int i) {
     RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.widget_row);
     boolean active = TrackerEngine.isActive(s, i);
@@ -101,6 +101,7 @@ public class WidgetService extends RemoteViewsService {
       row.setViewVisibility(R.id.segments, View.GONE);
     } else {
       row.setTextViewText(R.id.segments, segs);
+      row.setTextColor(R.id.segments, color);
       row.setViewVisibility(R.id.segments, View.VISIBLE);
     }
 

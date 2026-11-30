@@ -7,8 +7,8 @@ import android.appwidget.AppWidgetProvider;
 
 /**
  * Home-screen widget provider. Also hosts the widget lifecycle callbacks:
- * every update re-settles the engine (so the launcher's own refresh requests
- * keep time accurate), and removing the last widget cancels the alarm.
+ * every update re-settles the engine (so launcher-driven updates keep time accurate),
+ * and removing the last widget cancels the alarm.
  */
 public class MainWidgetProvider extends AppWidgetProvider {
 
@@ -29,7 +29,8 @@ public class MainWidgetProvider extends AppWidgetProvider {
 
   @Override
   public void onEnabled(Context context) {
-    Tracker.schedule(context, System.currentTimeMillis());
+    // Settle first and arm the cadence appropriate to the persisted state (live while tracking).
+    Tracker.syncAndRender(context, false);
   }
 
   @Override

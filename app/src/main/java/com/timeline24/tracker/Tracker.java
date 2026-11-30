@@ -25,9 +25,9 @@ import java.util.TimeZone;
  * several independent mechanisms, each of which alone recovers the full state (settle is
  * timestamp-based, so any missed mechanism loses nothing):
  * <ol>
- *   <li>A minute-aligned one-shot alarm (setAndAllowWhileIdle — no exact-alarm permission
- *       needed), re-armed on every event BEFORE any rendering happens, so a rendering
- *       failure can never kill the chain.</li>
+ *   <li>A state-aware one-shot alarm (setAndAllowWhileIdle — no exact-alarm permission
+ *       needed): 1-second cadence while tracking, minute-aligned otherwise. It is re-armed
+ *       before rendering so a rendering failure can never kill the chain.</li>
  *   <li>A self-perpetuating inexact repeating catch-all alarm: even if the one-shot chain
  *       were somehow lost, this one keeps firing and re-establishes everything.</li>
  *   <li>A dedicated one-shot alarm just past the local day boundary so the day reset (and
@@ -35,8 +35,8 @@ import java.util.TimeZone;
  *       safety net.</li>
  *   <li>Launcher/system driven updates: APPWIDGET_UPDATE (updatePeriodMillis) and system
  *       date/time broadcasts (DATE_CHANGED / TIME_SET / TIMEZONE_CHANGED / BOOT_COMPLETED)
- *       all funnel through the same settlement. Tapping the widget's refresh affordance
- *       forces a full settle + repaint at any time.</li>
+ *       all funnel through the same settlement. The native widget countdown keeps ticking
+ *       between automatic state settlements; no manual refresh control is needed.</li>
  * </ol>
  *
  * <p>All state lives in two SharedPreferences files (primary + mirror) and every settlement
@@ -50,9 +50,8 @@ public final class Tracker {
 
   private static final String TAG = "Tracker24";
 
-  /** Fired by the ~60-second alarm (signature-guarded so third parties cannot spam it). */
+  /** Fired by the state-aware settle alarm (signature-guarded against third-party spam). */
   public static final String ACTION_TICK = "com.timeline24.tracker.TICK";
-  public static final String ACTION_REFRESH = "com.timeline24.tracker.REFRESH";
   /** Action carried by the boundary-reset one-shot alarm (handled exactly like a tick). */
   public static final String ACTION_RESET = "com.timeline24.tracker.TICK_RESET";
   /** Action carried by the list's pending-intent template (extras merged with fill-in). */
@@ -65,7 +64,6 @@ public final class Tracker {
   private static final int TICK_RC = 42;
   private static final int CATCHALL_RC = 43;
   private static final int MIDNIGHT_RC = 44;
-  private static final int REFRESH_RC = 201;
   private static final int LIST_TAP_RC = 200;
 
   /** v1.2 positional consumed keys (c0..c4) → shipped task ids, for one-way migration. */
@@ -193,7 +191,7 @@ public final class Tracker {
         TrackerEngine.reconcile(s, newPlan, now, tz);
         s.lastSettleElapsed = SystemClock.elapsedRealtime();
         persist(c, s, newPlan);
-        schedule(c, now);
+        schedule(c, now, s);
         push(c, s);
         return true;
       } catch (Throwable t) {
@@ -381,15 +379,15 @@ public final class Tracker {
   public static void syncQuiet(Context c) {
     try {
       SyncOutcome o = sync(c, false);
-      schedule(c, o.now);
+      schedule(c, o.now, o.state);
     } catch (Throwable t) {
       Log.w(TAG, "syncQuiet failed", t);
     }
   }
 
   /**
-   * Periodic ~60s tick: settle, re-arm FIRST (so rendering problems can never kill the
-   * chain), then repaint — every minute, per the system clock. Never throws — the alarm
+   * Settle tick: re-arm FIRST (so rendering problems can never kill the chain), then repaint.
+   * Runs every second while tracking and at minute cadence otherwise. Never throws — the alarm
    * chain outlives anything.
    */
   public static void tick(Context c) {
@@ -405,7 +403,7 @@ public final class Tracker {
       return;
     }
     try {
-      schedule(c, o.now);
+      schedule(c, o.now, o.state);
     } catch (Throwable t) {
       Log.w(TAG, "tick schedule failed", t);
     }
@@ -416,11 +414,11 @@ public final class Tracker {
     }
   }
 
-  /** Full settle + render + reschedule (boot, widget updates, manual refresh). */
+  /** Full settle + render + reschedule (boot, widget updates and clock changes). */
   public static SyncOutcome syncAndRender(Context c, boolean forceBoot) {
     SyncOutcome o = sync(c, forceBoot);
     try {
-      schedule(c, o.now);
+      schedule(c, o.now, o.state);
     } catch (Throwable t) {
       Log.w(TAG, "syncAndRender schedule failed", t);
     }
@@ -448,7 +446,7 @@ public final class Tracker {
         TrackerEngine.select(s, plan, id, now, TimeZone.getDefault());
         s.lastSettleElapsed = elapsed;
         persist(c, s, plan);
-        schedule(c, now);
+        schedule(c, now, s);
         push(c, s);
       } catch (Throwable t) {
         Log.w(TAG, "onSelect failed", t);
@@ -479,7 +477,7 @@ public final class Tracker {
         TrackerEngine.settle(s, plan, now, false, tz);
         s.lastSettleElapsed = SystemClock.elapsedRealtime();
         persist(c, s, plan);
-        schedule(c, now);
+        schedule(c, now, s);
         push(c, s);
       } catch (Throwable t) {
         Log.w(TAG, "onTimezoneChanged failed", t);
@@ -511,7 +509,7 @@ public final class Tracker {
   }
 
   private static void RemoteViewsCompat(Context c, State s) {
-    android.widget.RemoteViews rv = WidgetRenderer.build(c, s, loadPlan(c), false);
+    android.widget.RemoteViews rv = WidgetRenderer.build(c, s, loadPlan(c));
     AppWidgetManagerCompat(c, rv);
     notifyListChanged(c);
   }
@@ -549,13 +547,6 @@ public final class Tracker {
     return PendingIntent.getBroadcast(c, LIST_TAP_RC, i, flags);
   }
 
-  /** Tap-to-refresh: full settle + repaint. No fill-in involved, so immutable is fine. */
-  public static PendingIntent refreshPendingIntent(Context c) {
-    Intent i = new Intent(c, TapReceiver.class).setAction(ACTION_REFRESH);
-    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-    return PendingIntent.getBroadcast(c, REFRESH_RC, i, flags);
-  }
-
   private static PendingIntent tickIntent(Context c) {
     Intent i = new Intent(c, TickReceiver.class).setAction(ACTION_TICK);
     int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
@@ -563,7 +554,7 @@ public final class Tracker {
   }
 
   private static PendingIntent catchAllIntent(Context c) {
-    Intent i = new Intent(c, TickReceiver.class).setAction(ACTION_REFRESH);
+    Intent i = new Intent(c, TickReceiver.class).setAction(ACTION_TICK);
     int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
     return PendingIntent.getBroadcast(c, CATCHALL_RC, i, flags);
   }
@@ -578,11 +569,10 @@ public final class Tracker {
    * Arms the refresh drivers. No exact alarms and no SCHEDULE_EXACT_ALARM permission are
    * used anywhere:
    * <ul>
-   *   <li>a minute-aligned one-shot via setAndAllowWhileIdle (fires even in Doze, throttled
-   *       by the system) — re-anchored to the phone's wall-clock minute boundary on every
-   *       event and on TIME_SET, so refresh follows system time;</li>
+   *   <li>a state-aware one-shot via setAndAllowWhileIdle (fires in Doze, subject to system
+   *       throttling): 1-second cadence while tracking, minute-aligned otherwise;</li>
    *   <li>a self-perpetuating inexact repeating catch-all, which never needs re-arming and
-   *       therefore cannot die — any single fire re-establishes the minute one-shot;</li>
+   *       therefore cannot die — any single fire re-establishes the current one-shot;</li>
    *   <li>a dedicated one-shot just past the local day boundary so the reset lands even
    *       during an idle night (DATE_CHANGED is a second safety net).</li>
    * </ul>
@@ -601,8 +591,8 @@ public final class Tracker {
   private static void schedule(Context c, long now, boolean live) {
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     if (live) {
-      // Live second-by-second countdown while a task is running: 1-second one-shot that
-      // re-arms itself through tick() until the task stops.
+      // Settle every second while a task is running so task/part boundaries trigger promptly;
+      // the widget's native Chronometer renders the countdown between these ticks.
       long trigger = SystemClock.elapsedRealtime() + 1000L;
       PendingIntent pi = tickIntent(c);
       am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);

@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">24H Tracker</string>
-    <string name="widget_title">24-HOUR TRACKER</string>
+    <string name="widget_title">24H TRACKER</string>
     <string name="widget_description">Your own 24-hour day in one budget — the five shipped tasks (Walk, Study, Eat, Sleep, Other) with automatic fallback, day-boundary reset and reboot recovery. Fully customisable: tasks, names, icons, budgets and the day-start time, always totalling exactly 24 hours.</string>
     <string name="status_active">ACTIVE</string>
     <string name="row_locked">Locked</string>
-    <string name="refresh_widget">Refresh the widget now</string>
 </resources>

@@ -539,23 +539,6 @@ public class CustomiseActivity extends Activity {
     }
   }
 
-  /** Split task {@code i} into {@code parts} equal parts. */
-  private void splitTask(int i, int parts) {
-    TrackerEngine.BudgetEdit e = TrackerEngine.splitTask(snapshot, draft, i, parts);
-    if (e.ok) {
-      draft = e.plan;
-      reloadDraft();
-      refreshAll();
-      // Persist so the split shows on the widget immediately.
-      Tracker.applyConfig(CustomiseActivity.this, draft);
-      reloadDraft();
-      refreshAll();
-      Toast.makeText(this, draft.name[i] + " split into " + parts + " parts", Toast.LENGTH_SHORT).show();
-    } else {
-      Toast.makeText(this, e.reason, Toast.LENGTH_LONG).show();
-    }
-  }
-
   private void replaceTaskName(int i, String newName) {
     String trimmed = newName == null ? "" : newName.trim();
     if (trimmed.isEmpty()) trimmed = draft.name[i];
@@ -609,31 +592,149 @@ public class CustomiseActivity extends Activity {
     host.setPadding(dp(16), dp(8), dp(16), 0);
 
     TextView hint = new TextView(this);
-    hint.setText("Split “" + draft.name[i] + "” into equal parts.\n"
+    hint.setText("Split “" + draft.name[i] + "” into parts.\n"
         + "When a part fills, the task pauses and “Other” takes over.\n"
-        + "Tap the task again to run the next part.");
+        + "Custom minute values must sum to the task's budget. Tap again for the next part.");
     hint.setTextColor(0xFF94A3B8);
     hint.setTextSize(11);
     hint.setLineSpacing(dp(2), 1f);
     host.addView(hint);
 
+    // Mode selector: equal parts vs custom durations.
+    final String[] mode = {"equal"};
+    LinearLayout modeRow = new LinearLayout(this);
+    modeRow.setOrientation(LinearLayout.HORIZONTAL);
+    modeRow.setPadding(0, dp(6), 0, dp(8));
+    android.widget.RadioButton eq = new android.widget.RadioButton(this);
+    eq.setText("Equal parts");
+    eq.setTextColor(0xFFE2E8F0);
+    eq.setTextSize(11);
+    eq.setChecked(true);
+    android.widget.RadioButton cust = new android.widget.RadioButton(this);
+    cust.setText("Custom durations (min)");
+    cust.setTextColor(0xFFE2E8F0);
+    cust.setTextSize(11);
+    modeRow.addView(eq);
+    modeRow.addView(cust);
+    host.addView(modeRow);
+
     final NumberPicker parts = new NumberPicker(this);
     parts.setMinValue(1);
     parts.setMaxValue(24);
     parts.setValue(draft.isSplit(i) ? draft.partCount[i] : 2);
+    parts.setEnabled(true);
     host.addView(parts, new LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+    final android.widget.EditText custom = new android.widget.EditText(this);
+    custom.setHint("Minutes, comma-separated (e.g. 5,10,15)");
+    custom.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    custom.setSingleLine(true);
+    custom.setTextSize(11);
+    custom.setPadding(dp(8), dp(6), dp(8), dp(6));
+    custom.setEnabled(false);
+    host.addView(custom, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+    eq.setOnClickListener(new android.view.View.OnClickListener() {
+      @Override public void onClick(android.view.View v) {
+        mode[0] = "equal";
+        eq.setChecked(true);
+        cust.setChecked(false);
+        parts.setEnabled(true);
+        custom.setEnabled(false);
+      }
+    });
+    cust.setOnClickListener(new android.view.View.OnClickListener() {
+      @Override public void onClick(android.view.View v) {
+        mode[0] = "custom";
+        eq.setChecked(false);
+        cust.setChecked(true);
+        parts.setEnabled(false);
+        custom.setEnabled(true);
+      }
+    });
 
     new AlertDialog.Builder(this)
         .setTitle("Split task")
         .setView(host)
         .setPositiveButton("Split", new android.content.DialogInterface.OnClickListener() {
           @Override public void onClick(android.content.DialogInterface dialog, int which) {
-            splitTask(i, parts.getValue());
+            if ("equal".equals(mode[0])) {
+              splitTask(i, parts.getValue());
+            } else {
+                String raw = custom.getText().toString().trim();
+                if (raw.isEmpty()) {
+                  Toast.makeText(CustomiseActivity.this, "Enter part durations in minutes", Toast.LENGTH_SHORT).show();
+                  return;
+                }
+                String[] tokens = raw.split(",");
+                long[] durations = new long[tokens.length];
+                try {
+                  for (int k = 0; k < tokens.length; k++) {
+                    durations[k] = Long.parseLong(tokens[k].trim());
+                    if (durations[k] <= 0) throw new NumberFormatException("non-positive");
+                  }
+                } catch (NumberFormatException ex) {
+                  Toast.makeText(CustomiseActivity.this, "Invalid durations — use minutes, e.g. 5,10,15", Toast.LENGTH_LONG).show();
+                  return;
+                }
+                splitTaskCustom(i, durations);
+            }
           }
         })
         .setNegativeButton("Cancel", null)
         .show();
+  }
+
+  /** Split task {@code i} into {@code parts} equal parts. */
+  private void splitTask(int i, int parts) {
+    TrackerEngine.BudgetEdit e = TrackerEngine.splitTask(snapshot, draft, i, parts);
+    applySplitResult(i, e, null);
+  }
+
+  /** Split task {@code i} into custom part durations (minutes). */
+  private void splitTaskCustom(int i, long[] parts) {
+    // Convert minutes to milliseconds for the engine.
+    long[] msParts = new long[parts.length];
+    for (int k = 0; k < parts.length; k++) {
+      // A single task can never exceed 24 hours; reject larger values before multiplying
+      // so malformed input cannot overflow the millisecond conversion.
+      if (parts[k] <= 0L || parts[k] > 24L * 60L) {
+        Toast.makeText(this, "Each part must be between 1 and 1440 minutes", Toast.LENGTH_LONG).show();
+        return;
+      }
+      msParts[k] = parts[k] * 60_000L;
+    }
+    TrackerEngine.BudgetEdit e = TrackerEngine.splitTaskCustom(snapshot, draft, i, msParts);
+    applySplitResult(i, e, parts);
+  }
+
+  private void applySplitResult(int i, TrackerEngine.BudgetEdit e, long[] parts) {
+    if (e.ok) {
+      draft = e.plan;
+      reloadDraft();
+      refreshAll();
+      // Persist so the split shows on the widget immediately.
+      Tracker.applyConfig(CustomiseActivity.this, draft);
+      reloadDraft();
+      refreshAll();
+      String desc = (parts == null) ? ("" + draft.partCount[i] + " parts")
+          : durationsDesc(parts);
+      Toast.makeText(this, draft.name[i] + " split (" + desc + ")", Toast.LENGTH_SHORT).show();
+    } else {
+      Toast.makeText(this, e.reason, Toast.LENGTH_LONG).show();
+    }
+  }
+
+  private String durationsDesc(long[] parts) {
+    StringBuilder sb = new StringBuilder();
+    for (int k = 0; k < parts.length; k++) {
+      if (k > 0) sb.append(" + ");
+      sb.append(Fmt.hm(parts[k] * 60_000L));
+    }
+    return sb.toString();
   }
 
   private void showIconPicker(final int i) {

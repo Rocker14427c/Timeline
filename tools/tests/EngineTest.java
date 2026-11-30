@@ -104,6 +104,7 @@ public class EngineTest {
     reconcileSuite();
     customBoundarySuite();
     customPlanDaySuite();
+    splitCustomSuite();
     repairSuite();
     formatting();
 
@@ -843,6 +844,60 @@ public class EngineTest {
     TrackerEngine.select(s3, renamed, 0, t("2026-01-28 00:00"), UTC);
     TrackerEngine.settle(s3, renamed, t("2026-01-28 00:30"), false, UTC);
     eq(s3.consumed[0], 30 * MIN, "renamed custom task accrues normally");
+  }
+
+  static void splitCustomSuite() {
+    long start = t("2026-01-28 00:00");
+    State seed = atDayStart(start, SHIPPED);
+    long[] customParts = {5 * MIN, 10 * MIN, 15 * MIN}; // Walk's 30m budget, deliberately unequal.
+
+    BudgetEdit edit = TrackerEngine.splitTaskCustom(seed, SHIPPED, 0, customParts);
+    check(edit.ok, "unequal custom split whose parts sum to the task budget is accepted");
+    if (!edit.ok) return;
+    Plan plan = edit.plan;
+    eq(plan.partCount[0], 3, "custom split stores its part count");
+    eq(plan.partLimit(0, 0), 5 * MIN, "first custom part duration stored exactly");
+    eq(plan.partLimit(0, 1), 10 * MIN, "second custom part duration stored exactly");
+    eq(plan.partLimit(0, 2), 15 * MIN, "third custom part duration stored exactly");
+    eq(plan.totalMs(), Plan.DAY_MS, "custom split preserves the 24-hour invariant");
+
+    BudgetEdit wrongTotal = TrackerEngine.splitTaskCustom(seed, SHIPPED, 0,
+        new long[]{5 * MIN, 10 * MIN, 14 * MIN});
+    check(!wrongTotal.ok, "custom split with a mismatched total is rejected");
+
+    State s = atDayStart(start, plan);
+    TrackerEngine.select(s, plan, 0, start, UTC);
+    eq(TrackerEngine.currentPart(s, 0), 0, "starting a split task runs its first part");
+    eq(TrackerEngine.currentPartRemaining(s, plan, 0), 5 * MIN,
+        "header/task timer uses the current custom part duration");
+
+    // The first part fills; the engine marks it done, transfers any overrun to Other,
+    // and stops the split task instead of automatically starting part two.
+    long afterFirst = start + 5 * MIN + 20_000L;
+    TrackerEngine.settle(s, plan, afterFirst, false, UTC);
+    check(s.partDone[0][0], "first custom part marked complete");
+    eq(s.consumed[0], 5 * MIN, "first part consumes only its own 5m allocation");
+    eq(s.consumed[4], 20_000L, "part-boundary overrun transfers to Other");
+    eq(s.active, (Integer) plan.overflowIndex(), "Other takes over at a split-part boundary");
+    eq(TrackerEngine.currentPart(s, 0), -1, "completed part leaves task stopped");
+
+    TrackerEngine.select(s, plan, 0, afterFirst, UTC);
+    eq(TrackerEngine.currentPart(s, 0), 1, "next tap resumes at the next incomplete part");
+    eq(TrackerEngine.currentPartRemaining(s, plan, 0), 10 * MIN,
+        "second part gets its own unequal duration");
+    long afterSecond = afterFirst + 10 * MIN;
+    TrackerEngine.settle(s, plan, afterSecond, false, UTC);
+    check(s.partDone[0][1], "second custom part marked complete at its 10m boundary");
+    eq(s.active, (Integer) plan.overflowIndex(), "Other resumes after the second part");
+
+    TrackerEngine.select(s, plan, 0, afterSecond, UTC);
+    eq(TrackerEngine.currentPart(s, 0), 2, "third tap resumes the 15m final part");
+    eq(TrackerEngine.currentPartRemaining(s, plan, 0), 15 * MIN,
+        "third part gets its own unequal duration");
+    TrackerEngine.settle(s, plan, afterSecond + 15 * MIN, false, UTC);
+    check(s.partDone[0][2], "final custom part marked complete");
+    eq(s.consumed[0], SHIPPED.limit[0], "all unequal parts together use exactly the task budget");
+    eq(s.active, (Integer) plan.overflowIndex(), "Other resumes after the final part");
   }
 
   static void repairSuite() {

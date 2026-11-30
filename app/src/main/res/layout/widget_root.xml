@@ -9,7 +9,7 @@
     android:background="@drawable/bg_widget"
     android:padding="8dp">
 
-    <!-- Header: tap anywhere to refresh the widget on demand -->
+    <!-- Header: live countdown is rendered by Chronometer; no manual refresh control. -->
     <LinearLayout
         android:id="@+id/header_root"
         android:layout_width="match_parent"
@@ -36,43 +36,44 @@
             android:fontFamily="sans-serif-medium" />
 
         <TextView
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1"
-            android:text="" />
-
-        <TextView
             android:id="@+id/header_status"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
             android:text="Waiting"
-            android:textSize="10dp"
+            android:textSize="9dp"
+            android:gravity="end"
             android:maxLines="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium" />
 
-        <!-- Live streak chip (shown when streak >= 3) -->
+        <!-- Compact streak chip (shown when streak >= 3). -->
         <TextView
             android:id="@+id/header_streak"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text="🔥 3 day streak"
+            android:layout_marginStart="5dp"
+            android:text="🔥 3d"
             android:textSize="8dp"
             android:textColor="#F5B942"
             android:maxLines="1"
             android:visibility="gone"
             android:fontFamily="sans-serif-medium" />
 
-        <ImageView
-            android:id="@+id/header_refresh"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginStart="5dp"
-            android:padding="2dp"
-            android:src="@drawable/ic_refresh"
-            android:alpha="0.72"
-            android:contentDescription="@string/refresh_widget" />
+        <Chronometer
+            android:id="@+id/header_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:format="%s"
+            android:text="00:00"
+            android:textSize="10dp"
+            android:textColor="#AEB9CE"
+            android:maxLines="1"
+            android:countDown="true"
+            android:visibility="gone"
+            android:fontFamily="sans-serif-medium" />
     </LinearLayout>
 
     <!-- State banner (waiting / user left) -->
@@ -140,11 +141,4 @@
         android:textColor="@color/text_secondary"
         android:visibility="gone" />
 
-    <!-- Inline host used only by the in-app live preview (hidden on the real widget). -->
-    <LinearLayout
-        android:id="@+id/preview_row_host"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone" />
 </LinearLayout>
