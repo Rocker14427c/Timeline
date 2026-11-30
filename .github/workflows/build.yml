@@ -86,9 +86,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/24h-activity-tracker.apk \
-            --title "24H Activity Tracker ${GITHUB_REF_NAME#v}" \
-            --notes-file RELEASE_NOTES.md
+          if [[ "$GITHUB_REF_NAME" == *-test* || "$GITHUB_REF_NAME" == *-rc* ]]; then
+            gh release create "$GITHUB_REF_NAME" dist/24h-activity-tracker.apk \
+              --title "24H Activity Tracker ${GITHUB_REF_NAME#v}" \
+              --notes-file RELEASE_NOTES.md --prerelease
+          else
+            gh release create "$GITHUB_REF_NAME" dist/24h-activity-tracker.apk \
+              --title "24H Activity Tracker ${GITHUB_REF_NAME#v}" \
+              --notes-file RELEASE_NOTES.md
+          fi
 
   # Deep verification of the built APK. Always runs the static SDK-tool checks;
   # when a KVM-capable runner is available it additionally boots an emulator and
