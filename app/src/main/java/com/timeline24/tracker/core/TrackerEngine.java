@@ -966,6 +966,11 @@ public final class TrackerEngine {
 
     int a = s.active;
     long rem = Math.max(0L, p.limit[a] - s.consumed[a]);
+    // A split task's active timer ends at the current part boundary, not the full task
+    // budget. Cap this interval there so any late-settle overrun is transferred to Other.
+    if (p.isSplit(a) && s.currentPart[a] >= 0) {
+      rem = Math.min(rem, currentPartRemaining(s, p, a));
+    }
     long take = Math.min(elapsed, rem);
     if (take > 0L) {
       s.consumed[a] += take;
