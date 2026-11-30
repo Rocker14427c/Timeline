@@ -26,6 +26,27 @@
     <string name="no">नहीं</string>
     <string name="done">पूरा</string>
     <string name="learn_more">और जानें</string>
+    <string name="color_auto">ऑटो \u2014 गतिविधि का अपना रंग</string>
+    <string name="color_named">रंग: %1$s</string>
+    <string name="color_selected">चयनित</string>
+    <string name="day_boundary_picker_at">दिन %1$s से शुरू होते हैं।</string>
+    <string name="day_boundary_at_midnight">स्थानीय मध्यरात्रि \u2014 डिफ़ॉल्ट।</string>
+    <string-array name="swatch_names">
+        <item>ऑटो</item><item>अंबर</item><item>कोरल</item><item>एमराल्ड</item><item>लैवेंडर</item>
+        <item>स्लेट</item><item>स्काई</item><item>नीला</item><item>इंडिगो</item><item>फ्यूशिया</item>
+        <item>गुलाबी</item><item>नारंगी</item><item>पीला</item><item>लाइम</item><item>टील</item>
+        <item>रेत</item><item>ग्रेफ़ाइट</item>
+    </string-array>
+    <string-array name="icon_names">
+        <item>टहलना</item><item>पढ़ाई</item><item>खाना</item><item>नींद</item><item>अन्य</item>
+        <item>काम</item><item>व्यायाम</item><item>आवागमन</item><item>परिवार</item><item>सामाजिक</item>
+        <item>घर के काम</item><item>रचनात्मक</item><item>मीडिया</item><item>आराम</item><item>दौड़ना</item>
+        <item>संगीत</item><item>फ़ोन</item><item>स्वास्थ्य</item><item>प्रकृति</item><item>कॉफ़ी</item>
+        <item>ख़रीदारी</item><item>प्रार्थना</item><item>कोडिंग</item><item>पढ़ना</item><item>खेल</item>
+        <item>पालतू</item><item>यात्रा</item><item>स्वच्छता</item><item>योजना</item><item>सीखना</item>
+    </string-array>
+    <string name="today">आज</string>
+    <string name="yesterday">कल</string>
 
     <string name="today_eyebrow">लाइव</string>
     <string name="streak_chip">%1$d दिन की लगातार स्ट्रीक</string>

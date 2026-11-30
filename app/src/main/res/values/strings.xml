@@ -33,6 +33,27 @@
     <string name="no">No</string>
     <string name="done">Done</string>
     <string name="learn_more">Learn more</string>
+    <string name="color_auto">Auto \u2014 the activity\'s own colour</string>
+    <string name="color_named">Colour: %1$s</string>
+    <string name="color_selected">Selected</string>
+    <string name="day_boundary_picker_at">Days start at %1$s.</string>
+    <string name="day_boundary_at_midnight">Local midnight \u2014 the default.</string>
+    <string-array name="swatch_names">
+        <item>Auto</item><item>Amber</item><item>Coral</item><item>Emerald</item><item>Lavender</item>
+        <item>Slate</item><item>Sky</item><item>Blue</item><item>Indigo</item><item>Fuchsia</item>
+        <item>Pink</item><item>Orange</item><item>Yellow</item><item>Lime</item><item>Teal</item>
+        <item>Sand</item><item>Graphite</item>
+    </string-array>
+    <string-array name="icon_names">
+        <item>Walk</item><item>Study</item><item>Eat</item><item>Sleep</item><item>Other</item>
+        <item>Work</item><item>Exercise</item><item>Commute</item><item>Family</item><item>Social</item>
+        <item>Chores</item><item>Creative</item><item>Media</item><item>Rest</item><item>Run</item>
+        <item>Music</item><item>Phone</item><item>Health</item><item>Nature</item><item>Coffee</item>
+        <item>Shopping</item><item>Prayer</item><item>Code</item><item>Read</item><item>Game</item>
+        <item>Pet</item><item>Travel</item><item>Hygiene</item><item>Plan</item><item>Learn</item>
+    </string-array>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
 
     <!-- Today -->
     <string name="today_eyebrow">LIVE</string>
