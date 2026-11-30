@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Calendar with a marked day. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5.2 4.6h13.6a2.2 2.2 0 0 1 2.2 2.2v12a2.2 2.2 0 0 1 -2.2 2.2h-13.6a2.2 2.2 0 0 1 -2.2 -2.2v-12a2.2 2.2 0 0 1 2.2 -2.2ZM5.9 8.6h12.2a1.2 1.2 0 0 1 1.2 1.2v8.3a1.2 1.2 0 0 1 -1.2 1.2h-12.2a1.2 1.2 0 0 1 -1.2 -1.2v-8.3a1.2 1.2 0 0 1 1.2 -1.2Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.8 2.2h0a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h0a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1ZM16.2 2.2h0a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h0a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10 13.8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z" />
+</vector>

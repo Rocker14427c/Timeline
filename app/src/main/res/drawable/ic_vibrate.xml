@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Phone with haptic waves. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M9.4 2.6h5.2a2 2 0 0 1 2 2v14.8a2 2 0 0 1 -2 2h-5.2a2 2 0 0 1 -2 -2v-14.8a2 2 0 0 1 2 -2ZM10 4.6h4a1 1 0 0 1 1 1v11a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-11a1 1 0 0 1 1 -1Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4.0 8.4v7.2M1.8 10.2v3.6M20.0 8.4v7.2M22.2 10.2v3.6" />
+</vector>

@@ -1,9 +1,289 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every user-visible string lives here (English is the source language; values-hi carries the
+  Hindi translation). Engine rejection messages stay in core/RoutineEngine.java so the same
+  wording is used by the app, the widget and the JVM test suite; they are surfaced verbatim.
+-->
 <resources>
+    <!-- shipped / widget contract strings -->
     <string name="app_name">24H Tracker</string>
+    <string name="app_full_name">24H Activity Tracker</string>
     <string name="widget_title">24-HOUR TRACKER</string>
-    <string name="widget_description">A customizable daily tracker with a live countdown, split sessions, midnight start and local history.</string>
+    <string name="widget_description">Your whole day in one 24-hour budget. Track custom tasks with automatic fallback, midnight reset and reboot recovery.</string>
     <string name="status_active">ACTIVE</string>
     <string name="row_locked">Locked</string>
     <string name="refresh_widget">Refresh the widget now</string>
+
+    <!-- navigation -->
+    <string name="tab_today">Today</string>
+    <string name="tab_customize">Customize</string>
+    <string name="tab_history">History</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- shared actions -->
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="apply">Apply</string>
+    <string name="close">Close</string>
+    <string name="delete">Delete</string>
+    <string name="rename">Rename</string>
+    <string name="undo">Undo</string>
+    <string name="ok">OK</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="done">Done</string>
+    <string name="learn_more">Learn more</string>
+
+    <!-- Today -->
+    <string name="today_eyebrow">LIVE</string>
+    <string name="streak_chip">%1$d-day streak</string>
+    <string name="streak_none">No streak yet</string>
+    <string name="streak_progress">%1$d of 3 days</string>
+    <string name="hero_waiting">Waiting</string>
+    <string name="hero_active">Active</string>
+    <string name="hero_user_left">User Left</string>
+    <string name="hero_completed">Day complete</string>
+    <string name="hero_starts_in">Starts in %1$s</string>
+    <string name="hero_next_change">Next change in %1$s</string>
+    <string name="hero_resets_in">Resets in %1$s</string>
+    <string name="hero_finished_in">Finished %1$s ago</string>
+    <string name="day_progress">%1$s of 24h tracked</string>
+    <string name="day_progress_percent">%1$d%%</string>
+    <string name="status_waiting_first_run">Tracking starts at %1$s. Nothing is counted until then.</string>
+    <string name="status_active_line">%1$s is running · %2$s remaining</string>
+    <string name="status_break_line">Break before %1$s · %2$s remaining</string>
+    <string name="status_user_left">User Left — the 24-hour budget is spent. Everything resets at %1$s, or recover time to keep going.</string>
+    <string name="status_completed">Day complete — every task reached its allocation. The next day starts at %1$s.</string>
+    <string name="task_list_title">TODAY\'S TASKS</string>
+    <string name="used_of_total">%1$s / %2$s</string>
+    <string name="remaining_short">%1$s left</string>
+    <string name="complete_tick">Complete</string>
+    <string name="switched_to">Switched to %1$s</string>
+    <string name="switch_blocked_complete">%1$s already reached its allocation</string>
+    <string name="switch_blocked_phase">Tasks can only be switched while the day is running</string>
+    <string name="part_indicator">Part %1$d of %2$d</string>
+    <string name="recover_time">Recover time</string>
+    <string name="recover_title">Recover missed time</string>
+    <string name="recover_hint">Borrow unelapsed minutes from future tasks and give them to the task you missed. The preview shows the exact donor debits; nothing is applied unless the whole amount is funded.</string>
+    <string name="recover_target">Task to recover</string>
+    <string name="recover_minutes">Missed minutes</string>
+    <string name="recover_donors">Take time from</string>
+    <string name="recover_preview">Preview</string>
+    <string name="recover_apply">Recover</string>
+    <string name="recover_unavailable">Recovery is available only during an unfinished tracked day.</string>
+    <string name="quick_actions">Quick actions</string>
+    <string name="action_switch">Switch to this task</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_split">Split</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_delete">Delete</string>
+    <string name="widget_preview_label">WIDGET PREVIEW</string>
+    <string name="widget_preview_note">This is a real view of the widget, rebuilt from the same stored state.</string>
+    <string name="add_widget">Add widget to home screen</string>
+    <string name="open_customize">Customize your day</string>
+    <string name="state_recovered_note">Stored state was unreadable and was recovered from the backup copy.</string>
+
+    <!-- Customize -->
+    <string name="customize_title">Customize</string>
+    <string name="budget_header">24h · %1$d/1,440 min</string>
+    <string name="budget_balanced">The daily budget is exactly 24 hours.</string>
+    <string name="budget_broken">Schedule is %1$d minutes off the 24-hour budget.</string>
+    <string name="add_task">Add task</string>
+    <string name="edit_task_title">Edit task</string>
+    <string name="new_task_title">New task</string>
+    <string name="field_name">Name</string>
+    <string name="field_icon">Icon</string>
+    <string name="field_color">Colour</string>
+    <string name="field_duration">Duration</string>
+    <string name="field_donor">Time comes from</string>
+    <string name="field_recipient">Unused time goes to</string>
+    <string name="field_notes">Note (optional)</string>
+    <string name="hours_short">h</string>
+    <string name="minutes_short">m</string>
+    <string name="donor_preview_give">%1$s gives %2$d min</string>
+    <string name="donor_preview_take">%1$s receives %2$d min</string>
+    <string name="donor_preview_none">No change to the allocation</string>
+    <string name="available_minutes">%1$d unelapsed min available</string>
+    <string name="reorder_hint">Drag to reorder, or use the arrows. Order sets which task a completed one falls through to.</string>
+    <string name="split_title">Split task</string>
+    <string name="split_parts_title">Parts</string>
+    <string name="split_add_part">Add part</string>
+    <string name="split_interval">Break between parts (min)</string>
+    <string name="split_automatic">Automatic breaks (funded by Other)</string>
+    <string name="split_total">Parts total %1$d of %2$d min</string>
+    <string name="split_total_ok">Parts add up to the allocation.</string>
+    <string name="split_clear">Remove split</string>
+    <string name="split_equal">Equal parts</string>
+    <string name="preset_title">Presets</string>
+    <string name="preset_save">Save preset</string>
+    <string name="preset_load">Load</string>
+    <string name="preset_empty">No saved presets yet. Save your current schedule to reuse it later.</string>
+    <string name="preset_name_hint">Preset name</string>
+    <string name="templates_title">Templates</string>
+    <string name="templates_hint">Templates are ordinary schedules: applying one keeps your elapsed time and history.</string>
+    <string name="template_student">Student</string>
+    <string name="template_shift">Shift worker</string>
+    <string name="template_balanced">Balanced</string>
+    <string name="template_focus">Focus</string>
+    <string name="template_wellness">Wellness</string>
+    <string name="template_default">Original v1.2</string>
+    <string name="template_detail">%1$d tasks · %2$s</string>
+    <string name="restore_defaults">Restore v1.2 defaults</string>
+    <string name="restore_defaults_warning">This replaces your schedule with the original Walk, Study, Eat, Sleep and Other routine. Elapsed time, history and saved presets are kept. It cannot be undone.</string>
+    <string name="delete_task_title">Delete task</string>
+    <string name="delete_task_warning">Elapsed time stays in today\'s history and budget. Only unelapsed minutes move to another task.</string>
+    <string name="duplicate_title">Duplicate task</string>
+    <string name="duplicate_hint">The copy carries this task\'s duration, icon, colour and note. Choose how much to copy and which task funds it.</string>
+    <string name="duplicate_size">Minutes to copy</string>
+    <string name="duplicate_full">Full %1$d min</string>
+    <string name="max_fundable">Up to %1$d min available</string>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_empty">No tracked days yet</string>
+    <string name="history_empty_hint">Your first day is recorded as soon as tracking starts at the day boundary. Everything stays on this device.</string>
+    <string name="history_retention">The latest 14 local days are kept on this device.</string>
+    <string name="week_summary_title">This week</string>
+    <string name="week_summary_body">%1$d completed days · best streak %2$d · %3$d min recovered</string>
+    <string name="best_streak">Best streak</string>
+    <string name="qualifying_days">Completed days</string>
+    <string name="unresolved_days">Unresolved days</string>
+    <string name="recovered_total">Minutes recovered</string>
+    <string name="day_completed">Completed</string>
+    <string name="day_user_left">User Left</string>
+    <string name="day_in_progress">In progress</string>
+    <string name="day_finalized">Finalized</string>
+    <string name="day_detail_title">Day detail</string>
+    <string name="interrupted_marker">Interrupted</string>
+    <string name="adjustments_log">Adjustments</string>
+    <string name="no_adjustments">No schedule changes were recorded for this day.</string>
+    <string name="insights_title">Insights</string>
+    <string name="donut_title">24-hour breakdown</string>
+    <string name="weekly_title">Last 7 days</string>
+    <string name="trend_title">Per-task trend</string>
+    <string name="planned_vs_actual">Planned vs actual</string>
+    <string name="planned_label">Planned</string>
+    <string name="actual_label">Actual</string>
+    <string name="no_data_yet">Not enough tracked days yet.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_amoled">AMOLED black</string>
+    <string name="accent_title">Accent colour</string>
+    <string name="accent_summary">Used for highlights, the progress ring and buttons.</string>
+    <string name="time_format_title">Time format</string>
+    <string name="time_format_12">12-hour</string>
+    <string name="time_format_24">24-hour</string>
+    <string name="week_start_title">Week starts on</string>
+    <string name="week_start_sunday">Sunday</string>
+    <string name="week_start_monday">Monday</string>
+    <string name="week_start_saturday">Saturday</string>
+    <string name="time_title">Time &amp; day boundary</string>
+    <string name="day_boundary_title">Day starts at</string>
+    <string name="day_boundary_summary">Default is local midnight. Shift workers can move the boundary; today\'s elapsed time is kept and the day is re-anchored.</string>
+    <string name="day_boundary_warning">Moving the day boundary re-anchors the current day and its history row to the new start hour. Elapsed time is preserved, but a day that started under the old boundary will be recorded under the new one. You can move it back at any time.</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_enabled">Task transitions</string>
+    <string name="notifications_enabled_summary">A short notice when one task fills and the next takes over.</string>
+    <string name="notifications_summary_day">Daily summary</string>
+    <string name="notifications_summary_day_summary">One recap after the day closes: completion, streak and recovered minutes.</string>
+    <string name="quiet_hours_title">Quiet hours</string>
+    <string name="quiet_hours_summary">No notifications between %1$s and %2$s.</string>
+    <string name="quiet_hours_off">Quiet hours are off.</string>
+    <string name="haptics_title">Haptic feedback</string>
+    <string name="haptics_summary">A light tick when you switch tasks or confirm an edit.</string>
+    <string name="widget_title_settings">Widget</string>
+    <string name="widget_theme_title">Widget theme</string>
+    <string name="widget_theme_auto">Match app</string>
+    <string name="widget_theme_dark">Dark</string>
+    <string name="widget_theme_light">Light</string>
+    <string name="widget_compact_title">Compact rows</string>
+    <string name="widget_compact_summary">Show thinner task rows in the 4×4 widget.</string>
+    <string name="data_title">Your data</string>
+    <string name="export_json">Export backup (JSON)</string>
+    <string name="export_csv">Export history (CSV)</string>
+    <string name="import_backup">Import backup</string>
+    <string name="export_summary">Everything is stored on this device. Export uses the system file picker; nothing is uploaded and the app has no internet permission.</string>
+    <string name="export_done">Backup written.</string>
+    <string name="export_failed">The backup could not be written.</string>
+    <string name="import_done">Backup restored.</string>
+    <string name="import_failed">That file is not a readable 24H Tracker backup.</string>
+    <string name="battery_title">Battery optimization</string>
+    <string name="battery_summary">Exempting the tracker keeps minute-level refreshes alive on aggressive OEM battery managers.</string>
+    <string name="battery_granted">Already exempt from battery optimization</string>
+    <string name="battery_manual">Open Settings → Apps → 24H Tracker → Battery → Unrestricted.</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_body">No internet permission, no analytics, no accounts. Tracking data never leaves this device; export and import use the on-device file picker only.</string>
+    <string name="help_title">How it works</string>
+    <string name="about_title">About</string>
+    <string name="version_line">Version %1$s (build %2$d)</string>
+    <string name="help_body">• One day, one 24-hour budget. Every task holds part of it.\n• The day starts at your day boundary with Sleep (or your first unfinished task).\n• Tap any task to switch; elapsed time is never lost.\n• When a task fills, the next one takes over automatically; when Other fills, the day ends in User Left.\n• Recovery borrows unelapsed minutes from future tasks and previews the exact debits first.\n• Reboots, clock changes and time-zone changes never lose or double-count time: everything is derived from timestamps.\n• The widget follows the same stored state; Android may defer background repaints, but the app is always accurate.</string>
+    <string name="notification_permission_title">Allow notifications?</string>
+    <string name="notification_permission_body">Optional. Notifications tell you when a task fills and give you one recap after the day closes. Tracking works exactly the same without them.</string>
+    <string name="allow">Allow</string>
+    <string name="skip">Skip</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="ob1_title">Your whole day, one budget</string>
+    <string name="ob1_body">24 hours, 1,440 minutes. Every task you care about holds a slice of that budget — and the total always stays exactly 24 hours.</string>
+    <string name="ob2_title">Starts at midnight, switches any time</string>
+    <string name="ob2_body">Tracking begins at your day boundary with Sleep. Tap any task to switch; nothing is reset and no elapsed time is lost. Shift workers can move the boundary later in Settings.</string>
+    <string name="ob3_title">Make it yours</string>
+    <string name="ob3_body">Rename tasks, pick an icon and colour, split a task into parts with breaks, reorder, save presets or start from a template. Edits only ever move time that has not elapsed yet.</string>
+    <string name="ob4_title">Private by design</string>
+    <string name="ob4_body">No internet permission, no analytics, no accounts. Your history stays on this device for 14 days, and you can export or import it yourself.</string>
+    <string name="picker_title">Choose a starting point</string>
+    <string name="picker_hint">Templates are ordinary schedules — change anything afterwards without losing time.</string>
+    <string name="picker_custom">Start from the original</string>
+
+    <!-- Notifications -->
+    <string name="channel_transitions">Task transitions</string>
+    <string name="channel_transitions_desc">Tells you when a task reaches its allocation and which one takes over.</string>
+    <string name="channel_summary">Daily summary</string>
+    <string name="channel_summary_desc">One recap after the tracking day closes.</string>
+    <string name="notif_transition_title">%1$s is full</string>
+    <string name="notif_transition_body">%1$s used its %2$s. %3$s is running now.</string>
+    <string name="notif_user_left_title">User Left — the day budget is spent</string>
+    <string name="notif_user_left_body">Open the tracker to recover time or wait for the reset at %1$s.</string>
+    <string name="notif_completed_title">Day complete</string>
+    <string name="notif_completed_body">Every task reached its allocation. %1$s</string>
+    <string name="notif_summary_title">Yesterday: %1$d%% complete</string>
+    <string name="notif_summary_body">%1$d tasks finished · %2$d min recovered · streak %3$d</string>
+
+    <!-- Widget -->
+    <string name="widget_state_waiting">Starts at %1$s</string>
+    <string name="widget_state_user_left">User Left</string>
+    <string name="widget_state_completed">Day complete</string>
+    <string name="widget_resets">Resets at %1$s</string>
+    <string name="widget_row_desc">%1$s: %2$s used of %3$s</string>
+    <string name="widget_row_active_desc">%1$s is running: %2$s left of %3$s. Tap to switch tasks.</string>
+    <string name="widget_row_complete_desc">%1$s is complete: %2$s of %2$s used</string>
+    <string name="widget_tap_switch">Switch to %1$s</string>
+    <string name="widget_compact_name">24H Tracker (compact)</string>
+    <string name="widget_compact_desc">The active task and its live countdown in a small widget.</string>
+    <string name="widget_open_app">Open the tracker</string>
+
+    <!-- Accessibility -->
+    <string name="cd_task_icon">%1$s icon</string>
+    <string name="cd_switch_task">Switch to %1$s</string>
+    <string name="cd_open_editor">Edit %1$s</string>
+    <string name="cd_move_up">Move %1$s earlier</string>
+    <string name="cd_move_down">Move %1$s later</string>
+    <string name="cd_delete_task">Delete %1$s</string>
+    <string name="cd_close_sheet">Close</string>
+    <string name="cd_progress">%1$d percent complete</string>
+    <string name="cd_more_actions">More actions for %1$s</string>
+    <string name="cd_color_swatch">Colour %1$d</string>
+    <string name="cd_add_part">Add a part</string>
+    <string name="cd_remove_part">Remove this part</string>
+    <string name="cd_increase">Increase</string>
+    <string name="cd_decrease">Decrease</string>
 </resources>

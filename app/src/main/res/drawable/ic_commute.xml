@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Bus: body, window band and two wheels. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6 3.2h12a2.4 2.4 0 0 1 2.4 2.4v8.6a2.4 2.4 0 0 1 -2.4 2.4h-12a2.4 2.4 0 0 1 -2.4 -2.4v-8.6a2.4 2.4 0 0 1 2.4 -2.4Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M6.8 5.6h10.4a1.2 1.2 0 0 1 1.2 1.2v1.8a1.2 1.2 0 0 1 -1.2 1.2h-10.4a1.2 1.2 0 0 1 -1.2 -1.2v-1.8a1.2 1.2 0 0 1 1.2 -1.2ZM6.4 11.6h11.2a0.8 0.8 0 0 1 0.8 0.8v0a0.8 0.8 0 0 1 -0.8 0.8h-11.2a0.8 0.8 0 0 1 -0.8 -0.8v0a0.8 0.8 0 0 1 0.8 -0.8Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.7 18.8a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0ZM14.5 18.8a1.9 1.9 0 1 0 3.8 0a1.9 1.9 0 1 0 -3.8 0Z" />
+</vector>

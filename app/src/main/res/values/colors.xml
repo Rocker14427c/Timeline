@@ -1,13 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Activity colours -->
+    <!-- ============================================================== -->
+    <!-- Locked task identity colours (the v1.2 contract; never change)  -->
+    <!-- ============================================================== -->
     <color name="walk">#F5B942</color>
     <color name="study">#F06470</color>
     <color name="eat">#36B779</color>
     <color name="sleep">#A78BFA</color>
     <color name="other">#94A3B8</color>
 
-    <!-- Surfaces -->
+    <!-- ============================================================== -->
+    <!-- Extended accent palette; indices match core/Palette.SWATCHES    -->
+    <!-- ============================================================== -->
+    <color name="swatch_sky">#38BDF8</color>
+    <color name="swatch_blue">#60A5FA</color>
+    <color name="swatch_indigo">#818CF8</color>
+    <color name="swatch_fuchsia">#E879F9</color>
+    <color name="swatch_pink">#F472B6</color>
+    <color name="swatch_orange">#FB923C</color>
+    <color name="swatch_yellow">#FACC15</color>
+    <color name="swatch_lime">#A3E635</color>
+    <color name="swatch_teal">#2DD4BF</color>
+    <color name="swatch_sand">#D4A373</color>
+    <color name="swatch_graphite">#B0BEC5</color>
+
+    <!-- ============================================================== -->
+    <!-- Dark surfaces (default theme)                                   -->
+    <!-- ============================================================== -->
+    <color name="dark_base">#111720</color>
+    <color name="dark_card">#1B2431</color>
+    <color name="dark_raised">#212C3D</color>
+    <color name="dark_outline">#2C3849</color>
+    <color name="dark_track">#26313F</color>
+    <color name="dark_text_primary">#F1F5F9</color>
+    <color name="dark_text_secondary">#9AA8BC</color>
+    <color name="dark_text_muted">#65738A</color>
+
+    <!-- ============================================================== -->
+    <!-- Light surfaces (mirrored, accessible equivalents)               -->
+    <!-- ============================================================== -->
+    <color name="light_base">#F4F7FB</color>
+    <color name="light_card">#FFFFFF</color>
+    <color name="light_raised">#E9EEF6</color>
+    <color name="light_outline">#D5DEEA</color>
+    <color name="light_track">#E2E8F2</color>
+    <color name="light_text_primary">#101826</color>
+    <color name="light_text_secondary">#4A5A70</color>
+    <color name="light_text_muted">#7C8AA0</color>
+
+    <!-- ============================================================== -->
+    <!-- AMOLED (true black; saves power on OLED panels)                 -->
+    <!-- ============================================================== -->
+    <color name="amoled_base">#000000</color>
+    <color name="amoled_card">#0A0E13</color>
+    <color name="amoled_raised">#121821</color>
+    <color name="amoled_outline">#1E2733</color>
+    <color name="amoled_track">#151C26</color>
+
+    <!-- ============================================================== -->
+    <!-- Semantic state colours                                          -->
+    <!-- ============================================================== -->
+    <color name="state_active">#36B779</color>
+    <color name="state_waiting">#9AA8BC</color>
+    <color name="state_left">#F06470</color>
+    <color name="state_done">#36B779</color>
+    <color name="positive">#36B779</color>
+    <color name="negative">#F06470</color>
+    <color name="scrim">#B3000000</color>
+    <color name="scrim_light">#66000000</color>
+
+    <!-- ============================================================== -->
+    <!-- Widget themes (RemoteViews cannot read theme attributes, so the -->
+    <!-- renderer picks explicit colours from these two sets)            -->
+    <!-- ============================================================== -->
+    <color name="widget_dark_base">#111720</color>
+    <color name="widget_dark_card">#1B2431</color>
+    <color name="widget_dark_row">#1A2130</color>
+    <color name="widget_dark_text">#F1F5F9</color>
+    <color name="widget_dark_muted">#94A3B8</color>
+    <color name="widget_dark_track">#26313F</color>
+    <color name="widget_light_base">#FFFFFF</color>
+    <color name="widget_light_card">#F2F5FA</color>
+    <color name="widget_light_row">#E9EEF6</color>
+    <color name="widget_light_text">#111720</color>
+    <color name="widget_light_muted">#5B6A80</color>
+    <color name="widget_light_track">#DDE4EF</color>
+
+    <!-- ============================================================== -->
+    <!-- Legacy names still referenced by the shipped widget drawables   -->
+    <!-- ============================================================== -->
     <color name="bg_base">#151923</color>
     <color name="launcher_bg">#1A2130</color>
     <color name="text_primary">#F1F5F9</color>

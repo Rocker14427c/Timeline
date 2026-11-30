@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Bar chart: three columns on a baseline. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.8 11.2h1.4a1.4 1.4 0 0 1 1.4 1.4v5.6a1.4 1.4 0 0 1 -1.4 1.4h-1.4a1.4 1.4 0 0 1 -1.4 -1.4v-5.6a1.4 1.4 0 0 1 1.4 -1.4ZM11.3 6.2h1.4a1.4 1.4 0 0 1 1.4 1.4v10.6a1.4 1.4 0 0 1 -1.4 1.4h-1.4a1.4 1.4 0 0 1 -1.4 -1.4v-10.6a1.4 1.4 0 0 1 1.4 -1.4ZM17.8 9h1.4a1.4 1.4 0 0 1 1.4 1.4v7.8a1.4 1.4 0 0 1 -1.4 1.4h-1.4a1.4 1.4 0 0 1 -1.4 -1.4v-7.8a1.4 1.4 0 0 1 1.4 -1.4Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3.3 20.6h17.4a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-17.4a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9Z" />
+</vector>

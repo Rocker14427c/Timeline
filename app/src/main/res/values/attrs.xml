@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Design-system theme attributes. Every screen resolves its colours through these, so the
+  four shipped themes (Dark / Light / AMOLED / System) need no per-screen code. Task identity
+  colours are NOT here: they are locked constants resolved by core/Palette.java so the widget
+  (RemoteViews, no theme access) and the app always agree.
+-->
+<resources>
+    <attr name="tsBase" format="color" />
+    <attr name="tsCard" format="color" />
+    <attr name="tsRaised" format="color" />
+    <attr name="tsOutline" format="color" />
+    <attr name="tsTrack" format="color" />
+    <attr name="tsTextPrimary" format="color" />
+    <attr name="tsTextSecondary" format="color" />
+    <attr name="tsTextMuted" format="color" />
+    <attr name="tsAccent" format="color" />
+    <attr name="tsOnAccent" format="color" />
+    <attr name="tsPositive" format="color" />
+    <attr name="tsNegative" format="color" />
+    <attr name="tsScrim" format="color" />
+    <attr name="tsWidgetRow" format="color" />
+</resources>
