@@ -30,6 +30,7 @@ jobs:
         run: bash build.sh
 
       - name: Upload APK artifact
+        continue-on-error: true # GitHub artifact quota exhaustion must not block APK delivery
         uses: actions/upload-artifact@v4
         with:
           name: 24h-activity-tracker-apk

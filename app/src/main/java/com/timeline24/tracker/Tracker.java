@@ -2,372 +2,398 @@ package com.timeline24.tracker;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Build;
-import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
+import android.widget.RemoteViews;
 
-import com.timeline24.tracker.core.TrackerEngine;
-import com.timeline24.tracker.core.TrackerEngine.Phase;
-import com.timeline24.tracker.core.TrackerEngine.Result;
-import com.timeline24.tracker.core.TrackerEngine.State;
+import com.timeline24.tracker.core.RoutineEngine;
+import com.timeline24.tracker.core.RoutineEngine.Data;
+import com.timeline24.tracker.core.RoutineEngine.Operation;
+import com.timeline24.tracker.core.RoutineEngine.Result;
 
+import java.util.List;
 import java.util.TimeZone;
 
-/**
- * Android glue: persistence, settlement, alarm scheduling and widget broadcasting.
- *
- * <p>Reliability design — the widget must never go stale, so time updates are driven by
- * THREE independent mechanisms, each of which alone recovers the full state (settle is
- * timestamp-based, so any missed mechanism loses nothing):
- * <ol>
- *   <li>A minute-aligned exact alarm chain (setExactAndAllowWhileIdle), re-armed on every
- *       event BEFORE any rendering happens, so a rendering failure can never kill the chain.</li>
- *   <li>A self-perpetuating inexact repeating alarm as a catch-all: even if the exact chain
- *       were somehow lost, this one keeps firing (Doze may coalesce it, but it never dies and
- *       re-establishes the exact chain on every fire).</li>
- *   <li>Launcher/system driven updates: APPWIDGET_UPDATE (updatePeriodMillis) and system
- *       date/time broadcasts (DATE_CHANGED / TIME_SET / TIMEZONE_CHANGED / BOOT_COMPLETED)
- *       all funnel through the same settlement.</li>
- * </ol>
- *
- * <p>All state lives in two SharedPreferences files (primary + mirror) and every settlement
- * is committed synchronously, so neither process death nor a corrupted file can lose or
- * double-count time.
- */
+/** Android persistence/scheduling boundary. RoutineEngine is the only tracking source of truth. */
 public final class Tracker {
-
   private static final String TAG = "Tracker24";
-
-  /** Fired by the ~60-second alarm (signature-guarded so third parties cannot spam it). */
   public static final String ACTION_TICK = "com.timeline24.tracker.TICK";
   public static final String ACTION_REFRESH = "com.timeline24.tracker.REFRESH";
-  /** Action carried by the list's pending-intent template (extras merged with fill-in). */
   public static final String ACTION_TAP = "com.timeline24.tracker.TAP";
 
   private static final String PREFS = "tracker_state";
   private static final String PREFS_MIRROR = "tracker_state_mirror";
   private static final Object LOCK = new Object();
   private static final int TICK_RC = 42;
-  private static final int CATCHALL_RC = 43;
   private static final int LIST_TAP_RC = 200;
 
   private Tracker() {}
 
-  /** Settle result plus the state it produced. */
+  private interface Change {
+    Operation apply(Data data, long now, long elapsed, TimeZone tz);
+  }
+
   public static final class SyncOutcome {
-    public final State state;
+    public final Data data;
     public final Result result;
     public final long now;
-
-    SyncOutcome(State state, Result result, long now) {
-      this.state = state;
-      this.result = result;
-      this.now = now;
+    SyncOutcome(Data data, Result result, long now) {
+      this.data = data; this.result = result; this.now = now;
     }
   }
 
-  // ------------------------------------------------------------- persistence
+  // ---------------------------------------------------------------- persistence
 
-  private static State read(SharedPreferences p) {
-    if (p == null || !p.contains("v")) return null;
-    State s = new State();
-    int ph = p.getInt("phase", 0);
-    Phase[] phases = Phase.values();
-    s.phase = (ph >= 0 && ph < phases.length) ? phases[ph] : Phase.WAITING;
-    s.active = p.getInt("active", -1);
-    s.dayStart = p.getLong("dayStart", 0L);
-    s.nextMidnight = p.getLong("nextMidnight", 0L);
-    s.lastSettleWall = p.getLong("lastWall", 0L);
-    s.lastSettleElapsed = p.getLong("lastElapsed", 0L);
-    for (int i = 0; i < TrackerEngine.COUNT; i++) {
-      s.consumed[i] = p.getLong("c" + i, 0L);
+  private static Data readPayload(SharedPreferences preferences) {
+    if (preferences == null || !preferences.contains("payload")) return null;
+    try { return RoutineCodec.decode(preferences.getString("payload", null)); }
+    catch (Throwable ignored) { return null; }
+  }
+
+  private static Data ensureLocked(Context context) {
+    SharedPreferences primary = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    SharedPreferences mirror = context.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
+    Data a = readPayload(primary); Data b = readPayload(mirror);
+    long stampA = a == null ? Long.MIN_VALUE : primary.getLong("savedAt", 0L);
+    long stampB = b == null ? Long.MIN_VALUE : mirror.getLong("savedAt", 0L);
+    Data data = stampB > stampA ? b : a;
+    if (data == null) {
+      // One-time migration from the fixed-index v1.2 state. Keep all elapsed time and anchors.
+      data = migrateLegacy(primary);
+      if (data == null) data = migrateLegacy(mirror);
+      if (data == null) data = RoutineEngine.freshData(System.currentTimeMillis(), TimeZone.getDefault());
+      persistLocked(context, data);
     }
-    return s;
+    return data;
   }
 
-  public static State load(Context c) {
-    State s = read(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE));
-    if (s == null) {
-      // Primary missing or unreadable: fall back to the mirror before declaring
-      // this a fresh install, so a corrupted file can never silently reset a day.
-      s = read(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE));
+  private static Data migrateLegacy(SharedPreferences preferences) {
+    if (preferences == null || preferences.contains("payload")
+        || preferences.getInt("v", 0) != 1) return null;
+    try {
+      long now = System.currentTimeMillis();
+      TimeZone tz = TimeZone.getDefault();
+      Data data = new Data();
+      data.schedule = RoutineEngine.defaultSchedule();
+      RoutineEngine.State state = new RoutineEngine.State();
+      int phase = preferences.getInt("phase", 0);
+      if (phase == 1) state.phase = RoutineEngine.Phase.TRACKING;
+      else if (phase == 2) state.phase = RoutineEngine.Phase.USER_LEFT;
+      else state.phase = RoutineEngine.Phase.WAITING;
+      String[] ids = { "walk", "study", "eat", "sleep", RoutineEngine.OTHER_ID };
+      int oldActive = preferences.getInt("active", -1);
+      state.activeId = oldActive >= 0 && oldActive < ids.length ? ids[oldActive] : null;
+      state.dayStart = preferences.getLong("dayStart", 0L);
+      state.nextMidnight = preferences.getLong("nextMidnight", RoutineEngine.nextMidnight(now, tz));
+      state.lastSettleWall = preferences.getLong("lastWall", now);
+      state.lastSettleElapsed = preferences.getLong("lastElapsed", 0L);
+      state.unresolvedUserLeft = state.phase == RoutineEngine.Phase.USER_LEFT;
+      for (int i = 0; i < ids.length; i++) {
+        long consumed = Math.max(0L, preferences.getLong("c" + i, 0L));
+        state.consumedMs.put(ids[i], consumed); state.splitPartIndex.put(ids[i], 0);
+      }
+      if (state.dayStart > 0L) {
+        for (RoutineEngine.Task task : data.schedule.tasks) {
+          RoutineEngine.DayTask snapshot = new RoutineEngine.DayTask();
+          snapshot.id = task.id; snapshot.name = task.name; snapshot.icon = task.icon;
+          snapshot.plannedMinutes = task.durationMinutes;
+          state.dayTasks.add(snapshot);
+        }
+      }
+      data.state = state;
+      RoutineEngine.updateTodayRecord(data, tz);
+      return data;
+    } catch (Throwable t) {
+      Log.w(TAG, "legacy state migration failed", t);
+      return null;
     }
-    return s;
   }
 
-  public static void persist(Context c, State s) {
-    write(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(), s);
-    write(c.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE).edit(), s);
-  }
-
-  private static void write(SharedPreferences.Editor e, State s) {
-    e.putInt("v", 1);
-    e.putInt("phase", s.phase.ordinal());
-    e.putInt("active", s.active);
-    e.putLong("dayStart", s.dayStart);
-    e.putLong("nextMidnight", s.nextMidnight);
-    e.putLong("lastWall", s.lastSettleWall);
-    e.putLong("lastElapsed", s.lastSettleElapsed);
-    for (int i = 0; i < TrackerEngine.COUNT; i++) {
-      e.putLong("c" + i, s.consumed[i]);
+  private static void persistLocked(Context context, Data data) {
+    try {
+      RoutineEngine.updateTodayRecord(data, TimeZone.getDefault());
+      String payload = RoutineCodec.encode(data);
+      SharedPreferences primary = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+      SharedPreferences mirror = context.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
+      long previous = Math.max(primary.getLong("savedAt", 0L), mirror.getLong("savedAt", 0L));
+      long savedAt = Math.max(System.currentTimeMillis(), previous + 1L);
+      write(mirror, payload, savedAt);
+      write(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), payload, savedAt);
+    } catch (Throwable t) {
+      Log.e(TAG, "Could not persist tracker state", t);
     }
-    e.commit(); // synchronous: survives instant process death / shutdown
   }
 
-  private static State ensure(Context c) {
-    State s = load(c);
-    if (s == null) {
-      s = new State();
-      TrackerEngine.freshInstall(s, System.currentTimeMillis(), TimeZone.getDefault());
-      persist(c, s);
-    }
-    return s;
+  private static void write(SharedPreferences preferences, String payload, long savedAt) {
+    preferences.edit().clear().putInt("v", 2).putLong("savedAt", savedAt)
+        .putString("payload", payload).commit();
   }
 
-  // ---------------------------------------------------------------- core ops
+  /** Read a detached view of the persisted schedule and runtime. */
+  public static Data load(Context context) {
+    synchronized (LOCK) { return ensureLocked(context).copy(); }
+  }
 
-  /**
-   * Settles the state up to now (with automatic reboot detection), persists, and returns
-   * the outcome. This is the single entry point that every event funnels through, which
-   * guarantees the engine sees every gap exactly once.
-   */
-  public static SyncOutcome sync(Context c, boolean forceBoot) {
+  // ---------------------------------------------------------------- core sync
+
+  public static SyncOutcome sync(Context context, boolean forceBoot) {
     synchronized (LOCK) {
-      State s = ensure(c);
+      Data data = ensureLocked(context);
       long now = System.currentTimeMillis();
       long elapsed = SystemClock.elapsedRealtime();
-      boolean boot = forceBoot || TrackerEngine.looksLikeReboot(s, now, elapsed);
-      Result r = TrackerEngine.settle(s, now, boot, TimeZone.getDefault());
-      s.lastSettleElapsed = elapsed;
-      persist(c, s);
-      return new SyncOutcome(s, r, now);
+      boolean boot = forceBoot || RoutineEngine.looksLikeReboot(data.state, now, elapsed);
+      Result result = RoutineEngine.settle(data, now, elapsed, boot, TimeZone.getDefault());
+      persistLocked(context, data);
+      schedule(context, data, now);
+      return new SyncOutcome(data.copy(), result, now);
     }
   }
 
-  /**
-   * Settle + persist + re-arm alarms without repainting (used by the list factory and any
-   * path where rendering is handled separately). Never throws.
-   */
-  public static void syncQuiet(Context c) {
-    try {
-      SyncOutcome o = sync(c, false);
-      schedule(c, o.now);
-    } catch (Throwable t) {
-      Log.w(TAG, "syncQuiet failed", t);
-    }
+  public static void syncQuiet(Context context) {
+    try { sync(context, false); }
+    catch (Throwable t) { Log.w(TAG, "quiet sync failed", t); }
   }
 
-  /**
-   * Periodic ~60s tick: settle, re-arm FIRST (so rendering problems can never kill the
-   * chain), then repaint when it matters. Never throws — the alarm chain outlives anything.
-   */
-  public static void tick(Context c) {
-    SyncOutcome o;
-    try {
-      o = sync(c, false);
-    } catch (Throwable t) {
-      Log.w(TAG, "tick sync failed", t);
-      try {
-        schedule(c, System.currentTimeMillis());
-      } catch (Throwable ignored) {
-      }
-      return;
-    }
-    try {
-      schedule(c, o.now);
-    } catch (Throwable t) {
-      Log.w(TAG, "tick schedule failed", t);
-    }
-    try {
-      boolean interactive =
-          ((PowerManager) c.getSystemService(Context.POWER_SERVICE)).isInteractive();
-      if (o.result.visualChanged || interactive) {
-        push(c, o.state);
-      }
-    } catch (Throwable t) {
-      Log.w(TAG, "tick push failed", t);
-    }
+  public static void tick(Context context) {
+    try { syncAndRender(context, false); }
+    catch (Throwable t) { Log.w(TAG, "tick failed", t); }
   }
 
-  /** Full settle + render + reschedule (boot, widget updates, manual refresh). */
-  public static SyncOutcome syncAndRender(Context c, boolean forceBoot) {
-    SyncOutcome o = sync(c, forceBoot);
-    try {
-      schedule(c, o.now);
-    } catch (Throwable t) {
-      Log.w(TAG, "syncAndRender schedule failed", t);
-    }
-    try {
-      push(c, o.state);
-    } catch (Throwable t) {
-      Log.w(TAG, "syncAndRender push failed", t);
-    }
-    return o;
+  public static SyncOutcome syncAndRender(Context context, boolean forceBoot) {
+    SyncOutcome outcome = sync(context, forceBoot);
+    push(context, outcome.data);
+    return outcome;
   }
 
-  /** A tap on one of the widget's activity icons. */
-  public static void onSelect(Context c, int id) {
+  /** A tap in the widget and app uses the same transition and synchronously repaints all views. */
+  public static void onSelect(Context context, String taskId) {
     synchronized (LOCK) {
       try {
-        State s = ensure(c);
-        long now = System.currentTimeMillis();
-        long elapsed = SystemClock.elapsedRealtime();
-        if (TrackerEngine.looksLikeReboot(s, now, elapsed)) {
-          // Boot broadcast was missed but the user is interacting: recover first.
-          TrackerEngine.settle(s, now, true, TimeZone.getDefault());
-        }
-        TrackerEngine.select(s, id, now, TimeZone.getDefault());
-        s.lastSettleElapsed = elapsed;
-        persist(c, s);
-        schedule(c, now);
-        push(c, s);
-      } catch (Throwable t) {
-        Log.w(TAG, "onSelect failed", t);
-        try {
-          schedule(c, System.currentTimeMillis());
-        } catch (Throwable ignored) {
-        }
-      }
+        Data data = ensureLocked(context);
+        long now = System.currentTimeMillis(); long elapsed = SystemClock.elapsedRealtime();
+        boolean boot = RoutineEngine.looksLikeReboot(data.state, now, elapsed);
+        if (boot) RoutineEngine.settle(data, now, elapsed, true, TimeZone.getDefault());
+        RoutineEngine.select(data, taskId, now, elapsed, TimeZone.getDefault());
+        persistLocked(context, data); schedule(context, data, now); push(context, data);
+      } catch (Throwable t) { Log.w(TAG, "task selection failed", t); }
     }
   }
 
-  /** Local midnight moved (timezone/clock change): re-anchor boundaries, settle, repaint. */
-  public static void onTimezoneChanged(Context c) {
+  /** Compatibility entry for old fixed-position internal intents. */
+  public static void onSelect(Context context, int index) {
+    Data data = load(context);
+    if (index < 0 || index >= data.schedule.tasks.size()) return;
+    onSelect(context, data.schedule.tasks.get(index).id);
+  }
+
+  public static void onTimezoneChanged(Context context) {
     synchronized (LOCK) {
       try {
-        State s = ensure(c);
-        long now = System.currentTimeMillis();
+        Data data = ensureLocked(context); long now = System.currentTimeMillis();
+        long elapsed = SystemClock.elapsedRealtime(); TimeZone tz = TimeZone.getDefault();
+        RoutineEngine.onTimezoneChanged(data, now, elapsed, tz);
+        persistLocked(context, data); schedule(context, data, now); push(context, data);
+      } catch (Throwable t) { Log.w(TAG, "timezone update failed", t); }
+    }
+  }
+
+  public static void onTimeChanged(Context context) {
+    synchronized (LOCK) {
+      try {
+        Data data = ensureLocked(context); long now = System.currentTimeMillis();
+        long elapsed = SystemClock.elapsedRealtime(); TimeZone tz = TimeZone.getDefault();
+        RoutineEngine.onTimeChanged(data, now, elapsed, tz);
+        persistLocked(context, data); schedule(context, data, now); push(context, data);
+      } catch (Throwable t) { Log.w(TAG, "clock update failed", t); }
+    }
+  }
+
+  public static void onShutdown(Context context) {
+    sync(context, false);
+  }
+
+  // ---------------------------------------------------------------- customization API
+
+  private static Operation transact(Context context, Change change) {
+    synchronized (LOCK) {
+      try {
+        Data data = ensureLocked(context);
+        long now = System.currentTimeMillis(); long elapsed = SystemClock.elapsedRealtime();
         TimeZone tz = TimeZone.getDefault();
-        s.nextMidnight = TrackerEngine.nextMidnight(now, tz);
-        if (s.phase == Phase.TRACKING) {
-          s.dayStart = TrackerEngine.startOfToday(now, tz);
-        }
-        TrackerEngine.settle(s, now, false, tz);
-        s.lastSettleElapsed = SystemClock.elapsedRealtime();
-        persist(c, s);
-        schedule(c, now);
-        push(c, s);
+        RoutineEngine.settle(data, now, elapsed,
+            RoutineEngine.looksLikeReboot(data.state, now, elapsed), tz);
+        Operation operation = change.apply(data, now, elapsed, tz);
+        persistLocked(context, data); schedule(context, data, now); push(context, data);
+        return operation;
       } catch (Throwable t) {
-        Log.w(TAG, "onTimezoneChanged failed", t);
+        Log.w(TAG, "schedule edit failed", t);
+        return Operation.error("The change could not be saved. Your current schedule is unchanged.");
       }
     }
+  }
+
+  public static Operation editTask(final Context c, final String id, final String name,
+      final int icon, final int duration, final String counterparty) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.editTask(d, id, name, icon, duration, counterparty, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation addTask(final Context c, final String name, final int icon,
+      final int duration, final String donor) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.addTask(d, name, icon, duration, donor, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation duplicateTask(final Context c, final String id) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.duplicateTask(d, id, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation deleteTask(final Context c, final String id, final String recipient) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.deleteTask(d, id, recipient, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation reorderTask(final Context c, final String id, final int direction) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.reorder(d, id, direction);
+      }
+    });
+  }
+
+  public static Operation configureSplit(final Context c, final String id, final int[] parts,
+      final int interval, final boolean automatic) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.configureSplit(d, id, parts, interval, automatic, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation clearSplit(final Context c, final String id) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.clearSplit(d, id, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation recover(final Context c, final String target, final int minutes,
+      final List<String> donors) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.recover(d, target, minutes, donors, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation restoreDefaults(final Context c) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.restoreDefaults(d, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static Operation savePreset(final Context c, final String name) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.savePreset(d, name);
+      }
+    });
+  }
+
+  public static Operation loadPreset(final Context c, final String name) {
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.loadPreset(d, name, now, elapsed, tz);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- widget
+
+  public static void push(Context context, Data data) {
+    try {
+      RemoteViews views = WidgetRenderer.build(context, data, false);
+      AppWidgetManager manager = AppWidgetManager.getInstance(context);
+      manager.updateAppWidget(new ComponentName(context, MainWidgetProvider.class), views);
+      int[] ids = manager.getAppWidgetIds(new ComponentName(context, MainWidgetProvider.class));
+      if (ids != null && ids.length > 0) manager.notifyAppWidgetViewDataChanged(ids, R.id.list);
+    } catch (Throwable t) { Log.w(TAG, "widget repaint failed", t); }
+  }
+
+  public static PendingIntent listTapTemplate(Context context) {
+    Intent intent = new Intent(context, TapReceiver.class).setAction(ACTION_TAP);
+    // Collection fill-in intents are ignored when the template is immutable on Android 12+.
+    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE;
+    return PendingIntent.getBroadcast(context, LIST_TAP_RC, intent, flags);
+  }
+
+  public static PendingIntent refreshIntent(Context context) {
+    Intent intent = new Intent(context, TapReceiver.class).setAction(ACTION_REFRESH);
+    return PendingIntent.getBroadcast(context, 201, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+
+  private static PendingIntent tickIntent(Context context) {
+    Intent intent = new Intent(context, TickReceiver.class).setAction(ACTION_TICK);
+    return PendingIntent.getBroadcast(context, TICK_RC, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
   }
 
   /**
-   * The phone's clock/date changed (NTP sync, manual change, or the date flipped at
-   * midnight). Settle against the new wall clock, re-anchor the minute alarms to the new
-   * minute boundaries and repaint. This is the midnight-reset safety net: even if every
-   * alarm had been lost, the system DATE_CHANGED broadcast drives the reset at 00:00.
+   * One inexact, timestamp-aligned wake-up at the earliest useful boundary. No foreground
+   * service or exact-alarm permission is used; Doze may defer repainting, but settlement is
+   * always recomputed from wall-clock time and the launcher renders Chronometer seconds itself.
    */
-  public static void onTimeChanged(Context c) {
-    synchronized (LOCK) {
-      try {
-        State s = ensure(c);
-        long now = System.currentTimeMillis();
-        long elapsed = SystemClock.elapsedRealtime();
-        if (TrackerEngine.looksLikeReboot(s, now, elapsed)) {
-          TrackerEngine.settle(s, now, true, TimeZone.getDefault());
-        } else {
-          TrackerEngine.settle(s, now, false, TimeZone.getDefault());
-        }
-        s.lastSettleElapsed = elapsed;
-        persist(c, s);
-        schedule(c, now);
-        push(c, s);
-      } catch (Throwable t) {
-        Log.w(TAG, "onTimeChanged failed", t);
-      }
-    }
-  }
-
-  // ----------------------------------------------------------------- widget
-
-  /** Settle + repaint every installed widget (header, banner and activity list). */
-  public static void push(Context c, State s) {
+  public static void schedule(Context context, Data data, long now) {
     try {
-      RemoteViewsCompat(c, s);
-    } catch (Throwable t) {
-      Log.w(TAG, "push failed", t);
-    }
+      AppWidgetManager manager = AppWidgetManager.getInstance(context);
+      int[] ids = manager.getAppWidgetIds(new ComponentName(context, MainWidgetProvider.class));
+      if (ids == null || ids.length == 0) { cancelTickAlarm(context); return; }
+      long delay = 60_000L - (now % 60_000L);
+      long transition = RoutineEngine.nextTransitionRemainingMs(data);
+      if (data.state.phase == RoutineEngine.Phase.TRACKING && transition > 0L)
+        delay = Math.min(delay, transition);
+      if (data.state.nextMidnight > now) delay = Math.min(delay, data.state.nextMidnight - now);
+      delay = Math.max(1_000L, delay);
+      long trigger = SystemClock.elapsedRealtime() + delay;
+      AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+      PendingIntent intent = tickIntent(context);
+      if (android.os.Build.VERSION.SDK_INT >= 23)
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, intent);
+      else alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, intent);
+    } catch (Throwable t) { Log.w(TAG, "could not schedule widget refresh", t); }
   }
 
-  private static void RemoteViewsCompat(Context c, State s) {
-    android.widget.RemoteViews rv = WidgetRenderer.build(c, s, false);
-    AppWidgetManagerCompat(c, rv);
-    notifyListChanged(c);
+  /** Compatibility overload used by the widget lifecycle callback. */
+  public static void schedule(Context context, long now) {
+    Data data = load(context); schedule(context, data, now);
   }
 
-  private static void AppWidgetManagerCompat(Context c, android.widget.RemoteViews rv) {
-    android.appwidget.AppWidgetManager.getInstance(c)
-        .updateAppWidget(new ComponentName(c, MainWidgetProvider.class), rv);
-  }
-
-  private static void notifyListChanged(Context c) {
+  public static void cancelTickAlarm(Context context) {
     try {
-      ComponentName cn = new ComponentName(c, MainWidgetProvider.class);
-      android.appwidget.AppWidgetManager am = android.appwidget.AppWidgetManager.getInstance(c);
-      int[] ids = am.getAppWidgetIds(cn);
-      if (ids != null && ids.length > 0) {
-        am.notifyAppWidgetViewDataChanged(ids, R.id.list);
-      }
-    } catch (Throwable t) {
-      Log.w(TAG, "notify list failed", t);
-    }
-  }
-
-  /** Tap on a list row (pending-intent template; the row's fill-in supplies the id). */
-  public static PendingIntent listTapTemplate(Context c) {
-    Intent i = new Intent(c, TapReceiver.class).setAction(ACTION_TAP);
-    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-    return PendingIntent.getBroadcast(c, LIST_TAP_RC, i, flags);
-  }
-
-  private static PendingIntent tickIntent(Context c) {
-    Intent i = new Intent(c, TickReceiver.class).setAction(ACTION_TICK);
-    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-    return PendingIntent.getBroadcast(c, TICK_RC, i, flags);
-  }
-
-  private static PendingIntent catchAllIntent(Context c) {
-    Intent i = new Intent(c, TickReceiver.class).setAction(ACTION_REFRESH);
-    int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-    return PendingIntent.getBroadcast(c, CATCHALL_RC, i, flags);
-  }
-
-  /**
-   * Arms BOTH alarm drivers:
-   * <ul>
-   *   <li>the minute-aligned exact chain (fires at the next wall-clock minute boundary,
-   *       aligned to the phone's time — re-anchored on every event and on TIME_SET);</li>
-   *   <li>a self-perpetuating inexact repeating catch-all, which never needs re-arming and
-   *       therefore cannot die. In Doze it may be coalesced to ~9-minute windows, but any
-   *       single fire re-establishes the exact chain.</li>
-   * </ul>
-   */
-  public static void schedule(Context c, long now) {
-    AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-    long nextMinute = (now / 60_000L + 1L) * 60_000L;
-    long trigger = SystemClock.elapsedRealtime() + Math.max(1000L, nextMinute - now);
-    PendingIntent pi = tickIntent(c);
-    boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
-    if (exact) {
-      am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
-    } else {
-      am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, pi);
-    }
-    // Catch-all: same PendingIntent re-used, so re-arming is idempotent and cheap.
-    am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, 60_000L,
-        catchAllIntent(c));
-  }
-
-  public static void cancelTickAlarm(Context c) {
-    AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
-    am.cancel(tickIntent(c));
-    am.cancel(catchAllIntent(c));
+      AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+      alarms.cancel(tickIntent(context));
+    } catch (Throwable t) { Log.w(TAG, "could not cancel refresh", t); }
   }
 }

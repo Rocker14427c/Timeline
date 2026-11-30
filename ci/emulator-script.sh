@@ -1,167 +1,175 @@
 #!/usr/bin/env bash
-# Runs on a GitHub Actions runner inside a booted emulator (android-emulator-runner).
-# Installs the APK and verifies the REAL product end-to-end through adb:
-# waiting state → midnight reset → selection → accrual → auto-fallback → User Left
-# → new-day reset → reboot recovery. Exits non-zero on any failed expectation.
+# Booted-emulator smoke test for the v1.3 dynamic tracker and RemoteViews countdown.
+# Pure scheduling edge cases live in tools/tests/RoutineEngineTest.java.
 set -euo pipefail
 
 PKG=com.timeline24.tracker
 PREF=/data/data/$PKG/shared_prefs/tracker_state.xml
-APK=./24h-activity-tracker.apk
+APK=dist/24h-activity-tracker.apk
 mkdir -p dist/screenshots
 
+# The app stores one versioned JSON payload in mirrored SharedPreferences. Parse the
+# platform XML on the host, so assertions exercise exactly what Android persisted.
 getp() {
-  adb shell cat "$PREF" | tr -d '\r' | sed -n "s/.*name=\"$1\" value=\"\([^\"]*\)\".*/\1/p" | head -1
+  local field="$1"
+  adb exec-out cat "$PREF" | python3 -c '
+import json,sys,xml.etree.ElementTree as ET
+key=sys.argv[1]
+root=ET.fromstring(sys.stdin.read())
+node=next((n for n in root if n.attrib.get("name")=="payload"),None)
+if node is None: raise SystemExit("missing tracker payload")
+data=json.loads(node.text or "{}")
+state=data.get("state",{})
+if key=="phase": print(state.get("phase", ""))
+elif key=="active": print(state.get("activeId") or "")
+elif key.startswith("c:"): print(state.get("consumedMs",{}).get(key[2:],0))
+elif key=="minutes": print(sum(t.get("duration",0) for t in data.get("schedule",{}).get("tasks",[]))+data.get("retiredMinutes",0))
+else: print(state.get(key, ""))
+' "$field"
 }
 expect() {
   local got
   got=$(getp "$1")
-  if [ "$got" != "$2" ]; then
-    echo "FAIL: $1 expected '$2' got '$got'"
-    exit 1
-  fi
+  if [ "$got" != "$2" ]; then echo "FAIL: $1 expected '$2' got '$got'"; exit 1; fi
   echo "ok: $1 = $2"
 }
-shot() {
-  adb exec-out screencap -p > "dist/screenshots/$1.png"
-  echo "shot: $1"
+expect_at_most() {
+  local got
+  got=$(getp "$1")
+  if [ "$got" -gt "$2" ]; then echo "FAIL: $1 expected <= '$2' got '$got'"; exit 1; fi
+  echo "ok: $1 = $got (<= $2)"
 }
-# Device time lives in GMT (fresh emulator); the runner is UTC, so epochs map 1:1.
+shot() { adb exec-out screencap -p > "dist/screenshots/$1.png"; echo "shot: $1"; }
 dev_epoch() { adb shell date +%s | tr -d '\r'; }
-dev_set_epoch() {
-  adb shell date "$(date -u -d "@$1" +%m%d%H%M%Y)"
-}
+dev_set_epoch() { adb shell date "$(date -u -d "@$1" +%m%d%H%M%Y)"; }
 dev_jump() { dev_set_epoch "$(( $(dev_epoch) + $1 ))"; }
-next_midnight_epoch() {
-  local e
-  e=$(dev_epoch)
-  echo "$(( (e / 86400 + 1) * 86400 ))"
+next_midnight_epoch() { local e; e=$(dev_epoch); echo "$(( (e / 86400 + 1) * 86400 ))"; }
+launch_sync() {
+  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null
+  sleep 2
 }
 
 adb root >/dev/null 2>&1 || true
 sleep 1
 adb install -r "$APK"
+adb shell settings put global auto_time 0 || true
+adb shell settings put global auto_time_zone 0 || true
+adb shell setprop persist.sys.timezone UTC || true
+adb shell settings put global time_zone UTC || true
+# Start mid-day to verify a fresh install waits for local midnight.
+dev_set_epoch "$(date -u -d '2026-01-28 12:00:00' +%s)"
+adb shell pm clear "$PKG" >/dev/null
+adb shell am start -n "$PKG/.MainActivity" >/dev/null
+sleep 3
+# Dismiss onboarding with Back; its cancel handler records the choice without opening settings.
+adb shell input keyevent 4
+sleep 1
+launch_sync
 
-echo "== fresh install → waiting state =="
-adb shell pm clear "$PKG" || true
-adb shell am start -n "$PKG/.MainActivity"
-sleep 6
 expect phase 0
-expect active -1
-expect c0 0
-expect c4 0
-shot 01-waiting-starts-at-midnight
+expect active ''
+expect c:sleep 0
+expect minutes 1440
+shot 01-waiting-with-live-widget-preview
 
-echo "== taps ignored while waiting =="
-adb shell am start -n "$PKG/.MainActivity" --ei select 0
-sleep 2
-expect phase 0
-expect active -1
-expect c0 0
-shot 02-select-ignored-while-waiting
-
-echo "== designed-state previews (exact widget RemoteViews render) =="
-adb shell am start -n "$PKG/.MainActivity" --ei preview 1
-sleep 2
-shot 03-preview-tracking
-adb shell am start -n "$PKG/.MainActivity" --ei preview 2
-sleep 2
-shot 04-preview-user-left
-
-echo "== midnight → Sleep auto-starts =="
+echo "== midnight starts the original Sleep-first v1.2 schedule =="
 dev_set_epoch "$(next_midnight_epoch)"
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
+launch_sync
 expect phase 1
-expect active 3
-expect c0 0
-shot 05-midnight-sleep-active
+expect active sleep
+expect_at_most c:sleep 60000
+shot 02-sleep-started-at-midnight
 
-echo "== select Study, switch preserves progress, accrual is real =="
-adb shell am start -n "$PKG/.MainActivity" --ei select 1
-sleep 2
-expect active 1
-sleep 65
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
-C1=$(getp c1)
-if [ "$C1" -lt 60000 ]; then echo "FAIL: study did not accrue a minute ($C1)"; exit 1; fi
-echo "ok: study accrued ${C1}ms in ~65s of real time"
-shot 06-study-running
+# Use the app's visible task cards (not a test-only code path) to switch to Study.
+# Scroll below the live widget preview, then tap the lowest visible exact task label.
+find_and_tap_task() {
+  local label="$1" task_id="$2" width height
+  width=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
+  height=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
+  [ -n "$width" ] || width=1080; [ -n "$height" ] || height=1920
+  for attempt in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/timeline-window.xml >/dev/null 2>&1 || true
+    local bounds
+    bounds=$(adb exec-out cat /sdcard/timeline-window.xml | python3 -c '
+import sys,xml.etree.ElementTree as ET,re
+label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
+found=[]
+for n in root.iter("node"):
+ if n.attrib.get("text")==label:
+  m=re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
+  if m:
+   x1,y1,x2,y2=map(int,m.groups()); cy=(y1+y2)//2
+   if int(h*0.55) < cy < h-150: found.append((cy,(x1+x2)//2,cy))
+if found: print("%d %d" % (max(found)[1], max(found)[2]))
+' "$label" "$height" || true)
+    if [ -n "$bounds" ]; then
+      adb shell input tap $bounds
+      sleep 1
+      [ "$(getp active)" = "$task_id" ] && return 0
+    fi
+    adb shell input swipe "$((width/2))" "$((height-220))" "$((width/2))" 350 350
+  done
+  echo "Unable to find visible task label: $label" >&2; return 1
+}
 
-echo "== back to Sleep, then Study again — progress preserved both ways =="
-adb shell am start -n "$PKG/.MainActivity" --ei select 3
-sleep 2
-expect active 3
-S1=$(getp c1)
-adb shell am start -n "$PKG/.MainActivity" --ei select 1
-sleep 2
-expect active 1
-C1B=$(getp c1)
-if [ "$C1B" != "$S1" ]; then echo "FAIL: study progress lost across switches ($S1 → $C1B)"; exit 1; fi
-echo "ok: study progress preserved across switches"
+echo "== task selection updates one shared active task state =="
+find_and_tap_task Study study
+expect active study
+before=$(getp c:study)
+dev_jump 70
+launch_sync
+after=$(getp c:study)
+if [ "$after" -lt "$((before + 60 * 1000))" ]; then echo "FAIL: Study did not accrue from timestamps"; exit 1; fi
+echo "ok: Study accrued $((after-before))ms after a wall-clock advance"
+shot 03-study-countdown
 
-echo "== Walk to its limit → Other auto-resumes =="
-adb shell am start -n "$PKG/.MainActivity" --ei select 0
-sleep 2
-expect active 0
-dev_jump $(( 35 * 60 ))
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
-expect c0 1800000
-expect active 4
-shot 07-walk-complete-other-fallback
+echo "== manual task switch remains synchronized; task completion falls back to Other =="
+find_and_tap_task Walk walk
+expect active walk
+dev_jump $((35 * 60))
+launch_sync
+expect c:walk 1800000
+expect active other
+shot 04-auto-fallback-to-other
 
-echo "== Other to its limit → User Left, everything locks =="
-dev_jump $(( 125 * 60 ))
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
+echo "== exhausting Other locks an unresolved day =="
+dev_jump $((120 * 60))
+launch_sync
 expect phase 2
-expect c4 7200000
-expect active -1
-shot 08-user-left
+expect active ''
+expect c:other 7200000
+shot 05-user-left
 
-echo "== locked even though other activities still have unused time =="
-adb shell am start -n "$PKG/.MainActivity" --ei select 1
-sleep 2
-expect active -1
-expect phase 2
-
-echo "== next midnight → fresh day starting with Sleep =="
+echo "== midnight starts a fresh day, still with Sleep first =="
 dev_set_epoch "$(next_midnight_epoch)"
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
+launch_sync
 expect phase 1
-expect active 3
-expect c0 0
-expect c4 0
-shot 09-new-day-sleep
+expect active sleep
+expect_at_most c:sleep 60000
+expect c:other 0
+shot 06-new-day
 
-echo "== REBOOT RECOVERY: downtime → Other, progress + resume preserved =="
-adb shell am start -n "$PKG/.MainActivity" --ei select 1
-sleep 2
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
-S2=$(getp c1)
-O2=$(getp c4)
+echo "== reboot recovery preserves the active task and charges downtime to Other =="
+find_and_tap_task Study study
+expect active study
+before_study=$(getp c:study); before_other=$(getp c:other)
 adb reboot
 adb wait-for-device
 sleep 30
 adb root >/dev/null 2>&1 || true
 sleep 2
-adb wait-for-device
-expect c1 "$S2"
-expect active 1
-O2B=$(getp c4)
-if [ "$O2B" -lt "$O2" ]; then echo "FAIL: Other lost time over reboot ($O2 → $O2B)"; exit 1; fi
-echo "ok: reboot downtime added $(( (O2B - O2) / 1000 ))s to Other, Study preserved + resumed"
-dev_jump $(( 3 * 60 ))
-adb shell am start -n "$PKG/.MainActivity" --ei tick 1
-sleep 2
-S3=$(getp c1)
-if [ "$S3" -le "$S2" ]; then echo "FAIL: study did not resume after boot"; exit 1; fi
-echo "ok: study resumed accruing after reboot"
-shot 10-after-reboot-recovery
+expect c:study "$before_study"
+expect active study
+after_other=$(getp c:other)
+if [ "$after_other" -lt "$before_other" ]; then echo "FAIL: reboot recovery lost Other time"; exit 1; fi
+echo "ok: reboot recovery retained Study and settled idle time into Other"
+dev_jump 70
+launch_sync
+after_study=$(getp c:study)
+if [ "$after_study" -lt "$((before_study + 60 * 1000))" ]; then echo "FAIL: Study did not resume after boot"; exit 1; fi
+echo "ok: Study resumed accruing after reboot ($((after_study-before_study))ms total)"
+shot 07-after-reboot
 
 echo
-echo "ALL EMULATOR CHECKS PASSED ✅"
+echo "EMULATOR SMOKE CHECKS PASSED ✅"

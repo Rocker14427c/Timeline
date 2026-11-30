@@ -1,133 +1,92 @@
-# 24-Hour Activity Tracker — Premium Android Widget
+# 24H Activity Tracker
 
-A lightweight, fully offline Android app whose **product is an interactive home-screen widget**
-that tracks five daily activities inside a single 24-hour budget:
+A lightweight, offline Android tracker with a customizable home-screen widget. The v1.3
+upgrade keeps the shipped v1.2 routine as the default while adding schedule editing, split
+tasks, recovery and local history.
 
-![Widget design](docs/design-preview.png)
+## Original v1.2 defaults
 
+| Task | Icon / colour | Allocation |
+|---|---|---:|
+| Walk | Footprints · amber `#F5B942` | 30 min |
+| Study | Book · coral `#F06470` | 15 h |
+| Eat | Fork and knife · emerald `#36B779` | 30 min |
+| Sleep | Moon · lavender `#A78BFA` | 6 h |
+| Other | Dots · slate `#94A3B8` | 2 h |
 
-| Activity | Icon        | Colour             | Daily limit |
-|----------|-------------|--------------------|-------------|
-| Walk     | Footprints  | Amber `#F5B942`    | 30 minutes  |
-| Study    | Open book   | Coral red `#F06470`| 15 hours    |
-| Eat      | Fork & knife| Emerald `#36B779`  | 30 minutes  |
-| Sleep    | Moon        | Lavender `#A78BFA` | 6 hours     |
-| Other    | Three dots  | Slate grey `#94A3B8`| 2 hours    |
+These allocations total **1,440 minutes**. New installs wait until local midnight (apart from a
+small two-minute first-launch window just after midnight); each day starts with Sleep. Users
+can switch to another unfinished task without losing elapsed progress. Completing a non-Other
+task falls through to Other; exhausting Other with unfinished work enters User Left.
 
-The five limits total **exactly 24 hours**. Deep charcoal widget body (`#151923`), glass-like
-rows, rounded progress bars whose fill always matches the activity colour, a glowing ring plus
-`ACTIVE` pill on the running activity, check badges on completed ones, and a locked appearance
-during waiting / user-left states. The rows live in a scrollable list: all five fit a standard
-4×4 placement, and smaller placements scroll up-down so **no activity is ever hidden**.
+## Customize safely
 
-## Getting the APK
+- Rename tasks, change their icon and allocation, add or delete tasks, reorder them, and save or
+  load custom presets. **Restore v1.2 defaults** is a separate, confirmed built-in action; it
+  cannot be overwritten and does not remove history or saved presets.
+- The daily budget is kept at 1,440 minutes. A duration increase previews its counterparty and
+  borrows only unelapsed time (Other is the default donor). A decrease returns time to the
+  selected task. Changes that would consume elapsed time, make an allocation negative, or
+  violate a split budget are rejected without applying the schedule edit.
+- Split a task into up to twelve active parts whose durations must sum to that task's
+  allocation. Optional automatic transitions take configured breaks from Other's existing
+  allocation; they never extend the day. If Other is exhausted, the normal User Left rule
+  applies.
 
-- **GitHub Releases:** grab the latest APK from the [Releases](../../releases) section.
-- **Repo:** every push builds `dist/24h-activity-tracker.apk` on this branch.
-- **Local:** `bash build.sh` (needs Android SDK with build-tools + a platform, JDK 8+, `zip`).
+## Recovery and history
 
-Install: `adb install -r 24h-activity-tracker.apk` (or sideload the file), then add the widget:
-**long-press home screen → Widgets → 24H Tracker → drag the 4×4 widget out**.
-The in-app screen shows the live widget render, designed-state previews and tap simulation,
-plus one-top buttons for *exact alarms* and *battery exemption* (both recommended on
-aggressive phones — see Troubleshooting below).
+The app keeps the latest 14 local dates on-device. Daily records retain task identity, planned
+and actual time, interrupted status, recovery totals, and schedule adjustments—even when a task
+is later renamed or deleted. A qualifying day is one where the full schedule is accounted for
+and completed. A streak is shown only after at least three consecutive qualifying days; an
+unresolved User Left breaks it immediately.
 
-## Behaviour contract (as implemented and verified)
+Recovery shows a non-mutating preview of the task's added minutes and the exact donor debits.
+Other is used first, followed by the future donors you select. The operation is applied only if
+the full amount can be accounted for without taking elapsed time or time reserved for split
+breaks. An unsuccessful preview leaves User Left and all allocations unchanged.
 
-- **Single runner.** Exactly one activity accumulates at any moment. Tap a circular icon on the
-  widget to switch: the previous timer stops at the tap instant, the new one resumes its old
-  progress. Tapping the active activity never resets it; completed activities cannot be
-  selected again that day.
-- **Automatic fallback.** When Walk/Study/Eat/Sleep reaches its limit, Other automatically
-  resumes from its own progress. When Other reaches its 2-hour limit the day ends:
-  **User Left ❌** — all timers stop, all buttons are disabled, everything stays locked until
-  midnight, even if other activities still have unused time.
-- **First install.** Installed mid-day, the widget waits: *Starts at 00:00*, a live countdown
-  (*Starts in 08h 25m*), zeroed bars and disabled icons. At 00:00 all bars reset, all buttons
-  enable and **Sleep starts from zero** — on every new day, including after User Left.
-- **Reboot recovery.** Boot downtime is untracked time charged to Other (once), the previously
-  active activity keeps its progress and automatically resumes after boot. If downtime
-  exhausts Other, the day ends in User Left instead. A reboot crossing midnight splits the
-  downtime at 00:00 across the two days' Other budgets, and the new day still starts with
-  Sleep. Ordinary app closure, swipe-away and screen-off are *not* reboots — tracking simply
-  continues (accounting is timestamp-based, not tick-based).
-- **Refresh.** A minute-aligned exact alarm (~60 s, locked to the phone's wall-clock minute
-  boundaries) settles and repaints. Repaints are skipped while the screen is off (unless a
-  state transition happened) for battery efficiency. Deep Doze may stretch one update to a
-  ~9-minute system window; the accounting stays exact regardless, because every settle
-  recomputes real elapsed time from wall-clock anchors.
-- **The widget cannot go stale.** Updates are driven by three *independent* mechanisms, each
-  of which alone recovers the full state on its next fire — so a midnight reset or a minute
-  refresh never depends on a single alarm chain surviving:
-  1. the exact minute chain, **re-armed before any rendering** so a rendering failure can
-     never kill it;
-  2. a self-perpetuating inexact repeating catch-all alarm that never needs re-arming and
-     re-establishes the exact chain whenever it fires;
-  3. system-driven updates: the launcher's own `updatePeriodMillis` cycle, plus
-     `DATE_CHANGED` / `TIME_SET` / `TIMEZONE_CHANGED` / `BOOT_COMPLETED` broadcasts — the
-     date-flip broadcast fires the 00:00 reset at midnight even if every alarm was lost.
-- **Reliability.** State is committed synchronously to two mirrored preference files on every
-  event (a corrupted primary file falls back to the mirror instead of resetting your day);
-  reboot detection is redundant (BOOT_COMPLETED broadcast **and** a monotonic-clock-reset
-  check, so a missed broadcast still recovers); limits can never be exceeded; two activities
-  can never run simultaneously (verified by a randomized fuzz simulation of 80,000+
-  operations).
+## Widget and timing
 
-## Troubleshooting (real-world phones)
+The widget rows are bound from the same persisted schedule and active-task state as the app.
+The header countdown is an Android `Chronometer` using an absolute timestamp; the launcher can
+render its seconds without a per-second app service. A one-shot **inexact** alarm, widget
+lifecycle callbacks, and boot/time/time-zone broadcasts re-settle timestamp-based state and
+refresh the rows. Reboot downtime is charged to Other; task progress survives process death,
+reboot and widget recreation.
 
-- **Battery:** open the app once and tap *Battery ✓* so the system exempts the tracker from
-  battery optimization. On MIUI/OneUI/OxygenOS also allow *autostart* and set the app to
-  *No battery restrictions* — otherwise the OS may silently stop minute updates.
-- **Exact alarms:** Android 12+ may ask for the *Alarms & reminders* permission — the app's
-  *Exact alarms* button opens that dialog. Without it the widget still refreshes, just with a
-  less precise cadence under Doze.
-- **Force-stopping the app** (or an OEM "cleaner" doing it) stops all alarms and broadcasts
-  until you open the app again — this is an Android platform rule that no widget can bypass.
-  Normal swiping away or closing the app is *fine*: tracking continues and the widget keeps
-  updating.
+Android and individual launchers may defer background work in Doze or under OEM battery
+management. The system countdown can reach zero before the next deferred app update refreshes
+the task rows. The app does not request exact-alarm permissions, run a foreground countdown
+service, or promise unrestricted launcher refreshes. First-launch onboarding briefly explains
+the app and offers the standard Android battery-optimization settings flow once; it is optional
+and can be skipped.
 
-## Verification
+## Install, build and verify
 
-- `bash run-tests.sh` — 1.1 million assertions in a pure-JVM suite covering every rule:
-  waiting state, midnight reset, switching semantics, auto-fallback, User Left, day rollover,
-  same-day/cross-midnight reboot recovery, double-count prevention, clock jumps, timezone
-  correctness, formatting, and invariant fuzzing.
-- CI (`.github/workflows/build.yml`) on every push: runs the engine suite, builds and
-  signature-verifies the APK, then **statically verifies the shipped APK with the SDK's own
-  tools** (`ci/apk-static-checks.sh`): manifest integrity, min/target SDK, launcher activity,
-  permissions (incl. the *absence* of `INTERNET` — fully offline), the widget provider, the
-  scrollable list service and the system-event receiver, widget metadata, all widget view
-  resources, per-colour drawables, every application class in `classes.dex`, and a valid
-  signature. The freshly built APK is committed back to this branch at
-  `dist/24h-activity-tracker.apk` and attached to GitHub Releases.
-- On KVM-capable runners (or via `[emulator]` in the commit message), CI additionally boots an
-  Android 11 emulator and verifies the real product end-to-end through adb
-  (`ci/emulator-script.sh`): fresh install → waiting → midnight start → selection → real-time
-  accrual → switch preservation → Walk-limit fallback → User Left lockout → next-day reset →
-  **`adb reboot`** → downtime accounting and resume, with screenshots of the actual widget
-  render committed under `dist/screenshots/`.
+- Download an APK from GitHub Releases, or build locally with `bash build.sh` (Android SDK
+  build-tools/platform, JDK 8+, and `zip` required).
+- Add the widget from the launcher after installing. Existing v1.2 tracker preferences are
+  migrated into the versioned local store; app data is not intentionally cleared.
+- Run `bash run-tests.sh` for the pure-JVM engine regressions. `bash ci/apk-static-checks.sh`
+  checks a built APK with Android SDK tools. `bash ci/emulator-script.sh` is the Android
+  emulator smoke test used by CI; it expects `dist/24h-activity-tracker.apk` and a booted,
+  writable emulator.
+- CI is configured in `.github/workflows/build.yml` to run the JVM tests and APK build, then
+  perform static and (when KVM is available) emulator verification.
 
-## Project layout
+## Source layout
 
-```
-app/src/main/java/com/timeline24/tracker/
-  core/TrackerEngine.java   ← pure state machine (no Android imports)
-  core/Fmt.java             ← "5h 20m / 15h", "9h 40m remaining", "Starts in 08h 25m"
-  Tracker.java              ← persistence (mirrored), settlement, layered alarm scheduling
-  WidgetRenderer.java       ← root RemoteViews: header, banner, scrollable list
-  WidgetService.java        ← list factory: settles, binds the five rows, fill-in taps
-  MainWidgetProvider.java   ← widget provider (updates, timezone changes)
-  TickReceiver.java         ← minute tick (signature-guarded)
-  TapReceiver.java          ← widget tap handling (not exported)
-  SystemEventsReceiver.java ← boot/shutdown/date-change/time-set recovery net
-  MainActivity.java         ← live preview, designed-state previews, tap simulation
-tools/tests/EngineTest.java ← JVM test suite
-ci/emulator-script.sh       ← end-to-end adb verification on an emulator
-build.sh / run-tests.sh     ← toolchain scripts (raw aapt2/javac/d8/apksigner, no Gradle)
-keystore/tracker.keystore   ← self-signed signing key (store/key pass: tracker24, alias: tracker)
-```
+- `app/src/main/java/com/timeline24/tracker/core/RoutineEngine.java` — Android-free schedule,
+  timestamp settlement, splits, recovery, presets and 14-day history.
+- `app/src/main/java/com/timeline24/tracker/RoutineCodec.java` — versioned JSON codec for the
+  mirrored local state.
+- `Tracker.java`, `WidgetRenderer.java`, `WidgetService.java`, receivers — persistence,
+  timestamp scheduling and synchronized RemoteViews.
+- `MainActivity.java` — Today, Customize, History and Settings screens, onboarding and recovery.
+- `tools/tests/RoutineEngineTest.java` — dynamic schedule and regression coverage.
 
 ## Privacy
 
-Everything is local and offline. No accounts, cloud services, ads or analytics. No
-`INTERNET` permission is requested at all.
+Tracking data stays in mirrored SharedPreferences on the device. No account, cloud service,
+analytics or `INTERNET` permission is used.

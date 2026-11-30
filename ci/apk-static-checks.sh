@@ -53,7 +53,7 @@ echo "$BADGE" | grep -q "launchable-activity" \
   && echo "$BADGE" | grep -q "MainActivity" \
   && ok "launcher activity" || bad "launcher activity"
 
-# Permissions: boot receiver allowed, INTERNET forbidden
+# Permissions: boot receiver allowed, INTERNET forbidden, exact alarms removed entirely
 echo "$BADGE" | grep -q "uses-permission:'android.permission.RECEIVE_BOOT_COMPLETED'" \
   && ok "BOOT_COMPLETED permission" || bad "BOOT_COMPLETED permission"
 if echo "$BADGE" | grep -q "uses-permission:'android.permission.INTERNET'"; then
@@ -61,6 +61,13 @@ if echo "$BADGE" | grep -q "uses-permission:'android.permission.INTERNET'"; then
 else
   ok "no INTERNET permission (fully offline)"
 fi
+for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
+  if echo "$BADGE" | grep -q "uses-permission:'android.permission.$p'"; then
+    bad "alarm permission $p must NOT be requested (alarm feature removed)"
+  else
+    ok "no $p permission (alarm feature removed)"
+  fi
+done
 
 # Widget provider, list service and system-event receiver registered in the manifest
 echo "$MAN" | grep -q "com.timeline24.tracker.MainWidgetProvider" \
@@ -83,10 +90,10 @@ echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget m
 echo "$WIDGET_XML" | grep -q "1800000" && ok "updatePeriodMillis safety net armed" || bad "updatePeriodMillis"
 
 # Every widget view id compiled into resources
-for id in header_dot header_status banner banner_left banner_right \
+for id in header_root header_dot header_title header_status header_countdown header_refresh banner banner_left banner_right \
           list list_loading preview_row_host \
           item_root row_card iconbtn glow icbg ico badge name pill used rem \
-          bar_walk bar_study bar_eat bar_sleep bar_other; do
+          progress_container split_progress bar_walk bar_study bar_eat bar_sleep bar_other; do
   echo "$RES" | grep -q "id/$id" && ok "resource id $id" || bad "resource id $id missing"
 done
 
@@ -99,12 +106,27 @@ for c in walk study eat sleep other; do
   echo "$RES" | grep -q "drawable/ic_$c" && ok "drawable ic_$c" || bad "drawable ic_$c"
   echo "$RES" | grep -q "drawable/icbg_${c}_glow" && ok "drawable icbg_${c}_glow" || bad "drawable icbg_${c}_glow"
 done
+echo "$RES" | grep -q "drawable/ic_refresh" && ok "drawable ic_refresh" || bad "drawable ic_refresh missing"
+
+# The header affordance must be clickable and route through the explicit refresh action.
+if grep -Fq 'views.setOnClickPendingIntent(R.id.header_refresh, Tracker.refreshIntent(context));' \
+    app/src/main/java/com/timeline24/tracker/WidgetRenderer.java \
+    && grep -Fq 'setAction(ACTION_REFRESH)' app/src/main/java/com/timeline24/tracker/Tracker.java \
+    && grep -Fq 'Tracker.syncAndRender(context, false)' app/src/main/java/com/timeline24/tracker/TapReceiver.java; then
+  ok "header refresh affordance is wired to an immediate tracker refresh"
+else
+  bad "header refresh affordance must trigger an immediate tracker refresh"
+fi
 
 # Every application class landed in classes.dex
-for cls in TrackerEngine Fmt Tracker WidgetRenderer WidgetService MainWidgetProvider \
+for cls in Tracker Fmt RoutineCodec WidgetRenderer WidgetService MainWidgetProvider \
            TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
+done
+for cls in TrackerEngine RoutineEngine; do
+  echo "$DEX" | grep -q "Lcom/timeline24/tracker/core/$cls;" \
+    && ok "core class $cls in dex" || bad "core class $cls missing from dex"
 done
 
 # Signature valid
