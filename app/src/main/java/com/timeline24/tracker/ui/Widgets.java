@@ -190,7 +190,7 @@ public final class Widgets {
     return view;
   }
 
-  public static TextView iconChip(Context c, Ds ds, int iconRes, int tint, boolean selected) {
+  public static ImageView iconChip(Context c, Ds ds, int iconRes, int tint, boolean selected) {
     ImageView view = new ImageView(c);
     view.setImageResource(iconRes);
     view.setImageTintList(ColorStateList.valueOf(selected ? tint : ds.textSecondary));
@@ -206,28 +206,6 @@ public final class Widgets {
     view.setFocusable(true);
     view.setSelected(selected);
     return view;
-  }
-
-  public static View colorSwatch(Context c, Ds ds, int color, boolean selected, boolean autoAccent) {
-    int size = ds.dp(40);
-    LinearLayout host = new LinearLayout(c);
-    host.setOrientation(LinearLayout.VERTICAL);
-    host.setGravity(Gravity.CENTER);
-    GradientDrawable shape = new GradientDrawable();
-    shape.setCornerRadius(size / 2f);
-    shape.setColor(autoAccent ? Palette.withAlpha(color, 0x33) : color);
-    shape.setStroke(ds.dp(selected ? 3 : 1), selected ? ds.textPrimary : Palette.withAlpha(color, 0x55));
-    host.setBackground(shape);
-    if (autoAccent) {
-      TextView auto = ds.text(c, c.getString(R.string.swatch_auto), Ds.TEXT_EYEBROW, color, true);
-      host.addView(auto, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-          ViewGroup.LayoutParams.WRAP_CONTENT));
-    }
-    host.setMinimumHeight(ds.dp(48));
-    host.setMinimumWidth(ds.dp(48));
-    host.setClickable(true);
-    host.setFocusable(true);
-    return host;
   }
 
   // ------------------------------------------------------------------ forms

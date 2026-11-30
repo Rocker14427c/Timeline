@@ -180,8 +180,14 @@ public final class Prefs {
 
   // ------------------------------------------------------------------ first-run gates
 
+  /**
+   * True once onboarding has been seen. The v1.3 flag lived in {@code app_preferences}, so an
+   * upgrade keeps its answer instead of greeting a returning user with the tour again.
+   */
   public static boolean onboardingSeen(Context c) {
-    return prefs(c).getBoolean("onboardingSeen", false);
+    if (prefs(c).getBoolean("onboardingSeen", false)) return true;
+    return c.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+        .getBoolean("onboarding_complete", false);
   }
 
   public static void setOnboardingSeen(Context c) {
@@ -212,6 +218,49 @@ public final class Prefs {
 
   public static void setStateRecovered(Context c, boolean recovered) {
     prefs(c).edit().putBoolean("stateRecovered", recovered).apply();
+  }
+
+  // ------------------------------------------------------------------ notifications
+
+  /**
+   * Identifies the transition that was last announced (day start + active id + phase), so the
+   * same change reached through the app, the widget or the minute tick notifies only once.
+   */
+  public static String lastNotifiedKey(Context c) {
+    return prefs(c).getString("lastNotifiedKey", "");
+  }
+
+  public static void setLastNotifiedKey(Context c, String key) {
+    prefs(c).edit().putString("lastNotifiedKey", key == null ? "" : key).apply();
+  }
+
+  /** Transition alerts stay quiet until this wall-clock instant (snooze). */
+  public static long snoozeUntil(Context c) {
+    return prefs(c).getLong("snoozeUntil", 0L);
+  }
+
+  public static void setSnoozeUntil(Context c, long epochMs) {
+    prefs(c).edit().putLong("snoozeUntil", epochMs).apply();
+  }
+
+  // ------------------------------------------------------------------ backups
+
+  /** Wall-clock time of the last successful export, used by the backup reminder. */
+  public static long lastBackupAt(Context c) {
+    return prefs(c).getLong("lastBackupAt", 0L);
+  }
+
+  public static void setLastBackupAt(Context c, long epochMs) {
+    prefs(c).edit().putLong("lastBackupAt", epochMs).apply();
+  }
+
+  /** The reminder is dismissed for a week rather than nagging on every launch. */
+  public static long backupReminderAfter(Context c) {
+    return prefs(c).getLong("backupReminderAfter", 0L);
+  }
+
+  public static void setBackupReminderAfter(Context c, long epochMs) {
+    prefs(c).edit().putLong("backupReminderAfter", epochMs).apply();
   }
 
   /** Mirrors the engine's day-start hour so Settings can show it without loading state. */

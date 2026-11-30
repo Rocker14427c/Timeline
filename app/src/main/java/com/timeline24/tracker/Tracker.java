@@ -11,7 +11,10 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.widget.RemoteViews;
 
+import com.timeline24.tracker.core.BackupCodec;
+import com.timeline24.tracker.core.Reports;
 import com.timeline24.tracker.core.RoutineEngine;
+import com.timeline24.tracker.ui.Notifier;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.Operation;
 import com.timeline24.tracker.core.RoutineEngine.Result;
@@ -150,6 +153,7 @@ public final class Tracker {
       Result result = RoutineEngine.settle(data, now, elapsed, boot, TimeZone.getDefault());
       persistLocked(context, data);
       schedule(context, data, now);
+      Notifier.observe(context, data, result);
       return new SyncOutcome(data.copy(), result, now);
     }
   }
@@ -178,8 +182,9 @@ public final class Tracker {
         long now = System.currentTimeMillis(); long elapsed = SystemClock.elapsedRealtime();
         boolean boot = RoutineEngine.looksLikeReboot(data.state, now, elapsed);
         if (boot) RoutineEngine.settle(data, now, elapsed, true, TimeZone.getDefault());
-        RoutineEngine.select(data, taskId, now, elapsed, TimeZone.getDefault());
+        Result selected = RoutineEngine.select(data, taskId, now, elapsed, TimeZone.getDefault());
         persistLocked(context, data); schedule(context, data, now); push(context, data);
+        Notifier.observe(context, data, selected);
       } catch (Throwable t) { Log.w(TAG, "task selection failed", t); }
     }
   }
@@ -229,6 +234,8 @@ public final class Tracker {
             RoutineEngine.looksLikeReboot(data.state, now, elapsed), tz);
         Operation operation = change.apply(data, now, elapsed, tz);
         persistLocked(context, data); schedule(context, data, now); push(context, data);
+        Result edited = new Result(); edited.visualChanged = true;
+        Notifier.observe(context, data, edited);
         return operation;
       } catch (Throwable t) {
         Log.w(TAG, "schedule edit failed", t);
@@ -394,6 +401,57 @@ public final class Tracker {
     return transact(c, new Change() {
       @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
         return RoutineEngine.loadPreset(d, name, now, elapsed, tz);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- backup
+
+  /**
+   * JSON backup: a self-identifying envelope around exactly the payload this app persists, so a
+   * restore reproduces the schedule, the runtime state, the presets and all 14 history rows.
+   */
+  public static String exportJson(Context context) {
+    synchronized (LOCK) {
+      Data data = ensureLocked(context).copy();
+      return BackupCodec.wrap(BuildConfig.VERSION_NAME, System.currentTimeMillis(),
+          TimeZone.getDefault().getID(), data.history.size(), RoutineCodec.encode(data));
+    }
+  }
+
+  /** Human-readable CSV of the retained history, derived from the same records the UI shows. */
+  public static String exportCsv(Context context) {
+    return Reports.exportCsv(load(context), TimeZone.getDefault());
+  }
+
+  /** Metadata of a chosen backup file, for the confirm-before-restore preview. */
+  public static BackupCodec.Info inspectBackup(String document) {
+    return BackupCodec.read(document);
+  }
+
+  /**
+   * Restores a backup. The document is decoded and validated before anything is touched, then the
+   * swap happens inside the same transaction as every other edit: settle, persist, reschedule,
+   * repaint. A rejected file leaves the current schedule exactly as it was.
+   */
+  public static Operation importJson(final Context c, final String document) {
+    final BackupCodec.Info info = BackupCodec.read(document);
+    final Data imported = info == null ? null : RoutineCodec.decode(info.payload);
+    if (imported == null || !RoutineEngine.validSchedule(imported)) {
+      return Operation.error(c.getString(R.string.import_failed));
+    }
+    return transact(c, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        d.schedule = imported.schedule;
+        d.state = imported.state;
+        d.dayStartHour = imported.dayStartHour;
+        d.retiredMinutes = imported.retiredMinutes;
+        d.history.clear(); d.history.addAll(imported.history);
+        d.presets.clear(); d.presets.addAll(imported.presets);
+        // Re-settle under this device's clock and time zone: a backup may come from another one.
+        RoutineEngine.settle(d, now, elapsed, false, tz);
+        RoutineEngine.updateTodayRecord(d, tz);
+        return Operation.ok(c.getString(R.string.import_done));
       }
     });
   }

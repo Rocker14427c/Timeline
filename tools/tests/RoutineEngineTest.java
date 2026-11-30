@@ -2,6 +2,7 @@ import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.DailyRecord;
 import com.timeline24.tracker.core.RoutineEngine.DayTask;
+import com.timeline24.tracker.core.BackupCodec;
 import com.timeline24.tracker.core.Palette;
 import com.timeline24.tracker.core.Reports;
 import com.timeline24.tracker.core.RoutineEngine.Operation;
@@ -50,6 +51,7 @@ public final class RoutineEngineTest {
     presetManagement();
     reportsAreDerivedNeverInvented();
     paletteKeepsTheLockedFamilyColours();
+    backupEnvelopeRoundTripsExactly();
     System.out.println("RoutineEngine: " + assertions + " assertions passed");
   }
 
@@ -829,6 +831,72 @@ public final class RoutineEngineTest {
   private static long time(String value) throws Exception {
     SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
     format.setTimeZone(UTC); return format.parse(value).getTime();
+  }
+
+  /**
+   * Export/import is a data-integrity contract, so the envelope lives in core and is tested here:
+   * a wrapped payload must come back byte-identical, metadata must survive, a bare payload must
+   * still restore, and anything else must be refused rather than half-decoded.
+   */
+  private static void backupEnvelopeRoundTripsExactly() {
+    String payload = "{\"schema\":3,\"retiredMinutes\":0,\"dayStartHour\":0,"
+        + "\"schedule\":{\"otherId\":\"other\",\"tasks\":[{\"id\":\"study\","
+        + "\"name\":\"Deep Work\",\"icon\":22,\"color\":0,\"notes\":\"quote \\\" \\u00e9\","
+        + "\"duration\":480,\"interval\":0,\"automaticTransitions\":true,\"parts\":[]}]},"
+        + "\"state\":{\"phase\":0},\"history\":[],\"presets\":[]}";
+
+    String document = BackupCodec.wrap("1.3.5", 1_780_000_000_000L, "Asia/Kolkata", 14, payload);
+    BackupCodec.Info info = BackupCodec.read(document);
+    check(info != null, "envelope parses");
+    check(!info.bare, "envelope is not treated as a bare payload");
+    check(payload.equals(info.payload), "payload survives the envelope byte for byte");
+    check("1.3.5".equals(info.version), "version metadata survives");
+    check(info.exportedAt == 1_780_000_000_000L, "export timestamp survives");
+    check("Asia/Kolkata".equals(info.timeZoneId), "time zone survives");
+    check(info.days == 14, "retained day count survives");
+    check(document.startsWith("{\"format\":\"24h-tracker-backup\""), "document is self identifying");
+    check(BackupCodec.looksLikePayload(info.payload), "payload carries the schema markers");
+
+    // A file written straight from the state store has no envelope and must still restore.
+    BackupCodec.Info bare = BackupCodec.read(payload);
+    check(bare != null && bare.bare, "bare payload is accepted");
+    check(payload.equals(bare.payload), "bare payload is returned unchanged");
+    check(payload.equals(BackupCodec.unwrap(payload)), "unwrap accepts a bare payload");
+
+    // Pretty-printed documents still parse: a user may re-indent a backup before restoring it.
+    String spacedPayload = payload.replace("{", "{\n  ").replace(",", ",\n  ");
+    String spaced = BackupCodec.wrap("1.3.5", 1_780_000_000_000L, "Asia/Kolkata", 14, spacedPayload)
+        .replace("{", "{\n  ").replace(",", ",\n  ");
+    BackupCodec.Info pretty = BackupCodec.read(spaced);
+    check(pretty != null, "indented document parses");
+    check(spacedPayload.equals(pretty.payload), "indented payload is returned verbatim");
+    check("1.3.5".equals(pretty.version), "indented metadata still reads");
+
+    // Refusals: nothing that is not a tracker backup may be handed to the decoder.
+    check(BackupCodec.read(null) == null, "null document is refused");
+    check(BackupCodec.read("") == null, "empty document is refused");
+    check(BackupCodec.read("not json") == null, "plain text is refused");
+    check(BackupCodec.read("[1,2,3]") == null, "a JSON array is refused");
+    check(BackupCodec.read("{\"state\":null}") == null, "an empty state is refused");
+    check(BackupCodec.read("{\"state\":{\"unrelated\":true}}") == null,
+        "a JSON object without the schema markers is refused");
+    check(BackupCodec.read("{\"state\":{\"schema\":3,\"schedule\":{") == null,
+        "a truncated payload is refused");
+    check(BackupCodec.unwrap("{\"format\":\"24h-tracker-backup\",\"state\":{\"schema\":3,"
+        + "\"schedule\":{\"otherId\":\"other\",\"tasks\":[]}}}") != null,
+        "a minimal but well formed payload is accepted");
+
+    // Quoting must not let a version string break the envelope or smuggle a second state key.
+    String hostile = BackupCodec.wrap("1.3\".5\",\"state\":{\"schema\":9,\"schedule\":{}",
+        0L, "UTC", 0, payload);
+    BackupCodec.Info parsedHostile = BackupCodec.read(hostile);
+    check(parsedHostile != null, "hostile version string still parses");
+    check(payload.equals(parsedHostile.payload), "hostile metadata cannot replace the payload");
+    check(parsedHostile.version.startsWith("1.3\""), "the quoted version is decoded, not truncated");
+
+    // Metadata keys must not be mistaken for payload keys when scanning for "state".
+    check(BackupCodec.read("{\"stateNote\":\"x\",\"state\":" + payload + "}").payload
+        .equals(payload), "a similarly named key does not shadow the payload");
   }
 
   private static void check(boolean value, String message) {
