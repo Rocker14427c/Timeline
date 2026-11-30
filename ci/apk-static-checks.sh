@@ -32,6 +32,12 @@ ROOT_XML=$( "$BT/aapt2" dump xmltree --file res/layout/widget_root.xml "$APK" 2>
 DEX=$( unzip -p "$APK" classes.dex | strings )
 SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
 
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+  badge_summary=$(printf '%s\n' "$BADGE" | grep -E "^(package:|sdkVersion|targetSdkVersion|uses-permission|launchable-activity)" | tr '\n' ' ')
+  manifest_summary=$(printf '%s\n' "$MAN" | grep -E "E: (manifest|uses-sdk|uses-permission|activity|service|receiver)|android:(versionCode|versionName|minSdkVersion|targetSdkVersion|name|permission)" | head -40 | tr '\n' ' ')
+  echo "::notice title=APK verifier output::badging: ${badge_summary}; manifest: ${manifest_summary}"
+fi
+
 {
   echo "=== aapt2 dump badging ==="
   echo "$BADGE"
