@@ -47,6 +47,15 @@ public final class TrackerTileService extends TileService {
     render();
   }
 
+  /**
+   * {@code Tile.TILE_STATE_*} values. Spelled out because the constants have already disappeared
+   * from one preview SDK this project compiles against, while the wire values are part of the
+   * published contract since API 24 and cannot be renumbered without breaking every tile.
+   */
+  private static final int TILE_UNAVAILABLE = 0;
+  private static final int TILE_INACTIVE = 1;
+  private static final int TILE_ACTIVE = 2;
+
   private void render() {
     Tile tile = getQsTile();
     if (tile == null) return;
@@ -58,7 +67,7 @@ public final class TrackerTileService extends TileService {
     if (data.state.phase == Phase.TRACKING && active != null) {
       tile.setLabel(active.name);
       tile.setContentDescription(getString(R.string.cd_switch_task, active.name));
-      tile.setState(Tile.TILE_STATE_ACTIVE);
+      tile.setState(TILE_ACTIVE);
       if (Build.VERSION.SDK_INT >= 29) {
         tile.setSubtitle(getString(R.string.remaining_short,
             Fmt.hm(RoutineEngine.liveRemainingMs(data, now))));
@@ -66,19 +75,19 @@ public final class TrackerTileService extends TileService {
     } else if (data.state.phase == Phase.USER_LEFT) {
       tile.setLabel(getString(R.string.widget_state_user_left));
       tile.setContentDescription(getString(R.string.status_user_left, reset));
-      tile.setState(Tile.TILE_STATE_UNAVAILABLE);
+      tile.setState(TILE_UNAVAILABLE);
       if (Build.VERSION.SDK_INT >= 29) tile.setSubtitle(getString(R.string.recover_time));
     } else if (data.state.phase == Phase.COMPLETED) {
       tile.setLabel(getString(R.string.widget_state_completed));
       tile.setContentDescription(getString(R.string.status_completed, reset));
-      tile.setState(Tile.TILE_STATE_INACTIVE);
+      tile.setState(TILE_INACTIVE);
       if (Build.VERSION.SDK_INT >= 29) {
         tile.setSubtitle(getString(R.string.hero_resets_in, reset));
       }
     } else {
       tile.setLabel(getString(R.string.tile_label));
       tile.setContentDescription(getString(R.string.tile_switch_hint));
-      tile.setState(Tile.TILE_STATE_INACTIVE);
+      tile.setState(TILE_INACTIVE);
       if (Build.VERSION.SDK_INT >= 29) {
         tile.setSubtitle(getString(R.string.widget_state_waiting, reset));
       }

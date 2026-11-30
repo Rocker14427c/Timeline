@@ -12,7 +12,18 @@ if [ ! -d "$SDK" ]; then
 fi
 
 BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
-PLAT=$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1)
+# Compile against a *stable* platform. Preview SDKs churn public API (android-37.2-beta3 no
+# longer declares Tile.TILE_STATE_*), and targetSdk is 34, so a newer preview buys nothing.
+PLAT=""
+for candidate in android-36 android-35 android-34; do
+  if [ -d "$SDK/platforms/$candidate" ]; then PLAT="$SDK/platforms/$candidate"; break; fi
+done
+if [ -z "$PLAT" ]; then
+  PLAT=$(ls -d "$SDK"/platforms/android-* 2>/dev/null | grep -Ev 'beta|preview|rc[0-9]' | sort -V | tail -1)
+fi
+if [ -z "$PLAT" ]; then
+  PLAT=$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1)
+fi
 if [ -z "${BT:-}" ] || [ -z "${PLAT:-}" ]; then
   echo "ERROR: build-tools / platform missing in $SDK" >&2
   "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" || true
@@ -63,9 +74,29 @@ EOF
 
 echo "==> javac"
 find app/src/main/java build/gen -name '*.java' > build/sources.txt
+# javac's own output buries the error list under source excerpts, and CI only exposes the log
+# tail. Capture it, then fail with one compact line per error so every error stays visible.
+set +e
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
   -bootclasspath "$PLAT/android.jar" \
-  -d build/classes @build/sources.txt
+  -d build/classes @build/sources.txt > build/javac.log 2>&1
+javac_status=$?
+set -e
+if [ "$javac_status" -ne 0 ]; then
+  errors=$(grep -E "error:" build/javac.log | sed -E 's#^app/src/main/java/com/timeline24/tracker/##')
+  count=$(printf '%s\n' "$errors" | grep -c . || true)
+  echo "==> javac FAILED ($count errors)"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+      echo "### javac errors ($count)"
+      echo '```'
+      printf '%s\n' "$errors"
+      echo '```'
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
+  printf '%s\n' "$errors"
+  exit "$javac_status"
+fi
 
 echo "==> d8"
 jar cf build/app.jar -C build/classes .
