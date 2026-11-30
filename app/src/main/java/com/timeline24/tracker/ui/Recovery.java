@@ -84,7 +84,8 @@ public final class Recovery {
     previewParams.topMargin = ds.dp(Ds.S4);
     body.addView(preview, previewParams);
 
-    final Runnable repaintTargets = new Runnable() {
+    final Runnable[] repaintTargetsRef = new Runnable[1];
+    repaintTargetsRef[0] = new Runnable() {
       @Override
       public void run() {
         targetHost.removeAllViews();
@@ -96,7 +97,7 @@ public final class Recovery {
             @Override
             public void onClick(View view) {
               target[0] = task.id;
-              repaintTargets.run();
+              repaintTargetsRef[0].run();
             }
           });
           line.addView(chip, chipParams(ds));
@@ -110,7 +111,8 @@ public final class Recovery {
       }
     };
 
-    final Runnable repaintDonors = new Runnable() {
+    final Runnable[] repaintDonorsRef = new Runnable[1];
+    repaintDonorsRef[0] = new Runnable() {
       @Override
       public void run() {
         donorHost.removeAllViews();
@@ -126,7 +128,7 @@ public final class Recovery {
             @Override
             public void onClick(View view) {
               selected[position] = !selected[position];
-              repaintDonors.run();
+              repaintDonorsRef[0].run();
             }
           });
           line.addView(chip, chipParams(ds));
@@ -140,8 +142,8 @@ public final class Recovery {
       }
     };
 
-    repaintTargets.run();
-    repaintDonors.run();
+    repaintTargetsRef[0].run();
+    repaintDonorsRef[0].run();
 
     TextView previewButton = Widgets.tonalButton(activity, ds,
         activity.getString(R.string.recover_preview), ds.textSecondary);

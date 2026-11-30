@@ -419,6 +419,53 @@ def blank_strings(source):
     return ''.join(out)
 
 
+def brace_block(source, open_index):
+    """Returns the index just past the block opened at open_index, or -1."""
+    depth = 0
+    i = open_index
+    n = len(source)
+    while i < n:
+        ch = source[i]
+        if ch == '"':
+            i += 1
+            while i < n:
+                if source[i] == '\\':
+                    i += 2
+                    continue
+                if source[i] == '"':
+                    i += 1
+                    break
+                i += 1
+            continue
+        if ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return -1
+
+
+SELF_REFERENCE = re.compile(
+    r'\bfinal\s+[\w.<>\[\]]+\s+(\w+)\s*=\s*new\s+[\w.]+\s*\([^)]*\)\s*\{')
+
+
+def check_self_references(paths, errors):
+    """javac rejects a final local read from an anonymous class inside its own initialiser with
+    "variable X might not have been initialized" — the holder-array pattern avoids it."""
+    for path in paths:
+        text = strip_comments(open(path, encoding='utf-8').read())
+        for m in SELF_REFERENCE.finditer(text):
+            name = m.group(1)
+            end = brace_block(text, text.index('{', m.start()))
+            if end < 0:
+                continue
+            if re.search(r'(?<![\w.])' + re.escape(name) + r'\b', text[m.end():end]):
+                errors.append('%s:%d: %s is read inside its own initialiser; use a holder array'
+                              % (path, text.count('\n', 0, m.start()) + 1, name))
+
+
 def check_imports(paths, errors):
     """Every capitalised simple name must be declared locally, imported, or in the same package.
 
@@ -577,6 +624,7 @@ def main():
                           % (path, text.count('\n', 0, m.start()) + 1, m.group(1), member, owner))
 
     check_format_strings(paths, errors)
+    check_self_references(paths, errors)
     check_imports(paths, errors)
 
     if errors:

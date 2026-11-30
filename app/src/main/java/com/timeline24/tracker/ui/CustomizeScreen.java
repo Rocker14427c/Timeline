@@ -676,7 +676,8 @@ public final class CustomizeScreen extends Screen {
     final LinearLayout hostView = new LinearLayout(c);
     hostView.setOrientation(LinearLayout.VERTICAL);
     parent.addView(hostView, Widgets.fill());
-    final Runnable repaint = new Runnable() {
+    final Runnable[] repaintRef = new Runnable[1];
+    repaintRef[0] = new Runnable() {
       @Override
       public void run() {
         hostView.removeAllViews();
@@ -690,7 +691,7 @@ public final class CustomizeScreen extends Screen {
             @Override
             public void onClick(View view) {
               selection[0] = candidate.id;
-              repaint.run();
+              repaintRef[0].run();
               if (onChange != null) onChange.run();
             }
           });
@@ -712,7 +713,7 @@ public final class CustomizeScreen extends Screen {
         }
       }
     };
-    repaint.run();
+    repaintRef[0].run();
   }
 
   // ------------------------------------------------------------------ split

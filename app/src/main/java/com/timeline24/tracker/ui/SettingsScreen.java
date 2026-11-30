@@ -425,7 +425,7 @@ public final class SettingsScreen extends Screen {
   }
 
   private void chooseAccent() {
-    Pickers.colorPicker(activity(), ds(), Prefs.accentIndex(activity),
+    Pickers.colorPicker(activity(), ds(), Prefs.accentIndex(activity()),
         new Pickers.IntListener() {
           @Override
           public void onPick(int value) {

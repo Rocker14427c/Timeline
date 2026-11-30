@@ -77,14 +77,21 @@ find app/src/main/java build/gen -name '*.java' > build/sources.txt
 # javac's own output buries the error list under source excerpts, and CI only exposes the log
 # tail. Capture it, then fail with one compact line per error so every error stays visible.
 set +e
-javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -Xmaxerrs 500 \
   -bootclasspath "$PLAT/android.jar" \
   -d build/classes @build/sources.txt > build/javac.log 2>&1
 javac_status=$?
 set -e
 if [ "$javac_status" -ne 0 ]; then
-  errors=$(grep -E "error:" build/javac.log | sed -E 's#^app/src/main/java/com/timeline24/tracker/##')
-  count=$(printf '%s\n' "$errors" | grep -c . || true)
+  # One line per error, with javac's symbol:/location: detail folded in, and the package prefix
+  # stripped: CI only exposes the log tail, so the whole list has to fit in a few dense lines.
+  errors=$(awk '
+    /error:/    { if (msg != "") print msg; msg = $0; next }
+    /symbol:/   { msg = msg " || " $0; next }
+    /location:/ { msg = msg " || " $0; next }
+    END         { if (msg != "") print msg }
+  ' build/javac.log | sed -E 's#app/src/main/java/com/timeline24/tracker/##g')
+  count=$(printf '%s\n' "$errors" | grep -c "error:" || true)
   echo "==> javac FAILED ($count errors)"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
