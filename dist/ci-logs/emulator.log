@@ -1,0 +1,5 @@
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+WARNING      | Failed to process .ini file /Users/runner/.android/avd/tracker-test.avd/config.ini for reading.
+WARNING      | Failed to process .ini file /Users/runner/.android/avd/tracker-test.avd/config.ini for reading.
+FATAL        | CPU Architecture 'arm' is not supported by the QEMU2 emulator, (the classic engine is deprecated!)

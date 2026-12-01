@@ -1,0 +1,16 @@
+uname -m: arm64
+sw_vers: 26.7.2
+kern.hv_support: 0
+kern.hv_vmm_present: 1
+--- emulator -accel-check
+accel:
+0
+Hypervisor.Framework OS X Version 26.7
+accel
+accel-check exit: 0
+--- emulator -version
+Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+Copyright (C) 2006-2024 The Android Open Source Project and many others.
+This program is a derivative of the QEMU CPU emulator (www.qemu.org).
+
+  This software is licensed under the terms of the GNU General Public
