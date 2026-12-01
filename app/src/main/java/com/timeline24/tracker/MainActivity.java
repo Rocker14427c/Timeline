@@ -64,8 +64,6 @@ public class MainActivity extends Activity {
   private static final int MUTED = 0xFF65738A;
   private static final int GOOD = 0xFF65D39A;
   private static final int DANGER = 0xFFF0787F;
-  private static final String[] ICON_LABELS = { "Footprints", "Book", "Meal", "Moon", "Dots" };
-  private static final String[] ICON_GLYPHS = { "👣", "📖", "🍽", "☾", "•••" };
 
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final ArrayList<ProgressBar> homeBars = new ArrayList<ProgressBar>();
@@ -137,7 +135,6 @@ public class MainActivity extends Activity {
   private void registerTimeChangeReceiver() {
     try {
       IntentFilter filter = new IntentFilter();
-      filter.addAction(Intent.ACTION_TIME_SET);
       filter.addAction(Intent.ACTION_TIME_CHANGED);
       filter.addAction(Intent.ACTION_DATE_CHANGED);
       filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -164,8 +161,7 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    getWindow().setStatusBarColor(BG);
-    getWindow().setNavigationBarColor(BG);
+    applyWindowChrome();
     buildShell();
     selectedTab = savedInstanceState == null ? 0 : savedInstanceState.getInt("tab", 0);
     refresh(false);
@@ -189,8 +185,43 @@ public class MainActivity extends Activity {
     super.onPause();
   }
 
+  /**
+   * Edge-to-edge on API 30+ (system bars transparent, shell padded by the system-bar
+   * insets), matching the warm-dark design. On API 26-29 the bars stay opaque BG,
+   * which is the visually identical pre-edge-to-edge behaviour.
+   */
+  private void applyWindowChrome() {
+    if (Build.VERSION.SDK_INT >= 30) {
+      getWindow().setDecorFitsSystemWindows(false);
+      getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+      getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+      android.view.WindowInsetsController controller = getWindow().getInsetsController();
+      if (controller != null) {
+        // Light icons on the dark backdrop (clear both APPEARANCE_LIGHT_* flags).
+        controller.setSystemBarsAppearance(0,
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+      }
+    } else {
+      getWindow().setStatusBarColor(BG);
+      getWindow().setNavigationBarColor(BG);
+    }
+  }
+
+  private void applyShellInsets(LinearLayout shell) {
+    if (Build.VERSION.SDK_INT < 30) return;
+    shell.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+      @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+        android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
+        v.setPadding(0, bars.top, 0, bars.bottom);
+        return insets;
+      }
+    });
+  }
+
   private void buildShell() {
     LinearLayout shell = new LinearLayout(this);
+    applyShellInsets(shell);
     shell.setOrientation(LinearLayout.VERTICAL);
     shell.setBackgroundColor(BG);
     screenHost = new FrameLayout(this);
@@ -208,7 +239,7 @@ public class MainActivity extends Activity {
 
   private void buildNavigation() {
     navigation.removeAllViews();
-    final String[] labels = { "Today", "Customize", "History", "Settings" };
+    final String[] labels = { getString(R.string.today), getString(R.string.customize), getString(R.string.history), getString(R.string.settings) };
     for (int i = 0; i < labels.length; i++) {
       final int index = i;
       TextView item = new TextView(this);
@@ -255,16 +286,16 @@ public class MainActivity extends Activity {
   // ---------------------------------------------------------------- Today
 
   private void renderHome(LinearLayout root) {
-    TextView eyebrow = text("YOUR DAY, IN VIEW", 10, MUTED, true);
+    TextView eyebrow = text(getString(R.string.your_day_in_view), 10, MUTED, true);
     eyebrow.setLetterSpacing(0.14f); root.addView(eyebrow);
-    TextView title = text("A plan that moves with you", 22, PRIMARY, true);
+    TextView title = text(getString(R.string.a_plan_that_moves_with_you), 22, PRIMARY, true);
     LinearLayout.LayoutParams titleLp = wrap(); titleLp.topMargin = dp(6); root.addView(title, titleLp);
-    TextView subtitle = text("A flexible 24-hour routine, kept in sync with your widget.", 13, SECONDARY, false);
+    TextView subtitle = text(getString(R.string.a_flexible_24_hour_routine_kept_in_sync), 13, SECONDARY, false);
     LinearLayout.LayoutParams subLp = wrap(); subLp.topMargin = dp(5); root.addView(subtitle, subLp);
 
     addGap(root, 18);
     LinearLayout liveCard = card(); liveCard.setPadding(dp(18), dp(16), dp(18), dp(16)); root.addView(liveCard, matchWrap());
-    TextView nowLabel = text("NOW TRACKING", 10, MUTED, true); nowLabel.setLetterSpacing(0.12f); liveCard.addView(nowLabel);
+    TextView nowLabel = text(getString(R.string.now_tracking), 10, MUTED, true); nowLabel.setLetterSpacing(0.12f); liveCard.addView(nowLabel);
     LinearLayout liveLine = new LinearLayout(this); liveLine.setGravity(Gravity.CENTER_VERTICAL);
     LinearLayout.LayoutParams liveLineLp = matchWrap(); liveLineLp.topMargin = dp(11); liveCard.addView(liveLine, liveLineLp);
     TextView icon = text(activeGlyph(), 23, PRIMARY, false);
@@ -290,12 +321,12 @@ public class MainActivity extends Activity {
 
     LinearLayout statLine = new LinearLayout(this); statLine.setGravity(Gravity.CENTER_VERTICAL);
     LinearLayout.LayoutParams statLineLp = matchWrap(); statLineLp.topMargin = dp(9); liveCard.addView(statLine, statLineLp);
-    TextView statLabel = text("TODAY'S TRACKED TIME", 9, MUTED, true); statLabel.setLetterSpacing(0.09f);
+    TextView statLabel = text(getString(R.string.today_s_tracked_time), 9, MUTED, true); statLabel.setLetterSpacing(0.09f);
     statLine.addView(statLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
     todaySummary = text(todaySummary(), 11, SECONDARY, true); statLine.addView(todaySummary);
 
     if (data.state.phase == Phase.USER_LEFT) {
-      TextView recovery = action("Recover missed time", DANGER);
+      TextView recovery = action(getString(R.string.recover_missed_time), DANGER);
       LinearLayout.LayoutParams rlp = matchWrap(); rlp.topMargin = dp(12); liveCard.addView(recovery, rlp);
       recovery.setOnClickListener(new View.OnClickListener() {
         @Override public void onClick(View view) { showRecoveryDialog(); }
@@ -305,17 +336,17 @@ public class MainActivity extends Activity {
     addGap(root, 16);
     LinearLayout widgetHeading = new LinearLayout(this); widgetHeading.setGravity(Gravity.CENTER_VERTICAL);
     root.addView(widgetHeading, matchWrap());
-    TextView widgetLabel = text("HOME SCREEN WIDGET", 10, MUTED, true); widgetLabel.setLetterSpacing(0.12f);
+    TextView widgetLabel = text(getString(R.string.home_screen_widget), 10, MUTED, true); widgetLabel.setLetterSpacing(0.12f);
     widgetHeading.addView(widgetLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-    TextView widgetNote = text("LIVE PREVIEW", 9, ACCENT, true); widgetHeading.addView(widgetNote);
+    TextView widgetNote = text(getString(R.string.live_preview), 9, ACCENT, true); widgetHeading.addView(widgetNote);
     FrameLayout widgetFrame = new FrameLayout(this);
     LinearLayout.LayoutParams widgetLp = matchWrap(); widgetLp.topMargin = dp(8); root.addView(widgetFrame, widgetLp);
     renderWidgetPreview(widgetFrame);
 
     addGap(root, 18);
-    addSectionHeader(root, "Your tasks", "Tap a task to switch while tracking.");
+    addSectionHeader(root, getString(R.string.your_tasks), getString(R.string.tap_a_task_to_switch_while_tracking));
     for (Task task : data.schedule.tasks) addHomeTask(root, task);
-    TextView customize = action("Customize your schedule", 0xFF2A3545);
+    TextView customize = action(getString(R.string.customize_your_schedule), 0xFF2A3545);
     LinearLayout.LayoutParams customLp = matchWrap(); customLp.topMargin = dp(10); root.addView(customize, customLp);
     customize.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View view) { selectedTab = 1; refresh(false); }
@@ -339,7 +370,7 @@ public class MainActivity extends Activity {
         }
       }
     } catch (Throwable t) {
-      TextView fallback = text("Widget preview is unavailable right now.", 12, SECONDARY, false);
+      TextView fallback = text(getString(R.string.widget_preview_is_unavailable_right_now), 12, SECONDARY, false);
       host.removeAllViews(); host.addView(fallback);
     }
   }
@@ -388,36 +419,36 @@ public class MainActivity extends Activity {
   // ---------------------------------------------------------------- Customize
 
   private void renderCustomize(LinearLayout root) {
-    addSectionHeader(root, "Customize your day", "The original v1.2 schedule is always one tap away.");
+    addSectionHeader(root, getString(R.string.customize_your_day), getString(R.string.the_original_v1_2_schedule_is_always_one));
     LinearLayout budget = card(); budget.setPadding(dp(16), dp(14), dp(16), dp(14));
     LinearLayout.LayoutParams budgetLp = matchWrap(); budgetLp.topMargin = dp(14); root.addView(budget, budgetLp);
     LinearLayout budgetLine = new LinearLayout(this); budgetLine.setGravity(Gravity.CENTER_VERTICAL); budget.addView(budgetLine, matchWrap());
-    TextView budgetTitle = text("Daily allocation", 13, PRIMARY, true);
+    TextView budgetTitle = text(getString(R.string.daily_allocation_2), 13, PRIMARY, true);
     budgetLine.addView(budgetTitle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-    TextView total = text("24 h · " + RoutineEngine.totalPlannedMinutes(data) + "/1,440 min", 11, ACCENT, true);
+    TextView total = text(getString(R.string.n24_h_2) + RoutineEngine.totalPlannedMinutes(data) + getString(R.string.n1_440_min), 11, ACCENT, true);
     budgetLine.addView(total);
-    TextView explanation = text("Edits borrow from unelapsed time only. Completed time and the current timer are preserved.", 11, SECONDARY, false);
+    TextView explanation = text(getString(R.string.edits_borrow_from_unelapsed_time_only), 11, SECONDARY, false);
     LinearLayout.LayoutParams explanationLp = matchWrap(); explanationLp.topMargin = dp(7); budget.addView(explanation, explanationLp);
 
     for (int i = 0; i < data.schedule.tasks.size(); i++) addEditorTask(root, data.schedule.tasks.get(i), i);
     addGap(root, 14);
-    TextView add = action("＋  Add task", ACCENT); add.setTextColor(0xFF202630);
+    TextView add = action(getString(R.string.add_task_2), ACCENT); add.setTextColor(0xFF202630);
     root.addView(add, matchWrap()); add.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View view) { showTaskEditor(null); }
     });
     LinearLayout presetRow = new LinearLayout(this); presetRow.setGravity(Gravity.CENTER_VERTICAL);
     LinearLayout.LayoutParams presetLp = matchWrap(); presetLp.topMargin = dp(9); root.addView(presetRow, presetLp);
-    TextView save = action("Save preset", SURFACE_RAISED);
-    TextView load = action("Load preset", SURFACE_RAISED);
+    TextView save = action(getString(R.string.save_preset), SURFACE_RAISED);
+    TextView load = action(getString(R.string.load_preset), SURFACE_RAISED);
     presetRow.addView(save, new LinearLayout.LayoutParams(0, dp(44), 1f));
     LinearLayout.LayoutParams loadLp = new LinearLayout.LayoutParams(0, dp(44), 1f); loadLp.leftMargin = dp(8);
     presetRow.addView(load, loadLp);
     save.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showSavePresetDialog(); } });
     load.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showLoadPresetDialog(); } });
-    TextView defaults = action("Restore v1.2 defaults", 0x2AF5B942);
+    TextView defaults = action(getString(R.string.restore_v1_2_defaults), 0x2AF5B942);
     LinearLayout.LayoutParams defLp = matchWrap(); defLp.topMargin = dp(9); root.addView(defaults, defLp);
     defaults.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { confirmRestoreDefaults(); } });
-    TextView note = text("Restore changes the schedule, not your saved 14-day history or custom presets.", 10, MUTED, false);
+    TextView note = text(getString(R.string.restore_changes_the_schedule_not_your), 10, MUTED, false);
     LinearLayout.LayoutParams noteLp = wrap(); noteLp.topMargin = dp(8); root.addView(note, noteLp);
   }
 
@@ -431,15 +462,15 @@ public class MainActivity extends Activity {
     LinearLayout heading = new LinearLayout(this); heading.setGravity(Gravity.CENTER_VERTICAL); details.addView(heading, matchWrap());
     TextView name = text(task.name, 13, PRIMARY, true); heading.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
     TextView dur = text(Fmt.hm(task.durationMinutes * RoutineEngine.MINUTE_MS), 11, activeColor(task), true); heading.addView(dur);
-    TextView sub = text(task.isSplit() ? task.partsMinutes.length + " parts · " + task.intervalMinutes + "m Other intervals"
+    TextView sub = text(task.isSplit() ? task.partsMinutes.length + getString(R.string.parts) + task.intervalMinutes + getString(R.string.m_other_intervals)
         : taskState(task), 10, SECONDARY, false);
     LinearLayout.LayoutParams subLp = wrap(); subLp.topMargin = dp(3); details.addView(sub, subLp);
     item.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showTaskEditor(task.id); } });
 
     LinearLayout arrows = new LinearLayout(this); arrows.setOrientation(LinearLayout.VERTICAL); arrows.setGravity(Gravity.CENTER);
     item.addView(arrows, new LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT));
-    TextView up = smallAction("↑", index == 0 ? 0xFF354052 : SURFACE_RAISED);
-    TextView down = smallAction("↓", index == data.schedule.tasks.size() - 1 ? 0xFF354052 : SURFACE_RAISED);
+    TextView up = smallAction(getString(R.string.text_7), index == 0 ? 0xFF354052 : SURFACE_RAISED);
+    TextView down = smallAction(getString(R.string.text_8), index == data.schedule.tasks.size() - 1 ? 0xFF354052 : SURFACE_RAISED);
     arrows.addView(up, new LinearLayout.LayoutParams(dp(34), dp(26)));
     LinearLayout.LayoutParams downLp = new LinearLayout.LayoutParams(dp(34), dp(26)); downLp.topMargin = dp(3); arrows.addView(down, downLp);
     up.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showOperation(Tracker.reorderTask(MainActivity.this, task.id, -1)); } });
@@ -451,30 +482,30 @@ public class MainActivity extends Activity {
     final Task old = adding ? null : data.schedule.find(taskId);
     if (!adding && old == null) return;
     final LinearLayout form = form();
-    final EditText name = editText(old == null ? "" : old.name, "Name");
+    final EditText name = editText(old == null ? "" : old.name, getString(R.string.name));
     form.addView(name, matchWrap());
     addGap(form, 10);
-    TextView iconLabel = text("ICON", 9, MUTED, true); form.addView(iconLabel);
-    final Spinner iconSpinner = spinner(ICON_LABELS);
+    TextView iconLabel = text(getString(R.string.icon), 9, MUTED, true); form.addView(iconLabel);
+    final Spinner iconSpinner = spinner(iconLabels());
     iconSpinner.setSelection(old == null ? RoutineEngine.ICON_STUDY : Math.max(0, Math.min(4, old.icon)));
     LinearLayout.LayoutParams iconLp = matchWrap(); iconLp.topMargin = dp(5); form.addView(iconSpinner, iconLp);
     addGap(form, 10);
-    TextView durationLabel = text("DAILY ALLOCATION", 9, MUTED, true); form.addView(durationLabel);
+    TextView durationLabel = text(getString(R.string.daily_allocation), 9, MUTED, true); form.addView(durationLabel);
     LinearLayout durationRow = new LinearLayout(this); durationRow.setGravity(Gravity.CENTER_VERTICAL);
     LinearLayout.LayoutParams durationRowLp = matchWrap(); durationRowLp.topMargin = dp(5); form.addView(durationRow, durationRowLp);
-    final EditText hours = numberEdit(old == null ? 0 : old.durationMinutes / 60, "Hours");
-    final EditText minutes = numberEdit(old == null ? 30 : old.durationMinutes % 60, "Minutes");
+    final EditText hours = numberEdit(old == null ? 0 : old.durationMinutes / 60, getString(R.string.hours));
+    final EditText minutes = numberEdit(old == null ? 30 : old.durationMinutes % 60, getString(R.string.minutes_2));
     durationRow.addView(hours, new LinearLayout.LayoutParams(0, dp(48), 1f));
     LinearLayout.LayoutParams minuteLp = new LinearLayout.LayoutParams(0, dp(48), 1f); minuteLp.leftMargin = dp(8);
     durationRow.addView(minutes, minuteLp);
-    TextView donorLabel = text(adding ? "TIME FROM" : "TIME COUNTERPARTY", 9, MUTED, true);
+    TextView donorLabel = text(adding ? getString(R.string.time_from) : getString(R.string.time_counterparty), 9, MUTED, true);
     LinearLayout.LayoutParams donorTitleLp = wrap(); donorTitleLp.topMargin = dp(10); form.addView(donorLabel, donorTitleLp);
     final ArrayList<String> donorIds = new ArrayList<String>();
     final ArrayList<String> donorNames = new ArrayList<String>();
     for (Task candidate : data.schedule.tasks) if (old == null || !candidate.id.equals(old.id)) {
       donorIds.add(candidate.id);
       int available = RoutineEngine.availableMinutes(data, candidate.id);
-      donorNames.add(candidate.name + " · " + Fmt.hm(available * RoutineEngine.MINUTE_MS) + " available");
+      donorNames.add(candidate.name + " · " + Fmt.hm(available * RoutineEngine.MINUTE_MS) + getString(R.string.available));
     }
     final Spinner donorSpinner = new Spinner(this);
     ArrayAdapter<String> donorAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, donorNames);
@@ -487,14 +518,14 @@ public class MainActivity extends Activity {
     final TextView preview = text("", 11, SECONDARY, false);
     LinearLayout.LayoutParams previewLp = matchWrap(); previewLp.topMargin = dp(10); form.addView(preview, previewLp);
     if (!adding) {
-      TextView elapsed = text("Elapsed " + Fmt.hm(data.state.consumed(old.id)) + " · remaining "
+      TextView elapsed = text(getString(R.string.elapsed) + Fmt.hm(data.state.consumed(old.id)) + getString(R.string.remaining_2)
           + Fmt.hm(RoutineEngine.remainingMs(data, old.id)), 10, MUTED, false);
       LinearLayout.LayoutParams elapsedLp = wrap(); elapsedLp.topMargin = dp(6); form.addView(elapsed, elapsedLp);
       LinearLayout tools = new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL);
       LinearLayout.LayoutParams toolsLp = matchWrap(); toolsLp.topMargin = dp(12); form.addView(tools, toolsLp);
-      TextView split = smallAction("Split", SURFACE_RAISED);
-      TextView duplicate = smallAction("Duplicate", SURFACE_RAISED);
-      TextView delete = smallAction(old.id.equals(data.schedule.otherId) ? "Protected" : "Delete", 0xFF3B2730);
+      TextView split = smallAction(getString(R.string.split), SURFACE_RAISED);
+      TextView duplicate = smallAction(getString(R.string.duplicate), SURFACE_RAISED);
+      TextView delete = smallAction(old.id.equals(data.schedule.otherId) ? getString(R.string.protected) : getString(R.string.delete), 0xFF3B2730);
       tools.addView(split, new LinearLayout.LayoutParams(0, dp(38), 1f));
       LinearLayout.LayoutParams dupLp = new LinearLayout.LayoutParams(0, dp(38), 1f); dupLp.leftMargin = dp(6); tools.addView(duplicate, dupLp);
       LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(0, dp(38), 1f); delLp.leftMargin = dp(6); tools.addView(delete, delLp);
@@ -505,10 +536,10 @@ public class MainActivity extends Activity {
     }
 
     final AlertDialog dialog = new AlertDialog.Builder(this)
-        .setTitle(adding ? "Add a task" : "Edit task")
+        .setTitle(adding ? getString(R.string.add_a_task) : getString(R.string.edit_task))
         .setView(form)
-        .setNegativeButton("Cancel", null)
-        .setPositiveButton(adding ? "Add task" : "Save changes", null)
+        .setNegativeButton(getString(R.string.cancel), null)
+        .setPositiveButton(adding ? getString(R.string.add_task) : getString(R.string.save_changes), null)
         .create();
     TextWatcher watcher = new TextWatcher() {
       @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -547,52 +578,52 @@ public class MainActivity extends Activity {
     int next = parsedDuration(hours, minutes);
     int before = old == null ? 0 : old.durationMinutes;
     int delta = next - before;
-    String taskName = old == null ? "New task" : old.name;
+    String taskName = old == null ? getString(R.string.new_task) : old.name;
     int donorIndex = donorIds.isEmpty() ? -1
         : Math.max(0, Math.min(donorSpinner.getSelectedItemPosition(), donorIds.size() - 1));
     String donorId = donorIndex < 0 ? data.schedule.otherId : donorIds.get(donorIndex);
     Task donorTask = data.schedule.find(donorId);
-    String donor = donorTask == null ? "Other" : donorTask.name;
+    String donor = donorTask == null ? getString(R.string.other) : donorTask.name;
     if (delta < 0 && donorTask != null && RoutineEngine.isComplete(data, donorId)) {
-      preview.setText(donor + " is already complete. Choose an unfinished task to receive the returned time.");
+      preview.setText(donor + getString(R.string.is_already_complete_choose_an_unfinished));
       preview.setTextColor(DANGER); return;
     }
     if (delta > 0) {
       int available = RoutineEngine.availableMinutes(data, donorId);
-      preview.setText(taskName + " +" + delta + " min  ·  " + donor + " −" + delta + " min"
-          + (available < delta ? "  (only " + available + " min available)" : ""));
+      preview.setText(taskName + getString(R.string.text) + delta + getString(R.string.min_2) + donor + getString(R.string.text_3) + delta + getString(R.string.min)
+          + (available < delta ? getString(R.string.only) + available + getString(R.string.min_available_2) : ""));
       preview.setTextColor(available < delta ? DANGER : ACCENT);
     } else if (delta < 0) {
-      preview.setText(taskName + " −" + (-delta) + " min  ·  " + donor + " +" + (-delta) + " min");
+      preview.setText(taskName + getString(R.string.text_3) + (-delta) + getString(R.string.min_2) + donor + getString(R.string.text) + (-delta) + getString(R.string.min));
       preview.setTextColor(SECONDARY);
     } else {
-      preview.setText("No time changes · the daily total remains 1,440 minutes."); preview.setTextColor(SECONDARY);
+      preview.setText(getString(R.string.no_time_changes_the_daily_total_remains_1)); preview.setTextColor(SECONDARY);
     }
   }
 
   private void showSplitDialog(final String taskId) {
     final Task task = data.schedule.find(taskId);
     if (task == null || task.id.equals(data.schedule.otherId)) {
-      Toast.makeText(this, "Other is reserved for split intervals.", Toast.LENGTH_SHORT).show(); return;
+      Toast.makeText(this, getString(R.string.other_is_reserved_for_split_intervals), Toast.LENGTH_SHORT).show(); return;
     }
-    if (task.durationMinutes < 2) { Toast.makeText(this, "This task needs at least two minutes to split.", Toast.LENGTH_SHORT).show(); return; }
+    if (task.durationMinutes < 2) { Toast.makeText(this, getString(R.string.this_task_needs_at_least_two_minutes_to), Toast.LENGTH_SHORT).show(); return; }
     LinearLayout form = form();
-    TextView help = text("Enter the active minutes for each part. They must total " + task.durationMinutes + " minutes.", 12, SECONDARY, false);
+    TextView help = text(getString(R.string.enter_the_active_minutes_for_each_part) + task.durationMinutes + getString(R.string.minutes), 12, SECONDARY, false);
     form.addView(help, matchWrap());
     EditText parts = editText(join(task.partsMinutes.length > 1 ? task.partsMinutes
-        : new int[] { Math.max(1, task.durationMinutes / 2), Math.max(1, task.durationMinutes - Math.max(1, task.durationMinutes / 2)) }), "Part minutes, e.g. 10, 10, 10");
+        : new int[] { Math.max(1, task.durationMinutes / 2), Math.max(1, task.durationMinutes - Math.max(1, task.durationMinutes / 2)) }), getString(R.string.part_minutes_e_g_10_10_10));
     LinearLayout.LayoutParams partsLp = matchWrap(); partsLp.topMargin = dp(10); form.addView(parts, partsLp);
     LinearLayout intervalRow = new LinearLayout(this); intervalRow.setGravity(Gravity.CENTER_VERTICAL);
     LinearLayout.LayoutParams intervalLp = matchWrap(); intervalLp.topMargin = dp(10); form.addView(intervalRow, intervalLp);
-    TextView intervalLabel = text("Other interval (min)", 11, SECONDARY, false);
+    TextView intervalLabel = text(getString(R.string.other_interval_min), 11, SECONDARY, false);
     intervalRow.addView(intervalLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-    final EditText interval = numberEdit(task.isSplit() ? task.intervalMinutes : 5, "Minutes");
+    final EditText interval = numberEdit(task.isSplit() ? task.intervalMinutes : 5, getString(R.string.minutes_2));
     interval.setWidth(dp(100)); intervalRow.addView(interval);
-    final CheckBox automatic = new CheckBox(this); automatic.setText("Automatically switch to Other, then resume");
+    final CheckBox automatic = new CheckBox(this); automatic.setText(getString(R.string.automatically_switch_to_other_then_resume));
     automatic.setTextColor(PRIMARY); automatic.setTextSize(12); automatic.setButtonTintList(ColorStateList.valueOf(ACCENT));
     automatic.setChecked(task.isSplit() ? task.automaticTransitions : true);
     LinearLayout.LayoutParams autoLp = matchWrap(); autoLp.topMargin = dp(7); form.addView(automatic, autoLp);
-    final TextView preview = text("Break intervals are counted inside Other's existing allocation.", 11, MUTED, false);
+    final TextView preview = text(getString(R.string.break_intervals_are_counted_inside_other_s), 11, MUTED, false);
     LinearLayout.LayoutParams previewLp = matchWrap(); previewLp.topMargin = dp(7); form.addView(preview, previewLp);
     parts.addTextChangedListener(new TextWatcher() {
       @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -609,10 +640,10 @@ public class MainActivity extends Activity {
         updateSplitPreview(preview, parts, interval, automatic, task);
       }
     });
-    AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Split " + task.name)
-        .setView(form).setNegativeButton("Cancel", null)
-        .setNeutralButton(task.isSplit() ? "Remove split" : "", null)
-        .setPositiveButton("Save split", null).create();
+    AlertDialog dialog = new AlertDialog.Builder(this).setTitle(getString(R.string.split_2) + task.name)
+        .setView(form).setNegativeButton(getString(R.string.cancel), null)
+        .setNeutralButton(task.isSplit() ? getString(R.string.remove_split) : "", null)
+        .setPositiveButton(getString(R.string.save_split), null).create();
     dialog.setOnShowListener(new DialogInterface.OnShowListener() {
       @Override public void onShow(DialogInterface ignored) {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
@@ -643,8 +674,8 @@ public class MainActivity extends Activity {
     int gap = parseInt(interval.getText().toString(), 0);
     long breaks = automatic.isChecked() ? (long) Math.max(0, values.length - 1) * Math.max(0, gap) : 0L;
     int other = RoutineEngine.availableMinutes(data, data.schedule.otherId);
-    preview.setText("Parts: " + total + "/" + task.durationMinutes + " min  ·  Other breaks: " + breaks
-        + "/" + other + " min available");
+    preview.setText(getString(R.string.parts_2) + total + "/" + task.durationMinutes + getString(R.string.min_other_breaks) + breaks
+        + "/" + other + getString(R.string.min_available));
     preview.setTextColor(total != task.durationMinutes || automatic.isChecked() && breaks > other ? DANGER : SECONDARY);
   }
 
@@ -658,10 +689,10 @@ public class MainActivity extends Activity {
     final ArrayList<String> ids = new ArrayList<String>(); final ArrayList<String> labels = new ArrayList<String>();
     for (Task candidate : data.schedule.tasks) if (!candidate.id.equals(taskId)
         && (!returnsTime || !RoutineEngine.isComplete(data, candidate.id))) {
-      ids.add(candidate.id); labels.add(candidate.name + (candidate.id.equals(data.schedule.otherId) ? " · default" : ""));
+      ids.add(candidate.id); labels.add(candidate.name + (candidate.id.equals(data.schedule.otherId) ? getString(R.string.default) : ""));
     }
     if (ids.isEmpty()) {
-      Toast.makeText(this, "No eligible task can receive the unused allocation.", Toast.LENGTH_LONG).show();
+      Toast.makeText(this, getString(R.string.no_eligible_task_can_receive_the_unused), Toast.LENGTH_LONG).show();
       return;
     }
     final Spinner recipient = new Spinner(this);
@@ -669,10 +700,10 @@ public class MainActivity extends Activity {
     adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); recipient.setAdapter(adapter);
     int defaultIndex = ids.indexOf(data.schedule.otherId); if (defaultIndex >= 0) recipient.setSelection(defaultIndex);
     LinearLayout form = form();
-    TextView message = text("The unused allocation will be returned to a future task. Elapsed time and this task's history are kept.", 13, SECONDARY, false);
+    TextView message = text(getString(R.string.the_unused_allocation_will_be_returned_to), 13, SECONDARY, false);
     form.addView(message, matchWrap()); addGap(form, 10); form.addView(recipient, matchWrap());
-    new AlertDialog.Builder(this).setTitle("Delete " + task.name + "?").setView(form)
-        .setNegativeButton("Cancel", null).setPositiveButton("Delete task", new DialogInterface.OnClickListener() {
+    new AlertDialog.Builder(this).setTitle(getString(R.string.delete_2) + task.name + getString(R.string.text_4)).setView(form)
+        .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.delete_task), new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) {
             int position = Math.max(0, Math.min(recipient.getSelectedItemPosition(), ids.size() - 1));
             String to = ids.get(position);
@@ -682,10 +713,10 @@ public class MainActivity extends Activity {
   }
 
   private void confirmRestoreDefaults() {
-    new AlertDialog.Builder(this).setTitle("Restore v1.2 defaults?")
-        .setMessage("This restores Walk 30m, Study 15h, Eat 30m, Sleep 6h and Other 2h in their original order. Sleep still starts at midnight. Your 14-day history, saved presets and elapsed time are kept.")
-        .setNegativeButton("Keep my schedule", null)
-        .setPositiveButton("Restore defaults", new DialogInterface.OnClickListener() {
+    new AlertDialog.Builder(this).setTitle(getString(R.string.restore_v1_2_defaults_2))
+        .setMessage(getString(R.string.this_restores_walk_30m_study_15h_eat_30m))
+        .setNegativeButton(getString(R.string.keep_my_schedule), null)
+        .setPositiveButton(getString(R.string.restore_defaults), new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) {
             showOperation(Tracker.restoreDefaults(MainActivity.this));
           }
@@ -693,29 +724,29 @@ public class MainActivity extends Activity {
   }
 
   private void showSavePresetDialog() {
-    final EditText input = editText("My schedule", "Preset name");
-    new AlertDialog.Builder(this).setTitle("Save this schedule").setView(input)
-        .setNegativeButton("Cancel", null).setPositiveButton("Save preset", new DialogInterface.OnClickListener() {
+    final EditText input = editText(getString(R.string.my_schedule), getString(R.string.preset_name));
+    new AlertDialog.Builder(this).setTitle(getString(R.string.save_this_schedule)).setView(input)
+        .setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.save_preset), new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) { showOperation(Tracker.savePreset(MainActivity.this, input.getText().toString())); }
         }).show();
   }
 
   private void showLoadPresetDialog() {
     if (data.presets.isEmpty()) {
-      new AlertDialog.Builder(this).setTitle("No saved presets yet")
-          .setMessage("Use Save preset to keep a copy of your current schedule. Restore v1.2 Defaults is always available separately.")
-          .setPositiveButton("Got it", null).show(); return;
+      new AlertDialog.Builder(this).setTitle(getString(R.string.no_saved_presets_yet))
+          .setMessage(getString(R.string.use_save_preset_to_keep_a_copy_of_your))
+          .setPositiveButton(getString(R.string.got_it), null).show(); return;
     }
     final ArrayList<String> names = new ArrayList<String>();
     for (Preset p : data.presets) names.add(p.name);
-    new AlertDialog.Builder(this).setTitle("Load a preset").setItems(names.toArray(new String[names.size()]),
+    new AlertDialog.Builder(this).setTitle(getString(R.string.load_a_preset)).setItems(names.toArray(new String[names.size()]),
         new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) {
             final String name = names.get(which);
-            new AlertDialog.Builder(MainActivity.this).setTitle("Load “" + name + "”?")
-                .setMessage("The current schedule will be replaced atomically. Today's elapsed time and history will be preserved.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Load preset", new DialogInterface.OnClickListener() {
+            new AlertDialog.Builder(MainActivity.this).setTitle(MainActivity.this.getString(R.string.load) + name + MainActivity.this.getString(R.string.text_5))
+                .setMessage(MainActivity.this.getString(R.string.the_current_schedule_will_be_replaced))
+                .setNegativeButton(MainActivity.this.getString(R.string.cancel), null)
+                .setPositiveButton(MainActivity.this.getString(R.string.load_preset), new DialogInterface.OnClickListener() {
                   @Override public void onClick(DialogInterface d, int w) { showOperation(Tracker.loadPreset(MainActivity.this, name)); }
                 }).show();
           }
@@ -725,18 +756,18 @@ public class MainActivity extends Activity {
   // ---------------------------------------------------------------- History / recovery
 
   private void renderHistory(LinearLayout root) {
-    addSectionHeader(root, "History", "Your last 14 days, stored on this device.");
+    addSectionHeader(root, getString(R.string.history), getString(R.string.your_last_14_days_stored_on_this_device));
     int dayStartMinutes = data.settings == null ? 0 : data.settings.dayStartMinutes;
     int streak = RoutineEngine.visibleStreak(data.history, TimeZone.getDefault(), System.currentTimeMillis(), dayStartMinutes);
     LinearLayout streakCard = card(); streakCard.setPadding(dp(16), dp(14), dp(16), dp(14));
     LinearLayout.LayoutParams streakLp = matchWrap(); streakLp.topMargin = dp(14); root.addView(streakCard, streakLp);
-    TextView streakTitle = text(streak >= 3 ? "✦  " + streak + " day streak" : "Streaks start at 3 completed days", 15,
+    TextView streakTitle = text(streak >= 3 ? getString(R.string.text_10) + streak + getString(R.string.day_streak) : getString(R.string.streaks_start_at_3_completed_days), 15,
         streak >= 3 ? ACCENT : PRIMARY, true); streakCard.addView(streakTitle);
-    TextView streakSub = text("Only fully accounted-for days count. Opening the app alone never advances a streak.", 11, SECONDARY, false);
+    TextView streakSub = text(getString(R.string.only_fully_accounted_for_days_count), 11, SECONDARY, false);
     LinearLayout.LayoutParams streakSubLp = wrap(); streakSubLp.topMargin = dp(5); streakCard.addView(streakSub, streakSubLp);
 
     if (data.state.phase == Phase.TRACKING || data.state.phase == Phase.USER_LEFT) {
-      TextView recover = action("Recover interrupted time", 0x2AF0787F);
+      TextView recover = action(getString(R.string.recover_interrupted_time), 0x2AF0787F);
       LinearLayout.LayoutParams recoverLp = matchWrap(); recoverLp.topMargin = dp(10); root.addView(recover, recoverLp);
       recover.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showRecoveryDialog(); } });
     }
@@ -746,8 +777,8 @@ public class MainActivity extends Activity {
     if (records.isEmpty()) {
       LinearLayout empty = card(); empty.setPadding(dp(18), dp(20), dp(18), dp(20));
       LinearLayout.LayoutParams emptyLp = matchWrap(); emptyLp.topMargin = dp(14); root.addView(empty, emptyLp);
-      empty.addView(text("No completed day yet", 15, PRIMARY, true));
-      TextView help = text("History appears as your real schedule is tracked. It stays here for up to 14 days.", 12, SECONDARY, false);
+      empty.addView(text(getString(R.string.no_completed_day_yet), 15, PRIMARY, true));
+      TextView help = text(getString(R.string.history_appears_as_your_real_schedule_is), 12, SECONDARY, false);
       LinearLayout.LayoutParams helpLp = wrap(); helpLp.topMargin = dp(6); empty.addView(help, helpLp);
       return;
     }
@@ -756,13 +787,13 @@ public class MainActivity extends Activity {
       LinearLayout.LayoutParams lp = matchWrap(); lp.topMargin = dp(8); root.addView(item, lp);
       LinearLayout line = new LinearLayout(this); line.setGravity(Gravity.CENTER_VERTICAL); item.addView(line, matchWrap());
       TextView date = text(formatDate(record.dayStart), 13, PRIMARY, true); line.addView(date, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-      TextView percentage = text(record.qualifying ? "Complete ✓" : record.completionPercent + "%", 11,
+      TextView percentage = text(record.qualifying ? getString(R.string.complete) : record.completionPercent + "%", 11,
           record.qualifying ? GOOD : SECONDARY, true); line.addView(percentage);
       ProgressBar bar = horizontalBar(); bar.setMax(100); bar.setProgress(record.completionPercent);
       bar.setProgressTintList(ColorStateList.valueOf(record.qualifying ? GOOD : ACCENT));
       LinearLayout.LayoutParams barLp = matchWrap(); barLp.topMargin = dp(8); item.addView(bar, barLp);
-      TextView summary = text(record.tasks.size() + " tasks · " + record.recoveryMinutes + "m recovery"
-          + (record.userLeft ? " · interrupted" : ""), 10, MUTED, false);
+      TextView summary = text(record.tasks.size() + getString(R.string.tasks) + record.recoveryMinutes + getString(R.string.m_recovery)
+          + (record.userLeft ? getString(R.string.interrupted) : ""), 10, MUTED, false);
       LinearLayout.LayoutParams summaryLp = wrap(); summaryLp.topMargin = dp(5); item.addView(summary, summaryLp);
       item.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showHistoryDetail(record); } });
     }
@@ -772,37 +803,37 @@ public class MainActivity extends Activity {
     ScrollView scroll = new ScrollView(this);
     LinearLayout content = form();
     scroll.addView(content);
-    TextView summary = text(record.completionPercent + "% of planned time · "
-        + (record.qualifying ? "qualifying day" : record.userLeft ? "unresolved User Left" : "not yet complete"), 12,
+    TextView summary = text(record.completionPercent + getString(R.string.of_planned_time)
+        + (record.qualifying ? getString(R.string.qualifying_day) : record.userLeft ? getString(R.string.unresolved_user_left) : getString(R.string.not_yet_complete)), 12,
         record.qualifying ? GOOD : SECONDARY, true);
     content.addView(summary, matchWrap()); addGap(content, 10);
     for (DayTask task : record.tasks) {
       LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
       TextView name = text(glyph(task.icon) + "  " + task.name, 12, PRIMARY, true);
       row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-      TextView times = text(Fmt.hm(task.actualMs) + " / " + Fmt.hm(task.plannedMinutes * RoutineEngine.MINUTE_MS), 11, SECONDARY, false);
+      TextView times = text(Fmt.hm(task.actualMs) + getString(R.string.text_2) + Fmt.hm(task.plannedMinutes * RoutineEngine.MINUTE_MS), 11, SECONDARY, false);
       row.addView(times); content.addView(row, matchWrap());
       if (task.interrupted) {
-        TextView interrupted = text("Interrupted or unfinished", 9, DANGER, false);
+        TextView interrupted = text(getString(R.string.interrupted_or_unfinished), 9, DANGER, false);
         LinearLayout.LayoutParams ip = wrap(); ip.topMargin = dp(1); content.addView(interrupted, ip);
       }
       addGap(content, 7);
     }
     if (!record.adjustments.isEmpty()) {
-      content.addView(text("RECOVERY & SCHEDULE ADJUSTMENTS", 9, MUTED, true));
+      content.addView(text(getString(R.string.recovery_schedule_adjustments), 9, MUTED, true));
       for (String adjustment : record.adjustments) {
-        TextView line = text("• " + adjustment, 10, SECONDARY, false);
+        TextView line = text(getString(R.string.text_6) + adjustment, 10, SECONDARY, false);
         LinearLayout.LayoutParams lp = matchWrap(); lp.topMargin = dp(4); content.addView(line, lp);
       }
     }
     new AlertDialog.Builder(this).setTitle(formatDate(record.dayStart)).setView(scroll)
-        .setPositiveButton("Done", null).show();
+        .setPositiveButton(getString(R.string.done), null).show();
   }
 
   private void showRecoveryDialog() {
     if (data.schedule.tasks.isEmpty()) return;
     LinearLayout form = form();
-    TextView help = text("Add missed minutes back to a task. The same amount is removed from future allocations, starting with Other. Nothing is cleared until the full adjustment can be applied.", 12, SECONDARY, false);
+    TextView help = text(getString(R.string.add_missed_minutes_back_to_a_task_the_same), 12, SECONDARY, false);
     form.addView(help, matchWrap()); addGap(form, 10);
     final ArrayList<String> taskIds = new ArrayList<String>(); final ArrayList<String> taskNames = new ArrayList<String>();
     for (Task task : data.schedule.tasks) { taskIds.add(task.id); taskNames.add(task.name); }
@@ -812,9 +843,9 @@ public class MainActivity extends Activity {
     String suggested = data.state.lastInterruptedTaskId;
     int targetIndex = taskIds.indexOf(suggested); if (targetIndex < 0) targetIndex = 0; target.setSelection(targetIndex);
     form.addView(target, matchWrap());
-    final EditText missed = numberEdit(20, "Missed minutes");
+    final EditText missed = numberEdit(20, getString(R.string.missed_minutes));
     LinearLayout.LayoutParams missedLp = matchWrap(); missedLp.topMargin = dp(8); form.addView(missed, missedLp);
-    TextView donorTitle = text("FUTURE DONORS (Other is used first)", 9, MUTED, true);
+    TextView donorTitle = text(getString(R.string.future_donors_other_is_used_first), 9, MUTED, true);
     LinearLayout.LayoutParams donorTitleLp = wrap(); donorTitleLp.topMargin = dp(11); form.addView(donorTitle, donorTitleLp);
     final ArrayList<String> donorIds = new ArrayList<String>(); final ArrayList<CheckBox> donorChecks = new ArrayList<CheckBox>();
     for (Task task : data.schedule.tasks) {
@@ -822,7 +853,7 @@ public class MainActivity extends Activity {
       if (available <= 0 && !task.id.equals(data.schedule.otherId)
           && !task.id.equals(data.schedule.tasks.get(targetIndex).id)) continue;
       CheckBox check = new CheckBox(this);
-      check.setText(task.name + " · " + Fmt.hm(available * RoutineEngine.MINUTE_MS) + " available");
+      check.setText(task.name + " · " + Fmt.hm(available * RoutineEngine.MINUTE_MS) + getString(R.string.available));
       check.setTextSize(11); check.setTextColor(PRIMARY); check.setButtonTintList(ColorStateList.valueOf(ACCENT));
       boolean isTarget = task.id.equals(data.schedule.tasks.get(targetIndex).id);
       check.setChecked(task.id.equals(data.schedule.otherId) && !isTarget);
@@ -849,8 +880,8 @@ public class MainActivity extends Activity {
       }
       @Override public void onNothingSelected(android.widget.AdapterView<?> p) { }
     });
-    AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Recover time")
-        .setView(form).setNegativeButton("Cancel", null).setPositiveButton("Apply recovery", null).create();
+    AlertDialog dialog = new AlertDialog.Builder(this).setTitle(getString(R.string.recover_time))
+        .setView(form).setNegativeButton(getString(R.string.cancel), null).setPositiveButton(getString(R.string.apply_recovery), null).create();
     dialog.setOnShowListener(new DialogInterface.OnShowListener() {
       @Override public void onShow(DialogInterface ignored) {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
@@ -886,22 +917,22 @@ public class MainActivity extends Activity {
   // ---------------------------------------------------------------- Settings / onboarding
 
   private void renderSettings(LinearLayout root) {
-    addSectionHeader(root, "Settings", "The essentials, kept out of your way.");
+    addSectionHeader(root, getString(R.string.settings), getString(R.string.the_essentials_kept_out_of_your_way));
     LinearLayout card = card(); card.setPadding(dp(16), dp(15), dp(16), dp(15));
     LinearLayout.LayoutParams lp = matchWrap(); lp.topMargin = dp(14); root.addView(card, lp);
-    card.addView(text("Midnight start", 14, PRIMARY, true));
-    TextView description = text("Your tracker begins each local day with Sleep first. The v1.2 default schedule remains available in Customize.", 12, SECONDARY, false);
+    card.addView(text(getString(R.string.midnight_start), 14, PRIMARY, true));
+    TextView description = text(getString(R.string.your_tracker_begins_each_local_day_with), 12, SECONDARY, false);
     LinearLayout.LayoutParams dlp = wrap(); dlp.topMargin = dp(6); card.addView(description, dlp);
-    TextView help = action("How the tracker works", SURFACE_RAISED);
+    TextView help = action(getString(R.string.how_the_tracker_works), SURFACE_RAISED);
     LinearLayout.LayoutParams helpLp = matchWrap(); helpLp.topMargin = dp(10); root.addView(help, helpLp);
     help.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showHelpDialog(); } });
-    TextView about = action("About 24H Tracker", SURFACE_RAISED);
+    TextView about = action(getString(R.string.about_24h_tracker), SURFACE_RAISED);
     LinearLayout.LayoutParams aboutLp = matchWrap(); aboutLp.topMargin = dp(8); root.addView(about, aboutLp);
     about.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View v) {
-        new AlertDialog.Builder(MainActivity.this).setTitle("24H Tracker")
-            .setMessage("Version 1.3 · Lightweight, offline tracking. Your tasks, schedule, widget state and 14-day history stay on this device.")
-            .setPositiveButton("Done", null).show();
+        new AlertDialog.Builder(MainActivity.this).setTitle(MainActivity.this.getString(R.string.n24h_tracker))
+            .setMessage(MainActivity.this.getString(R.string.version_1_3_lightweight_offline_tracking))
+            .setPositiveButton(MainActivity.this.getString(R.string.done), null).show();
       }
     });
   }
@@ -909,15 +940,15 @@ public class MainActivity extends Activity {
   private void showOnboardingIfNeeded() {
     final SharedPreferences prefs = getSharedPreferences("app_preferences", MODE_PRIVATE);
     if (prefs.getBoolean("onboarding_complete", false)) return;
-    String message = "A customizable 24-hour daily tracker that organizes your full day, shows live time remaining and keeps a local history.\n\n"
-        + "1. Tracking starts at 00:00 with Sleep.\n"
-        + "2. Tasks use their allocated minutes; switch any time without losing progress.\n"
-        + "3. Customize durations, order, icons and split sessions.\n"
-        + "4. Review the last 14 days and recover missed time.\n\n"
-        + "Allowing Android battery optimization exemption can improve background reliability. Android and launcher limits still apply; you can skip it.";
-    new AlertDialog.Builder(this).setTitle("Welcome to 24H Tracker")
+    String message = getString(R.string.a_customizable_24_hour_daily_tracker_that)
+        + getString(R.string.n1_tracking_starts_at_00_00_with_sleep)
+        + getString(R.string.n2_tasks_use_their_allocated_minutes_switch)
+        + getString(R.string.n3_customize_durations_order_icons_and)
+        + getString(R.string.n4_review_the_last_14_days_and_recover)
+        + getString(R.string.allowing_android_battery_optimization);
+    new AlertDialog.Builder(this).setTitle(getString(R.string.welcome_to_24h_tracker))
         .setMessage(message)
-        .setNegativeButton("Skip permission", new DialogInterface.OnClickListener() {
+        .setNegativeButton(getString(R.string.skip_permission), new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) {
             prefs.edit().putBoolean("onboarding_complete", true).putBoolean("battery_choice_made", true).commit();
           }
@@ -927,7 +958,7 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("onboarding_complete", true).putBoolean("battery_choice_made", true).commit();
           }
         })
-        .setPositiveButton("Allow & start", new DialogInterface.OnClickListener() {
+        .setPositiveButton(getString(R.string.allow_start), new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) {
             prefs.edit().putBoolean("onboarding_complete", true).putBoolean("battery_choice_made", true).commit();
             requestBatteryOptimizationExemptionOnce();
@@ -944,14 +975,14 @@ public class MainActivity extends Activity {
           Uri.parse("package:" + getPackageName()));
       startActivity(intent);
     } catch (Exception e) {
-      Toast.makeText(this, "You can allow background activity in Android app settings later. The tracker still works without it.", Toast.LENGTH_LONG).show();
+      Toast.makeText(this, getString(R.string.you_can_allow_background_activity_in), Toast.LENGTH_LONG).show();
     }
   }
 
   private void showHelpDialog() {
-    new AlertDialog.Builder(this).setTitle("How it works")
-        .setMessage("Your original daily allocations total exactly 1,440 minutes. At local midnight, Sleep starts automatically. Tap any unfinished task to switch; elapsed time stays with that task.\n\nIn Customize, time changes are borrowed only from unelapsed allocations. Split breaks use Other's existing budget. If a day is interrupted, Recovery previews the donor changes before applying them.\n\nHistory stays on this device for 14 days. Android may defer widget repainting in Doze; the launcher-rendered countdown continues from an absolute deadline where supported.")
-        .setPositiveButton("Got it", null).show();
+    new AlertDialog.Builder(this).setTitle(getString(R.string.how_it_works))
+        .setMessage(getString(R.string.your_original_daily_allocations_total))
+        .setPositiveButton(getString(R.string.got_it), null).show();
   }
 
   // ---------------------------------------------------------------- small UI helpers
@@ -1069,47 +1100,57 @@ public class MainActivity extends Activity {
     return data.schedule.otherId;
   }
 
-  private String glyph(int icon) { return ICON_GLYPHS[Math.max(0, Math.min(4, icon))]; }
+  private String[] iconLabels() {
+    return new String[] { getString(R.string.icon_label_footprints), getString(R.string.icon_label_book),
+        getString(R.string.icon_label_meal), getString(R.string.icon_label_moon), getString(R.string.icon_label_dots) };
+  }
+
+  private String[] iconGlyphs() {
+    return new String[] { getString(R.string.icon_glyph_footprints), getString(R.string.icon_glyph_book),
+        getString(R.string.icon_glyph_meal), getString(R.string.icon_glyph_moon), getString(R.string.icon_glyph_dots) };
+  }
+
+  private String glyph(int icon) { return iconGlyphs()[Math.max(0, Math.min(4, icon))]; }
   private int activeColor(Task task) { return WidgetRenderer.COLOR[Math.max(0, Math.min(4, task.icon))]; }
   private int activeColor() {
     Task task = data == null ? null : data.schedule.find(data.state.activeId);
     return task == null ? ACCENT : activeColor(task);
   }
   private String activeName() {
-    if (data.state.phase == Phase.WAITING) return "Starts at midnight";
-    if (data.state.phase == Phase.USER_LEFT) return "User Left";
-    if (data.state.phase == Phase.COMPLETED) return "Day complete";
-    Task task = data.schedule.find(data.state.activeId); return task == null ? "Ready" : task.name;
+    if (data.state.phase == Phase.WAITING) return getString(R.string.starts_at_midnight);
+    if (data.state.phase == Phase.USER_LEFT) return getString(R.string.user_left);
+    if (data.state.phase == Phase.COMPLETED) return getString(R.string.day_complete);
+    Task task = data.schedule.find(data.state.activeId); return task == null ? getString(R.string.ready) : task.name;
   }
   private String activeGlyph() {
-    Task task = data.schedule.find(data.state.activeId); return task == null ? "◷" : glyph(task.icon);
+    Task task = data.schedule.find(data.state.activeId); return task == null ? getString(R.string.text_9) : glyph(task.icon);
   }
   private String statusHint() {
-    if (data.state.phase == Phase.WAITING) return "Your daily tracker starts at 00:00";
-    if (data.state.phase == Phase.USER_LEFT) return "Recover missed minutes to continue";
-    if (data.state.phase == Phase.COMPLETED) return "Your full schedule is accounted for";
+    if (data.state.phase == Phase.WAITING) return getString(R.string.your_daily_tracker_starts_at_00_00);
+    if (data.state.phase == Phase.USER_LEFT) return getString(R.string.recover_missed_minutes_to_continue);
+    if (data.state.phase == Phase.COMPLETED) return getString(R.string.your_full_schedule_is_accounted_for);
     Task task = data.schedule.find(data.state.activeId);
-    return task != null && task.isSplit() ? "Part " + (RoutineEngine.currentPartIndex(data, task.id) + 1) + " of " + task.partsMinutes.length : "Switch tasks any time";
+    return task != null && task.isSplit() ? getString(R.string.part) + (RoutineEngine.currentPartIndex(data, task.id) + 1) + getString(R.string.of) + task.partsMinutes.length : getString(R.string.switch_tasks_any_time);
   }
   private String countdownCaption() {
-    if (data.state.phase == Phase.WAITING) return "until your day begins";
-    if (data.state.phase == Phase.TRACKING) return "until the next task transition";
+    if (data.state.phase == Phase.WAITING) return getString(R.string.until_your_day_begins);
+    if (data.state.phase == Phase.TRACKING) return getString(R.string.until_the_next_task_transition);
     return "";
   }
   private String activeCountdown() {
     if (data.state.phase == Phase.WAITING) return timer(Math.max(0L, data.state.nextMidnight - System.currentTimeMillis()));
     if (data.state.phase == Phase.TRACKING) return timer(RoutineEngine.liveRemainingMs(data, System.currentTimeMillis()));
-    return data.state.phase == Phase.USER_LEFT ? "Paused" : "24:00:00";
+    return data.state.phase == Phase.USER_LEFT ? getString(R.string.paused) : "24:00:00";
   }
   private String taskState(Task task) {
-    if (RoutineEngine.isActive(data, task.id)) return "Active now";
-    if (RoutineEngine.isComplete(data, task.id)) return "Completed";
-    return Fmt.hm(RoutineEngine.remainingMs(data, task.id)) + " remaining";
+    if (RoutineEngine.isActive(data, task.id)) return getString(R.string.active_now);
+    if (RoutineEngine.isComplete(data, task.id)) return getString(R.string.completed);
+    return Fmt.hm(RoutineEngine.remainingMs(data, task.id)) + getString(R.string.remaining);
   }
   private String todaySummary() {
     long total = 0L;
     for (String id : data.state.consumedMs.keySet()) total += liveConsumed(id);
-    return Fmt.hm(total) + " / 24 h";
+    return Fmt.hm(total) + getString(R.string.n24_h);
   }
   private int activeProgress() {
     Task task = data.schedule.find(data.state.activeId);
