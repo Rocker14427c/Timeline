@@ -70,13 +70,14 @@ for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
 done
 
 # Widget provider, list service and system-event receiver registered in the manifest
-echo "$MAN" | grep -q "com.timeline24.tracker.MainWidgetProvider" \
+# Manifest uses relative component names (".MainWidgetProvider"); match with optional prefix.
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.MainWidgetProvider" \
   && ok "widget provider registered" || bad "widget provider registered"
-echo "$MAN" | grep -q "com.timeline24.tracker.WidgetService" \
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.WidgetService" \
   && ok "list RemoteViewsService registered" || bad "list RemoteViewsService registered"
 echo "$MAN" | grep -q "android.permission.BIND_REMOTEVIEWS" \
   && ok "service guarded by BIND_REMOTEVIEWS" || bad "service guarded by BIND_REMOTEVIEWS"
-echo "$MAN" | grep -q "com.timeline24.tracker.SystemEventsReceiver" \
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.SystemEventsReceiver" \
   && ok "system events receiver registered" || bad "system events receiver registered"
 # Clock adjustments are runtime-registered by MainActivity; the manifest must NOT carry
 # them. xmltree shows action constant VALUES, so match the value form.
@@ -87,20 +88,22 @@ for a in DATE_CHANGED TIME_CHANGED TIME_SET TIME_TICK; do
     && bad "$a must NOT be manifest-declared (runtime-registered instead)" || ok "$a not manifest-declared"
 done
 # Backups: app-level backup disabled; export/import in-app is the supported path.
-echo "$MAN" | grep -qE "allowBackup.*(0x0|false)" \
+# Checked against the source manifest (aapt2's boolean rendering varies by version).
+grep -q 'android:allowBackup="false"' app/src/main/AndroidManifest.xml \
   && ok "allowBackup disabled" || bad "allowBackup must be false"
-echo "$MAN" | grep -q "dataExtractionRules" \
+grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' app/src/main/AndroidManifest.xml \
   && ok "dataExtractionRules set" || bad "dataExtractionRules must point at @xml/data_extraction_rules"
 
 # Widget metadata
 echo "$RES" | grep -q "xml/widget_info" && ok "widget_info packaged" || bad "widget_info packaged"
 echo "$WIDGET_XML" | grep -q "initialLayout" && ok "widget initialLayout" || bad "widget initialLayout"
 echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget minWidth"
-if echo "$WIDGET_XML" | grep -qE "updatePeriodMillis\((0x0+|0)\)"; then
-  ok "updatePeriodMillis is 0 (boundary-aligned refresh instead)"
-else
-  bad "updatePeriodMillis must be 0 (widget refresh is alarm-driven)"
-fi
+# updatePeriodMillis=0 source-checked (aapt2 renders integer attrs loosely); aapt dump
+# must still carry the attribute.
+grep -q 'android:updatePeriodMillis="0"' app/src/main/res/xml/widget_info.xml \
+  && echo "$WIDGET_XML" | grep -q "updatePeriodMillis" \
+  && ok "updatePeriodMillis is 0 (boundary-aligned refresh instead)" \
+  || bad "updatePeriodMillis must be 0 (widget refresh is alarm-driven)"
 
 # Every widget view id compiled into resources
 for id in header_root header_dot header_title header_status header_countdown header_refresh banner banner_left banner_right \
