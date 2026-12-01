@@ -16,7 +16,7 @@ LOG=dist/ci-logs/static-checks.log
 
 fails=0
 ok()   { echo "ok: $1" | tee -a "$LOG"; }
-bad()  { echo "FAIL: $1" | tee -a "$LOG"; fails=$((fails+1)); }
+bad()  { echo "FAIL: $1" | tee -a "$LOG"; echo "::error file=ci/apk-static-checks.sh::$1"; fails=$((fails+1)); }
 
 BADGE=$( "$BT/aapt2" dump badging "$APK" 2>&1 )
 RES=$( "$BT/aapt2" dump resources "$APK" 2>&1 )
