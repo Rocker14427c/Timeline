@@ -1,8 +1,8 @@
-# 24H Activity Tracker v1.4
+# 24H Activity Tracker v1.5
 
 ## Reliability, honesty, and a timeline you can edit
 
-v1.4 rebuilds the app's foundations and finishes the product surface: every control works,
+v1.5 rebuilds the app's foundations and finishes the product surface: every control works,
 your data cannot be silently lost, and the timeline shows exactly where every minute went.
 
 ### Reliability and data safety

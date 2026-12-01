@@ -1688,7 +1688,7 @@ public class MainActivity extends Activity {
         "This app has no network code and collects nothing.", new View.OnClickListener() {
       @Override public void onClick(View v) { showPrivacyDialog(); }
     }));
-    TextView version = Ui.caption(this, "24H Activity Tracker 1.4 · local-only storage");
+    TextView version = Ui.caption(this, "24H Activity Tracker 1.5 · local-only storage");
     LinearLayout.LayoutParams versionLp = new LinearLayout.LayoutParams(-1, -2);
     versionLp.topMargin = Ui.px(this, 16);
     content.addView(version, versionLp);
@@ -1847,7 +1847,7 @@ public class MainActivity extends Activity {
 
   private void showAboutDialog() {
     new AlertDialog.Builder(this).setTitle("About 24H Tracker")
-        .setMessage("Version 1.4 (schema 3 storage).\n\n"
+        .setMessage("Version 1.5 (schema 3 storage).\n\n"
             + "Everything is stored locally in one atomic JSON file with a rolling backup and "
             + "quarantine for damaged data. Export writes JSON or CSV to a location you choose.\n\n"
             + "Design notes and the full interaction audit live in the project documentation.")
