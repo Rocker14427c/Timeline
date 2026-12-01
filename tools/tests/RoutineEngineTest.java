@@ -38,6 +38,9 @@ public final class RoutineEngineTest {
     customPresetsAndRestore();
     restoreDefaultsPreservesElapsedBudget();
     streakThreshold();
+    settingsOperations();
+    archiveAndRestoreRoundTrip();
+    appearanceAndDayClosed();
     System.out.println("RoutineEngine: " + assertions + " assertions passed");
   }
 
@@ -566,6 +569,99 @@ public final class RoutineEngineTest {
     records.get(3).userLeft = true;
     eq(RoutineEngine.visibleStreak(records, UTC, day + 3 * 24L * 60L * MIN), 0,
         "unresolved User Left breaks the streak immediately");
+  }
+
+  private static void settingsOperations() throws Exception {
+    long midnight = time("2026-03-02 00:00");
+    Data d = running(midnight);
+    long now = midnight + 60 * MIN;
+
+    // Day mode: invalid rejected; switching is honest and reversible.
+    check(!RoutineEngine.setDayMode(d, 7, now, now, UTC).ok, "unknown day mode rejected");
+    check(RoutineEngine.setDayMode(d, RoutineEngine.MODE_FLEXIBLE_LOG, now, now, UTC).ok,
+        "flexible mode accepted");
+    eq(d.settings.dayMode, RoutineEngine.MODE_FLEXIBLE_LOG, "mode stored");
+    check(RoutineEngine.setDayMode(d, RoutineEngine.MODE_STRICT_BUDGET, now, now, UTC).ok,
+        "strict mode accepted");
+    eq(d.settings.dayMode, RoutineEngine.MODE_STRICT_BUDGET, "mode restored");
+
+    // Day start: validation + boundary follows.
+    check(!RoutineEngine.setDayStartMinutes(d, 2000, now, now, UTC).ok, "invalid day start rejected");
+    eq(d.settings.dayStartMinutes, 0, "day start unchanged after rejection");
+    check(RoutineEngine.setDayStartMinutes(d, 22 * 60 + 30, now, now, UTC).ok, "day start accepted");
+    eq(d.settings.dayStartMinutes, 22 * 60 + 30, "day start stored");
+    check(d.state.nextMidnight > now, "next boundary is in the future after the change");
+
+    // Retention: validation + immediate prune (choices are 30/90/365/forever).
+    check(!RoutineEngine.setRetentionDays(d, 45).ok, "invalid retention rejected");
+    check(!RoutineEngine.setRetentionDays(d, 7).ok, "7 days is not an offered window");
+    for (int i = 0; i < 40; i++) {
+      RoutineEngine.DailyRecord row = new RoutineEngine.DailyRecord();
+      row.dayStart = midnight - i * 24L * 60 * MIN;
+      row.finalized = true;
+      d.history.add(row);
+    }
+    check(RoutineEngine.setRetentionDays(d, 30).ok, "retention 30 accepted");
+    eq(d.settings.retentionDays, 30, "retention stored");
+    check(d.history.size() <= 31, "history pruned to the retention window");
+
+    // First activity: validation.
+    check(!RoutineEngine.setFirstActivity(d, "missing").ok, "unknown first activity rejected");
+    check(!RoutineEngine.setFirstActivity(d, d.schedule.otherId).ok,
+        "fallback cannot be the first activity");
+    check(RoutineEngine.setFirstActivity(d, "walk").ok, "first activity accepted");
+    eq(d.settings.firstActivityId, "walk", "first activity stored");
+  }
+
+  private static void archiveAndRestoreRoundTrip() throws Exception {
+    long midnight = time("2026-03-03 00:00");
+    Data d = running(midnight);
+    long now = midnight + 30 * MIN;
+    RoutineEngine.select(d, "sleep", now, now, UTC);
+    check(!RoutineEngine.archiveTask(d, "sleep", d.schedule.otherId, now, now, UTC).ok,
+        "archiving the active task is rejected");
+    Data d2 = running(midnight);
+    long t2 = midnight + 5 * MIN;
+    RoutineEngine.select(d2, "sleep", t2, t2, UTC);
+    check(RoutineEngine.archiveTask(d2, "walk", d2.schedule.otherId, t2, t2, UTC).ok,
+        "archive accepted when the task is inactive");
+    eq(d2.schedule.find("walk"), null, "archived task left the schedule");
+    eq(d2.archived.size(), 1, "archived task retained");
+    check(RoutineEngine.unarchiveTask(d2, "walk", t2, t2, UTC).ok, "restore accepted");
+    check(d2.schedule.find("walk") != null, "restore returned the task to the schedule");
+    eq(d2.archived.size(), 0, "archive list empties after restore");
+    int walkIndex = -1, otherIndex = -1;
+    for (int i = 0; i < d2.schedule.tasks.size(); i++) {
+      if ("walk".equals(d2.schedule.tasks.get(i).id)) walkIndex = i;
+      if (d2.schedule.tasks.get(i).id.equals(d2.schedule.otherId)) otherIndex = i;
+    }
+    check(walkIndex >= 0 && walkIndex < otherIndex,
+        "restored task lands before the fallback");
+    check(!RoutineEngine.unarchiveTask(d2, "walk", t2, t2, UTC).ok,
+        "restoring a live task is rejected");
+  }
+
+  private static void appearanceAndDayClosed() throws Exception {
+    long midnight = time("2026-03-04 00:00");
+    Data d = running(midnight);
+    check(!RoutineEngine.updateAppearance(d, "missing", "star", 0xFFFF0000).ok,
+        "appearance on a missing task rejected");
+    check(RoutineEngine.updateAppearance(d, "study", "heart", 0xFF123456).ok,
+        "appearance accepted");
+    eq(d.schedule.find("study").iconKey, "heart", "icon key stored");
+    eq(d.schedule.find("study").color, 0xFF123456, "colour stored");
+    eq(d.schedule.find("study").icon, 4, "legacy family stays in sync");
+
+    long beforeMidnight = time("2026-03-04 23:50");
+    RoutineEngine.settle(d, beforeMidnight, beforeMidnight, false, UTC);
+    RoutineEngine.Result result = RoutineEngine.settle(d,
+        time("2026-03-05 00:10"), time("2026-03-05 00:10"), false, UTC);
+    check(result.dayClosed, "crossing midnight reports the day close");
+    boolean closedFinalized = false;
+    for (RoutineEngine.DailyRecord row : d.history) {
+      if (row.dayStart == time("2026-03-04 00:00") && row.finalized) closedFinalized = true;
+    }
+    check(closedFinalized, "the closed day is finalized in history");
   }
 
   private static Data running(long midnight) {

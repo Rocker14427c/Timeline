@@ -1,3 +1,58 @@
+# 24H Activity Tracker v1.4
+
+## Reliability, honesty, and a timeline you can edit
+
+v1.4 rebuilds the app's foundations and finishes the product surface: every control works,
+your data cannot be silently lost, and the timeline shows exactly where every minute went.
+
+### Reliability and data safety
+
+- **Atomic local storage with backups:** state is written on state change only (never on the
+  main thread) to one JSON file with atomic replace, a rolling backup, and a **quarantine**
+  area. A record that cannot be read is kept aside and the app tells you — it is never
+  silently overwritten. Legacy v1.2/v1.3 data migrates losslessly on upgrade.
+- **Honest time records (segment log):** every day is a contiguous timeline of segments;
+  totals derive from it exactly. Time lost to reboots appears as *untracked time* — never
+  invented — and can be recovered or left visible.
+- **DST and clock correctness:** 23/24/25-hour days are exact (America/New_York and
+  Europe/London verified by tests); mid-day time-zone changes keep the day's progress.
+- **Battery-friendly alarms:** wake-ups only at real boundaries (task transitions, day
+  start) plus one 15-minute safety refresh. The countdown is rendered by the launcher.
+
+### Two modes, one record
+
+- **Strict budget** (the original behaviour) and **Flexible log** (time stays on what you
+  are doing; targets never force a switch) — pick at first launch or in Settings.
+- **Configured day start** (e.g. 22:30), first-activity choice, and history retention
+  (30/90/365 days or forever).
+
+### Everything is editable
+
+- **16 icons and 14 colours** per activity, splits with live preview, duplicate, archive
+  (history keeps its identity) and restore, presets, and reorder.
+- **Timeline editing:** today's segments can be re-attributed, split, or deleted (deletes
+  become untracked gaps — no overlaps are possible).
+- **History:** streak, Day/Week/Month/Full ranges, expandable days with the segment
+  timeline.
+
+### Widgets, tile, shortcuts, export
+
+- Widget at three sizes: 4×4, 4×2, and a compact 2×1 "Now" with a live countdown.
+- Quick Settings tile shows the active activity; launcher shortcuts jump in.
+- **Export/import:** JSON backup and CSV timeline to a location you choose (verified
+  import with automatic backup of the replaced state).
+- Opt-in daily summary notification (nothing is ever posted without the switch).
+
+### Fixed across the app
+
+- The widget TRACKING header bug, no-op preview rows, scroll loss on refresh, rotation
+  resets, wasteful per-minute alarms, silent data wipes, and every remaining no-op control —
+  the interaction audit (`docs/IMPROVEMENT_PLAN.md` §a) now shows every row "working".
+- Works in light and dark themes and at font scales 1.0/1.3/2.0; 48 dp touch targets;
+  task names wrap without moving counters.
+
+---
+
 # 24H Activity Tracker v1.3
 
 ## A real upgrade to the v1.2 tracker

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">24H Tracker</string>
+    <string name="widget_now_description">The activity you are doing now, with a live countdown.</string>
+    <string name="refresh_now">Refresh now</string>
+    <string name="shortcut_customize">Customize</string>
+    <string name="shortcut_customize_long">Customize your schedule</string>
     <string name="widget_title">24-HOUR TRACKER</string>
     <string name="widget_description">A customizable daily tracker with a live countdown, split sessions, midnight start and local history.</string>
     <string name="status_active">ACTIVE</string>

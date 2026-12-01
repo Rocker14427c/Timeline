@@ -118,9 +118,24 @@ else
   bad "header refresh affordance must trigger an immediate tracker refresh"
 fi
 
+# Phase 5 surface: widget sizes, Quick Settings tile, launcher shortcuts, rotation stability.
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.WidgetProviderWide" \
+  && ok "wide widget provider registered" || bad "wide widget provider registered"
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.WidgetProviderNow" \
+  && ok "now widget provider registered" || bad "now widget provider registered"
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.TrackerTile" \
+  && ok "quick settings tile registered" || bad "quick settings tile registered"
+echo "$MAN" | grep -q "android.app.shortcuts" \
+  && ok "launcher shortcuts registered" || bad "launcher shortcuts registered"
+echo "$MAN" | grep -q "configChanges" \
+  && ok "rotation keeps the activity instance" || bad "rotation keeps the activity instance"
+echo "$RES" | grep -q "xml/widget_info_wide" && ok "wide widget info packaged" || bad "wide widget info packaged"
+echo "$RES" | grep -q "xml/widget_info_now" && ok "now widget info packaged" || bad "now widget info packaged"
+
 # Every application class landed in classes.dex
 for cls in Tracker RoutineCodec WidgetRenderer WidgetService MainWidgetProvider \
-           TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
+           TickReceiver TapReceiver SystemEventsReceiver MainActivity Ui TrackerTile \
+           WidgetProviderWide WidgetProviderNow; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done

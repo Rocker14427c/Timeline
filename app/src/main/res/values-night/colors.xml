@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Activity colours (shared across themes) -->
+    <color name="walk">#F5B942</color>
+    <color name="study">#F06470</color>
+    <color name="eat">#36B779</color>
+    <color name="sleep">#A78BFA</color>
+    <color name="other">#94A3B8</color>
+
+    <!-- Custom activity palette -->
+    <color name="accent_blue">#60A5FA</color>
+    <color name="accent_cyan">#22D3EE</color>
+    <color name="accent_orange">#FB923C</color>
+    <color name="accent_pink">#F472B6</color>
+    <color name="accent_teal">#2DD4BF</color>
+    <color name="accent_lime">#A3E635</color>
+    <color name="accent_indigo">#818CF8</color>
+    <color name="accent_red">#F87171</color>
+
+    <!-- Semantic tokens — DARK (original identity) -->
+    <color name="bg_base">#151923</color>
+    <color name="surface">#1A2130</color>
+    <color name="surface_alt">#232B3B</color>
+    <color name="surface_active">#2E2A1B</color>
+    <color name="launcher_bg">#1A2130</color>
+    <color name="text_primary">#F1F5F9</color>
+    <color name="text_secondary">#94A3B8</color>
+    <color name="text_tertiary">#8A94AB</color>
+    <color name="text_muted">#5A6478</color>
+    <color name="text_on_accent">#141A22</color>
+    <color name="outline">#313B4D</color>
+    <color name="chip_bg">#232B3B</color>
+    <color name="chip_bg_active">#3D3520</color>
+    <color name="bar_track">#2A3345</color>
+
+    <color name="banner_info_bg">#1D2C45</color>
+    <color name="banner_info_text">#B7D2FA</color>
+    <color name="banner_warn_bg">#3A2E12</color>
+    <color name="banner_warn_text">#F6CE77</color>
+    <color name="banner_danger_bg">#41201F</color>
+    <color name="banner_danger_text">#FFB4A8</color>
+    <color name="banner_ok_bg">#173222</color>
+    <color name="banner_ok_text">#93E4B4</color>
+
+    <color name="success">#4ADE80</color>
+    <color name="danger">#FF8A80</color>
+    <color name="widget_black">#F1F5F9</color>
+</resources>

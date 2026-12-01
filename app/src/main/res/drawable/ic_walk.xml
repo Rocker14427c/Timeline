@@ -1,28 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Footprints: two staggered soles with heels. -->
-    <group
-        android:translateX="3.4"
-        android:translateY="2.4"
-        android:rotation="-14"
-        android:pivotX="2.6"
-        android:pivotY="6">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M2.6 0 C4.1 0 5.2 1.1 5.2 2.9 L5.2 5 C5.2 6.4 4.1 7.3 2.6 7.3 C1.1 7.3 0 6.4 0 5 L0 2.9 C0 1.1 1.1 0 2.6 0 Z M0.6 8.4 L4.6 8.4 L4.6 9.8 C4.6 10.9 3.8 11.6 2.6 11.6 C1.4 11.6 0.6 10.9 0.6 9.8 Z" />
-    </group>
-    <group
-        android:translateX="14.6"
-        android:translateY="8.6"
-        android:rotation="14"
-        android:pivotX="2.6"
-        android:pivotY="6">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M2.6 0 C4.1 0 5.2 1.1 5.2 2.9 L5.2 5 C5.2 6.4 4.1 7.3 2.6 7.3 C1.1 7.3 0 6.4 0 5 L0 2.9 C0 1.1 1.1 0 2.6 0 Z M0.6 8.4 L4.6 8.4 L4.6 9.8 C4.6 10.9 3.8 11.6 2.6 11.6 C1.4 11.6 0.6 10.9 0.6 9.8 Z" />
-    </group>
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:pathData="M12,5 a1.6,1.6 0 1,0 0.01,0 M12,8 L12,14 M12,10 L9,12 M12,10 L15,11 M12,14 L9.5,20 M12,14 L14.5,20"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
 </vector>

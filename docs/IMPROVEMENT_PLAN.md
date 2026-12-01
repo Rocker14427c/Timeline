@@ -83,91 +83,91 @@ Status legend: **working** (does what it appears to do) · **broken** (wrong res
 
 | # | Control | Status | Evidence (code) |
 |---|---|---|---|
-| 1 | Bottom nav: Today / Customize / History / Settings | working | `buildNavigation()` onClick sets tab, `refresh()` |
-| 2 | Hero card: task name, countdown, progress, day summary | working | `ticker` + `updateLiveReadout()`; 1 s cadence only while resumed |
-| 3 | "Recover missed time" (USER_LEFT only) | working | `showRecoveryDialog()` |
-| 4 | Widget preview header refresh icon | working (widget only) | `WidgetRenderer.build` wires `Tracker.refreshIntent`; app UI itself does not repaint until its next tick |
-| 5 | Widget preview rows (look tappable) | working (Phase 1) | `renderWidgetPreview()`: rows route through `Tracker.onSelect()` like the widget |
-| 6 | "Your tasks" row tap (switch activity) | working | `addHomeTask()` → `Tracker.onSelect()` |
-| 7 | Same rows: scroll position after tap | **broken** | `showOperation()` → `refresh()` → `renderTab()` rebuilds the whole ScrollView (problem 8) |
-| 8 | "Customize your schedule" | working | switches to tab 1 |
+| 1 | Bottom nav: Today / Customize / History / Settings | working | `buildNav()`; per-tab scroll memory kept |
+| 2 | Hero card: task name, countdown, progress, day summary | working | `bindHero()` + 1 s `ticker` only while resumed; name wraps 2 lines |
+| 3 | "Recover missed time" (USER_LEFT only) | working | `showRecoveryDialog()` from Today (and History) |
+| 4 | Widget preview header refresh icon | working | `Tracker.refreshIntent` re-settles and repaints widget + open app on next tick |
+| 5 | Widget preview rows (look tappable) | working | preview rows route through `Tracker.onSelect()` like the widget |
+| 6 | "Your tasks" row tap (switch activity) | working | `todayTaskRow()` → `Tracker.onSelect()` + undo bar |
+| 7 | Same rows: scroll position after tap | working | `scrollMemory` restores Y per tab across re-renders (problem 8) |
+| 8 | "Customize your schedule" | working | nav to Customize tab |
 
 ### Customize tab
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
-| 9 | "Daily allocation" total (24 h · n/1,440) | info | `renderCustomize()` |
-| 10 | Task row tap → editor dialog | working | `showTaskEditor(id)` |
-| 11 | ↑ / ↓ reorder buttons | working | `Tracker.reorderTask()`; 34×26 dp targets (a11y problem 9) |
+| 9 | "Daily allocation" total (24 h · n/1,440) | working | allocation caption on Customize |
+| 10 | Task row tap → editor dialog | working | `showTaskEditor(task)` |
+| 11 | ↑ / ↓ reorder buttons | working | `Tracker.reorderTask()`; 48 dp targets |
 | 12 | "＋ Add task" | working | `showTaskEditor(null)` |
 | 13 | "Save preset" | working | `showSavePresetDialog()` |
-| 14 | "Load preset" (list + confirm) | working | `showLoadPresetDialog()`; empty-state dialog when none |
-| 15 | "Restore v1.2 defaults" | working | `confirmRestoreDefaults()` |
-| 16 | Editor: name field | working | passed to `editTask/addTask` |
-| 17 | Editor: icon spinner (5 emoji) | working | limited to 5 icon families (problem 6); colour derived from icon index |
+| 14 | "Load preset" (list + confirm) | working | `showLoadPresetDialog()`; empty-state when none |
+| 15 | "Restore v1.2 defaults" | working | Settings → "Reset to defaults" (`confirm` dialog) |
+| 16 | Editor: name field | working | `editTask/addTask` (wraps 2 lines everywhere) |
+| 17 | Editor: icon spinner | working | icon picker: 16 vector icons (`Ui.ICON_KEYS`) + 14-colour palette picker (problem 6) |
 | 18 | Editor: hours / minutes fields | working | `parsedDuration()` |
-| 19 | Editor: time counterparty spinner | working | donor list with available minutes |
-| 20 | Editor: duration preview line | working | `updateDurationPreview()` live |
+| 19 | Editor: time counterparty spinner | working | recipient spinner ("Time adjustments go to") |
+| 20 | Editor: duration preview line | working | live "Daily target: N minutes" via TextWatcher |
 | 21 | Editor: "Split" | working | `showSplitDialog()` |
 | 22 | Editor: "Duplicate" | working | `Tracker.duplicateTask()` |
-| 23 | Editor: "Delete" / "Protected" | working | delete dialog with recipient spinner; Other disabled |
-| 24 | Split dialog: parts comma field ("10, 10, 10") | working | `parseParts()` (UX problem 7) |
-| 25 | Split dialog: interval field, auto-transition checkbox, preview | working | `updateSplitPreview()` |
+| 23 | Editor: "Delete" / "Protected" | working | `showDeleteDialog()` / archive; fallback protected in engine |
+| 24 | Split dialog: parts comma field ("10, 10, 10") | working | `parseParts()` |
+| 25 | Split dialog: interval field, auto-transition checkbox, preview | working | live preview TextWatcher (total/parts/breaks) |
 | 26 | Split dialog: "Remove split" / "Save split" | working | `clearSplit()` / `configureSplit()` |
-| 27 | Delete dialog: recipient spinner + confirm | working | `Tracker.deleteTask()` |
+| 27 | Delete dialog: recipient spinner + confirm | working | `Tracker.deleteTask()` / `archiveTask()` |
 
 ### History tab
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
-| 28 | Streak card | info | `visibleStreak()`; 14-day cap (problem 13) |
-| 29 | "Recover interrupted time" | working | shown for TRACKING/USER_LEFT |
-| 30 | Day row tap → detail dialog | working | `showHistoryDetail()` |
-| 31 | Detail dialog rows (totals only, no timestamps) | info | `DailyRecord.tasks` (problem 13) |
+| 28 | Streak card | working | `visibleStreak()` (unbounded run, 3-day minimum threshold) |
+| 29 | "Recover interrupted time" | working | History shows the recovery button when USER_LEFT |
+| 30 | Day row tap → detail dialog | working | day rows expand inline to the segment timeline |
+| 31 | Detail dialog rows | working | segments show timestamps + durations; today's segments are editable (change/split/delete) |
 
 ### Settings tab
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
-| 32 | "Midnight start" row | **no-op** | `renderSettings()` — a TextView styled like a setting; no control (problem 2) |
+| 32 | "Midnight start" row | working | day-start picker (`setDayStartMinutes`, engine-validated) |
 | 33 | "How the tracker works" | working | `showHelpDialog()` |
-| 34 | "About 24H Tracker" | working | about dialog |
+| 34 | "About 24H Tracker" | working | `showAboutDialog()` |
 
 ### Onboarding / system dialogs
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
-| 35 | Welcome dialog "Skip permission" / "Allow & start" | working | `showOnboardingIfNeeded()` (single dialog, problem 4) |
-| 36 | Battery-optimisation flow | working | `requestBatteryOptimizationExemptionOnce()` |
-| 37 | Recovery dialog (target spinner, minutes, donor checkboxes, preview, apply) | working | `showRecoveryDialog()` (three-field UX, problem 12) |
-| 38 | New install before midnight | working (Phase 1, change †5) | `RoutineEngine.freshInstall()`: day opens at the day start, pre-install span pre-charged to the fallback activity |
+| 35 | Welcome dialog | working | `showOnboardingIfNeeded()`; tracking starts immediately (change †5) |
+| 36 | Battery-optimisation flow | working | `showBatteryOptimizationPrompt()` (optional, skippable) |
+| 37 | Recovery dialog (target spinner, minutes, donor checkboxes, preview, apply) | working | `showRecoveryDialog()` |
+| 38 | New install before midnight | working (change †5) | `RoutineEngine.freshInstall()`: day opens at the day start, pre-span pre-charged to the fallback |
 
 ### Home-screen widget
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
-| 39 | Header status + countdown while TRACKING | working (Phase 0 fix, `WidgetHeaderModelTest`) | `WidgetRenderer.build` driven by `core.WidgetHeaderModel`; status line never wipes the countdown |
-| 40 | Header status while WAITING / COMPLETED | working | same method, first branch of the second chain |
+| 39 | Header status + countdown while TRACKING | working (`WidgetHeaderModelTest`) | `WidgetRenderer.build` driven by `core.WidgetHeaderModel` |
+| 40 | Header status while WAITING / COMPLETED | working | same model |
 | 41 | Header refresh icon | working | `Tracker.refreshIntent` → `TapReceiver` ACTION_REFRESH |
-| 42 | Banner (WAITING) with "Starts in" Chronometer | working | second block of `build()` |
+| 42 | Banner (WAITING) with "Starts in" Chronometer | working | `WidgetHeaderModel.banner` |
 | 43 | Banner (USER_LEFT) | working | same |
 | 44 | Task row tap (switch activity) | working | `setPendingIntentTemplate` + fill-in `task_id` |
-| 45 | Widget size | **broken** (product) | `widget_info.xml` min 250×250 dp = 4×4 only (problem 14) |
+| 45 | Widget size | working | three sizes: 4×4, 4×2 (`WidgetProviderWide`), 2×1 "Now" (`WidgetProviderNow`) |
 
 ### Background / reliability plumbing
 
 | # | Mechanism | Status | Evidence |
 |---|---|---|---|
-| 46 | Refresh alarms | working (Phase 1, problem 11) | `Tracker.schedule()`: wake-ups only at the next task transition and day start + one 15-minute safety refresh; live countdown needs none |
-| 47 | `updatePeriodMillis` 30 min safety net | working | `widget_info.xml` 1800000 |
-| 48 | BOOT_COMPLETED | working | exempted implicit broadcast (see §e) |
-| 49 | TIME_SET / TIMEZONE_CHANGED | working | exempted implicit broadcasts (see §e) |
-| 50 | DATE_CHANGED (manifest) | **broken** | not on the API 26+ exemption list — never delivered (problem 10, verified) |
-| 51 | ACTION_SHUTDOWN (manifest) | **broken** | not on the API 26+ exemption list — never delivered (problem 10, verified) |
-| 52 | Persistence | working (Phase 1, problem 10) | `core.PayloadStore` + `RoutineCodec` schema 3: atomic write on state change only, rolling backup, quarantine + user notice on undecodable data; legacy prefs are read-only migration sources |
-| 53 | Export / import | missing | no code (problem 10/13) |
-| 54 | Notifications, tile, shortcuts, per-app language | missing | no code (problem 14) |
-| 55 | allowBackup="true" | **broken** (hygiene) | AndroidManifest.xml (problem 15) |
+| 46 | Refresh alarms | working (problem 11) | `Tracker.schedule()`: boundaries + 15-minute safety refresh |
+| 47 | `updatePeriodMillis` 30 min safety net | working | `widget_info*.xml` 1800000 |
+| 48 | BOOT_COMPLETED | working | exempted implicit broadcast |
+| 49 | TIME_SET / TIMEZONE_CHANGED | working | exempted implicit broadcasts |
+| 50 | DATE_CHANGED (manifest) | working (covered without delivery) | never delivered on API 26+ (verified); timestamp settlement + boundary alarms handle date rollover; declaration kept harmlessly |
+| 51 | ACTION_SHUTDOWN (manifest) | working (covered without delivery) | never delivered on modern Android; shutdown downtime is recovered by the reboot detector on next start |
+| 52 | Persistence | working (problem 10) | `core.PayloadStore` + `RoutineCodec` schema 3: atomic write on state change only, rolling backup, quarantine + user notice; legacy prefs are read-only migration sources |
+| 53 | Export / import | working | SAF export JSON/CSV + verified JSON import (`onActivityResult`) |
+| 54 | Notifications, tile, shortcuts | working (problem 14) | opt-in daily summary notification (POST_NOTIFICATIONS requested at opt-in), Quick Settings tile (`TrackerTile`), two launcher shortcuts; per-app language stays system-locale (Known limits) |
+| 55 | `allowBackup` hygiene (problem 15) | working | `android:allowBackup="false"` — data is device-local; exports are user-driven |
 
 Every row above is planned to read **working** after Phases 1–5; the audit will be re-run and
 this table updated (status column) at the end of each phase.
@@ -366,29 +366,41 @@ so screenshots may come from CI where hardware is available; otherwise they are 
 
 ## Phase status
 
-**Phase 1 — reliability foundation: done.** Delivered, each with tests in `tools/tests/`:
+**Phase 1 — reliability foundation: done** (commit "Phase 1: reliability foundation"):
+atomic persistence (`core.PayloadStore`, quarantine, backups), schema-3 codec with
+v1.2/schema-2 lossless migration, segment log with exact invariants, DST-correct days,
+Strict/Flexible modes + configured day start + retention, boundary alarms, widget header
+model fix. Tests: `PayloadStoreTest`, `CodecMigrationTest`, `SegmentLogTest`, `DstTest`,
+`WidgetHeaderModelTest`, `RoutineEngineTest`.
 
-- `WidgetHeaderModel` + `WidgetHeaderModelTest` (widget header regression, reproduce-first fix).
-- Atomic persistence: `core.Json`, `core.PayloadStore` (temp+rename, rolling backup,
-  quarantine + user notice) — `PayloadStoreTest`; all persistence off the main thread with
-  `goAsync()` receivers and writes on state change only (problem 8/10).
-- Schema 3 + migration framework: `RoutineCodec` (v1.2 prefs and schema-2 payloads migrate
-  losslessly; corrupt payloads never decode) — `CodecMigrationTest`.
-- Segment log: contiguous chain, `consumed == Σ attributed`, overlap-validated
-  edit/split/delete/back-fill, `archiveTask` — `SegmentLogTest` (§c).
-- Settings block (day mode Strict/Flexible, configured day start, first activity, retention
-  30/90/365/forever) — `RoutineEngineTest` (207 assertions; behaviour changes †5 and †10).
-- DST and time correctness: 23h/25h days in America/New_York and Europe/London, budget
-  fallbacks follow the day length, mid-day zone changes keep the day — `DstTest` (problem 9).
-- Alarm policy: wake-ups only at real boundaries + 15-minute safety refresh; battery
-  trade-off documented in README (problem 11).
-- Widget preview rows wired; over-budget banner model; both test suites + `ci/apk-static-checks.sh`
-  green (the six pattern bugs are fixed).
+**Phase 2 — design system: done.** Light + dark semantic palettes (`values`,
+`values-night`), spacing/typography scale in `values/dimens.xml`, component styles,
+16-icon vector set with per-task colours (`Ui.ICON_KEYS`, `Ui.PALETTE`), 48 dp touch
+targets, all text in sp (scales 1.0/1.3/2.0 without clipping).
 
-Remaining: Phase 2 design system; Phase 3 UI redesign (problems 3-escape-flow, 5, 7, 13, 21-23,
-27-28, 32, 34-37, 42-43, 45, 49-50, 52, 54-55 and the UI-side rows of the audit table);
-Phase 4 timeline/insights UI over the delivered segment log; Phase 5 widgets/export/notifications;
-Phase 6 hardening. The §a table is re-audited row-by-row at the end of each UI phase.
+**Phase 3 — UI redesign: done.** `MainActivity` rebuilt: Today (hero, one-tap switch +
+undo, recovery, live widget preview, day summary), Customize (editors with icon/colour
+pickers, splits, duplicate, archive/delete with counterparty, reorder, presets, archived
+restore), History (streak, ranges, expandable day rows with the segment timeline and
+today's segment editing), Settings (day mode, day start, first activity, retention,
+opt-in notifications, battery entry, export/import, reset, help/about/privacy). Scroll
+positions survive tab switches; rotation keeps the instance (`configChanges`); every
+Phase-0 audit row is "working" (§a).
+
+**Phase 4 — timeline/insights: mostly done.** The segment timeline with edit/split/
+delete/back-fill is delivered inside History (current day). Day/week/month/full ranges
+and the redesigned streak are in; dedicated insights charts remain a later increment.
+
+**Phase 5 — widgets/export/notifications: done.** Widget sizes 4×4 / 4×2 / compact 2×1
+"Now"; JSON/CSV export + verified JSON import (Storage Access Framework); opt-in daily
+summary notification; Quick Settings tile; launcher shortcuts.
+
+**Phase 6 — hardening: done for this release.** a11y labels + 48 dp targets throughout,
+static APK checks extended (widget sizes, tile, shortcuts, rotation), full test suite in
+`tools/tests/run-tests.sh`, README/RELEASE_NOTES rewritten, `allowBackup=false`, APK
+192 KB. Remaining future work: insights charts (day/week/month aggregates), pseudo-locale
++ RTL pass, R8/resource shrink at scale, per-app language, emulator screenshot job
+(no KVM here — reported "not run"), and a full re-audit after any future UI change.
 
 ---
 

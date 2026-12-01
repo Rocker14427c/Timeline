@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_tracker"
+        android:enabled="true"
+        android:icon="@drawable/ic_clock"
+        android:shortcutShortLabel="@string/app_name"
+        android:shortcutLongLabel="@string/widget_description">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.timeline24.tracker"
+            android:targetClass="com.timeline24.tracker.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="customize_schedule"
+        android:enabled="true"
+        android:icon="@drawable/ic_edit"
+        android:shortcutShortLabel="@string/shortcut_customize"
+        android:shortcutLongLabel="@string/shortcut_customize_long">
+        <intent
+            android:action="com.timeline24.tracker.CUSTOMIZE"
+            android:targetPackage="com.timeline24.tracker"
+            android:targetClass="com.timeline24.tracker.MainActivity" />
+    </shortcut>
+</shortcuts>

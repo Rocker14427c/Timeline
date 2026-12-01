@@ -1,18 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Activity colours -->
+    <!-- Activity colours (shared across themes; identities kept from v1.x) -->
     <color name="walk">#F5B942</color>
     <color name="study">#F06470</color>
     <color name="eat">#36B779</color>
     <color name="sleep">#A78BFA</color>
     <color name="other">#94A3B8</color>
 
-    <!-- Surfaces -->
-    <color name="bg_base">#151923</color>
-    <color name="launcher_bg">#1A2130</color>
-    <color name="text_primary">#F1F5F9</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_tertiary">#8A94AB</color>
-    <color name="text_muted">#5A6478</color>
-    <color name="chip_bg">#232B3B</color>
+    <!-- Custom activity palette (icon/colour picker) -->
+    <color name="accent_blue">#3B82F6</color>
+    <color name="accent_cyan">#22D3EE</color>
+    <color name="accent_orange">#FB923C</color>
+    <color name="accent_pink">#EC4899</color>
+    <color name="accent_teal">#14B8A6</color>
+    <color name="accent_lime">#84CC16</color>
+    <color name="accent_indigo">#6366F1</color>
+    <color name="accent_red">#EF4444</color>
+
+    <!-- Semantic tokens — LIGHT (default) -->
+    <color name="bg_base">#F6F8FB</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_alt">#E9EEF5</color>
+    <color name="surface_active">#FFF4DC</color>
+    <color name="launcher_bg">#FFFFFF</color>
+    <color name="text_primary">#141A22</color>
+    <color name="text_secondary">#46505E</color>
+    <color name="text_tertiary">#616B79</color>
+    <color name="text_muted">#8A94A3</color>
+    <color name="text_on_accent">#FFFFFF</color>
+    <color name="outline">#CCD4DE</color>
+    <color name="chip_bg">#E9EEF5</color>
+    <color name="chip_bg_active">#FFE7B8</color>
+    <color name="bar_track">#DDE4EC</color>
+
+    <!-- Banner states (widget + app) -->
+    <color name="banner_info_bg">#E7F1FF</color>
+    <color name="banner_info_text">#274C86</color>
+    <color name="banner_warn_bg">#FFF0D6</color>
+    <color name="banner_warn_text">#8A5A00</color>
+    <color name="banner_danger_bg">#FDE5E5</color>
+    <color name="banner_danger_text">#9B2222</color>
+    <color name="banner_ok_bg">#E2F6E9</color>
+    <color name="banner_ok_text">#1E6B3E</color>
+
+    <color name="success">#2E9E5B</color>
+    <color name="danger">#D64545</color>
+    <color name="widget_black">#141A22</color>
 </resources>

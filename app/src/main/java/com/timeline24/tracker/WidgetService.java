@@ -56,24 +56,26 @@ public class WidgetService extends RemoteViewsService {
     boolean complete = RoutineEngine.isComplete(data, task.id);
     boolean locked = data.state.phase != RoutineEngine.Phase.TRACKING;
     int icon = Math.max(0, Math.min(4, task.icon));
-    int color = WidgetRenderer.COLOR[icon];
+    int palette = Ui.paletteIndex(context, task);
+    int color = Ui.taskColor(context, task);
 
     row.setInt(R.id.row_card, "setBackgroundResource",
         active ? R.drawable.bg_row_active
             : complete || locked ? R.drawable.bg_row_dim : R.drawable.bg_row);
-    row.setInt(R.id.glow, "setBackgroundResource", GLOW_RES[icon]);
+    row.setInt(R.id.glow, "setBackgroundResource",
+        Ui.paletteRes(context, "glow_c", palette, GLOW_RES[icon]));
     row.setViewVisibility(R.id.glow, active ? View.VISIBLE : View.GONE);
     row.setInt(R.id.icbg, "setBackgroundResource",
-        active ? BG_NORMAL_RES[icon]
-            : locked ? R.drawable.icbg_locked
-            : complete ? BG_DONE_RES[icon] : BG_NORMAL_RES[icon]);
-    row.setImageViewResource(R.id.ico, ICON_RES[icon]);
+        locked ? R.drawable.icbg_locked
+            : Ui.paletteRes(context, "icbg_c", palette, BG_NORMAL_RES[icon]));
+    row.setImageViewResource(R.id.ico, Ui.iconRes(context, task));
     row.setInt(R.id.ico, "setImageAlpha", locked ? 110 : complete ? 150 : 255);
     row.setViewVisibility(R.id.badge, complete ? View.VISIBLE : View.GONE);
 
     row.setTextViewText(R.id.name, task.name);
     row.setTextColor(R.id.name, complete && !active ? TEXT_TERTIARY : TEXT_PRIMARY);
-    row.setInt(R.id.pill, "setBackgroundResource", PILL_RES[icon]);
+    row.setInt(R.id.pill, "setBackgroundResource",
+        Ui.paletteRes(context, "pill_c", palette, PILL_RES[icon]));
     row.setTextColor(R.id.pill, color);
     row.setViewVisibility(R.id.pill, active ? View.VISIBLE : View.GONE);
 
@@ -90,6 +92,8 @@ public class WidgetService extends RemoteViewsService {
         row.setInt(bars[i], "setProgress", RoutineEngine.progressPermille(data, task.id));
         row.setViewVisibility(bars[i], i == icon ? View.VISIBLE : View.GONE);
       }
+      row.setInt(bars[icon], "setProgressDrawableResource",
+          Ui.paletteRes(context, "bar_c", palette, BAR_RES[icon]));
     }
 
     long used = data.state.consumed(task.id);

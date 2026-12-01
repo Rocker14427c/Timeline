@@ -200,7 +200,51 @@ public final class Tracker {
     // Write only on state change (perf constraint); visual-only refreshes stay in memory.
     if (result.stateChanged || boot) persistLocked(context, data);
     schedule(context, data, now);
+    if (result.dayClosed) maybeNotifyDayClosed(context, data);
     return new SyncOutcome(data.copy(), result, null, now, quarantinedFlag);
+  }
+
+  private static final String NOTIFY_CHANNEL = "daily_summary";
+
+  /** Opt-in daily summary notification (Settings toggle); never posted without consent. */
+  private static void maybeNotifyDayClosed(Context context, Data data) {
+    try {
+      if (!context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+          .getBoolean("notify_daily", false)) return;
+      android.app.NotificationManager notifications = (android.app.NotificationManager)
+          context.getSystemService(Context.NOTIFICATION_SERVICE);
+      if (notifications == null) return;
+      if (android.os.Build.VERSION.SDK_INT >= 26) {
+        android.app.NotificationChannel channel = new android.app.NotificationChannel(
+            NOTIFY_CHANNEL, "Daily summary",
+            android.app.NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription("A short summary when your tracking day closes.");
+        notifications.createNotificationChannel(channel);
+      }
+      RoutineEngine.DailyRecord row = data.history.isEmpty() ? null
+          : data.history.get(data.history.size() - 1);
+      long tracked = 0L;
+      if (row != null && row.tasks != null)
+        for (RoutineEngine.DayTask t : row.tasks) tracked += t.actualMs;
+      String summary = row == null ? "Your tracking day closed."
+          : "Day complete: " + row.tasks.size() + " activities, "
+              + com.timeline24.tracker.core.Fmt.hm(tracked) + " tracked. Tap to review.";
+      Intent open = new Intent(context, MainActivity.class)
+          .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+      android.app.PendingIntent pi = android.app.PendingIntent.getActivity(context, 7, open,
+          android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+      android.app.Notification.Builder builder = android.os.Build.VERSION.SDK_INT >= 26
+          ? new android.app.Notification.Builder(context, NOTIFY_CHANNEL)
+          : new android.app.Notification.Builder(context);
+      builder.setSmallIcon(R.drawable.ic_clock)
+          .setContentTitle("24H Activity Tracker")
+          .setContentText(summary)
+          .setAutoCancel(true)
+          .setContentIntent(pi);
+      notifications.notify(7, builder.build());
+    } catch (Throwable t) {
+      Log.w(TAG, "daily notification failed", t);
+    }
   }
 
   /** Blocking settle+render for the widget's binder thread (never call from main). */
@@ -477,14 +521,165 @@ public final class Tracker {
     });
   }
 
+  public static void setDayMode(final Context c, final int mode, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.setDayMode(d, mode, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static void setDayStartMinutes(final Context c, final int minutes, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.setDayStartMinutes(d, minutes, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static void setRetentionDays(final Context c, final int days, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.setRetentionDays(d, days);
+      }
+    });
+  }
+
+  public static void setFirstActivity(final Context c, final String id, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.setFirstActivity(d, id);
+      }
+    });
+  }
+
+  /** Replaces the whole state (JSON import). Verifies decodability before swapping. */
+  public static void replaceAll(final Context c, final Data incoming, final Listener l) {
+    IO.execute(new Runnable() {
+      @Override public void run() {
+        SyncOutcome outcome;
+        synchronized (LOCK) {
+          cache = incoming;
+          quarantinedFlag = false;
+          outcome = syncLocked(c, false);
+        }
+        if (l != null) l.onData(outcome);
+      }
+    });
+  }
+
+  /** Runs disk-backed helper work (file export/import) on the IO thread. */
+  public static void io(Runnable work) {
+    IO.execute(work);
+  }
+
+  public static void restoreArchived(final Context c, final String id, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.unarchiveTask(d, id, now, elapsed, tz);
+      }
+    });
+  }
+
+  public static void editSegment(final Context c, final int index, final String activityId,
+      final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.editSegment(d, index, activityId);
+      }
+    });
+  }
+
+  public static void splitSegment(final Context c, final int index, final long atMs,
+      final String leftActivityId, final String rightActivityId, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.splitSegment(d, index, atMs, leftActivityId, rightActivityId);
+      }
+    });
+  }
+
+  public static void deleteSegment(final Context c, final int index, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.deleteSegment(d, index);
+      }
+    });
+  }
+
+  public static void backfillSegment(final Context c, final String activityId, final long from,
+      final long to, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        return RoutineEngine.backfillSegment(d, activityId, from, to);
+      }
+    });
+  }
+
+  /** editTask + appearance (icon key and custom colour) in one transaction. */
+  public static void editTaskFull(final Context c, final String id, final String name,
+      final int icon, final int duration, final String counterparty, final String iconKey,
+      final int color, final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        Operation edited = RoutineEngine.editTask(d, id, name, icon, duration, counterparty,
+            now, elapsed, tz);
+        if (!edited.ok) return edited;
+        return RoutineEngine.updateAppearance(d, id, iconKey, color);
+      }
+    });
+  }
+
+  /** addTask + appearance in one transaction. */
+  public static void addTaskFull(final Context c, final String name, final int icon,
+      final int duration, final String donor, final String iconKey, final int color,
+      final Listener l) {
+    runEngineOp(c, l, new Change() {
+      @Override public Operation apply(Data d, long now, long elapsed, TimeZone tz) {
+        Operation added = RoutineEngine.addTask(d, name, icon, duration, donor, now, elapsed, tz);
+        if (!added.ok) return added;
+        // New tasks are appended before the fallback; target the one just added.
+        RoutineEngine.Task task = d.schedule.tasks.size() >= 2
+            ? d.schedule.tasks.get(d.schedule.tasks.size() - 2) : null;
+        return task == null ? added
+            : RoutineEngine.updateAppearance(d, task.id, iconKey, color);
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- widget
+
+  private static final Class<?>[] WIDGET_PROVIDERS = {
+      MainWidgetProvider.class, WidgetProviderWide.class, WidgetProviderNow.class
+  };
+
+  private static int[] allWidgetIds(Context context, AppWidgetManager manager) {
+    int total = 0;
+    int[][] perProvider = new int[WIDGET_PROVIDERS.length][];
+    for (int i = 0; i < WIDGET_PROVIDERS.length; i++) {
+      perProvider[i] = manager.getAppWidgetIds(new ComponentName(context, WIDGET_PROVIDERS[i]));
+      if (perProvider[i] != null) total += perProvider[i].length;
+    }
+    int[] ids = new int[total];
+    int cursor = 0;
+    for (int[] group : perProvider) {
+      if (group == null) continue;
+      System.arraycopy(group, 0, ids, cursor, group.length);
+      cursor += group.length;
+    }
+    return ids;
+  }
 
   public static void push(Context context, Data data) {
     try {
-      RemoteViews views = WidgetRenderer.build(context, data, false);
       AppWidgetManager manager = AppWidgetManager.getInstance(context);
-      manager.updateAppWidget(new ComponentName(context, MainWidgetProvider.class), views);
-      int[] ids = manager.getAppWidgetIds(new ComponentName(context, MainWidgetProvider.class));
+      manager.updateAppWidget(new ComponentName(context, MainWidgetProvider.class),
+          WidgetRenderer.build(context, data, false));
+      manager.updateAppWidget(new ComponentName(context, WidgetProviderWide.class),
+          WidgetRenderer.build(context, data, false));
+      manager.updateAppWidget(new ComponentName(context, WidgetProviderNow.class),
+          WidgetRenderer.buildNow(context, data));
+      int[] ids = allWidgetIds(context, manager);
       if (ids != null && ids.length > 0) manager.notifyAppWidgetViewDataChanged(ids, R.id.list);
     } catch (Throwable t) {
       Log.w(TAG, "widget repaint failed", t);
@@ -520,7 +715,7 @@ public final class Tracker {
   public static void schedule(Context context, Data data, long now) {
     try {
       AppWidgetManager manager = AppWidgetManager.getInstance(context);
-      int[] ids = manager.getAppWidgetIds(new ComponentName(context, MainWidgetProvider.class));
+      int[] ids = allWidgetIds(context, manager);
       if (ids == null || ids.length == 0) { cancelTickAlarm(context); return; }
       long delay = SAFETY_REFRESH_MS;
       if (data.state.phase == RoutineEngine.Phase.TRACKING) {

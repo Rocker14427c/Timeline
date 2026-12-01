@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light theme (system default). Dark: see values-night/themes.xml. -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_base</item>
+        <item name="android:statusBarColor">@color/bg_base</item>
+        <item name="android:navigationBarColor">@color/bg_base</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/study</item>
+        <item name="android:colorPrimary">@color/bg_base</item>
+        <item name="android:colorPrimaryDark">@color/bg_base</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <style name="TextDisplay">
+        <item name="android:textSize">@dimen/type_display</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextHeadline">
+        <item name="android:textSize">@dimen/type_headline</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextTitle">
+        <item name="android:textSize">@dimen/type_title</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextBody">
+        <item name="android:textSize">@dimen/type_body</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+    <style name="TextSecondary">
+        <item name="android:textSize">@dimen/type_body</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+    <style name="TextLabel">
+        <item name="android:textSize">@dimen/type_label</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+    <style name="TextCaption">
+        <item name="android:textSize">@dimen/type_caption</item>
+        <item name="android:textColor">@color/text_tertiary</item>
+    </style>
+</resources>

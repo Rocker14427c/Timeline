@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compact "Now" widget (2×1): header + the active activity only. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/now_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/bg_widget"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/now_dot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:src="@drawable/icbg_walk" />
+
+        <TextView
+            android:id="@+id/now_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="@string/app_name"
+            android:textSize="11dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium" />
+
+        <ImageView
+            android:id="@+id/now_refresh"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:padding="4dp"
+            android:src="@drawable/ic_refresh"
+            android:contentDescription="@string/refresh_now" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/now_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/now_icbg"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/icbg_walk" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/now_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/status_active"
+                android:textSize="11dp"
+                android:maxLines="2"
+                android:fontFamily="sans-serif-medium" />
+
+            <TextView
+                android:id="@+id/now_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="9dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/now_countdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="11dp"
+            android:maxLines="1"
+            android:fontFamily="sans-serif-medium" />
+    </LinearLayout>
+</LinearLayout>

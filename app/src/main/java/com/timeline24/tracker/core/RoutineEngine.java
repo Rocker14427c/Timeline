@@ -298,6 +298,8 @@ public final class RoutineEngine {
   public static final class Result {
     public boolean visualChanged;
     public boolean stateChanged;
+    /** True when settlement closed a local day (used for the opt-in daily notification). */
+    public boolean dayClosed;
   }
 
   public static final class Operation {
@@ -418,6 +420,7 @@ public final class RoutineEngine {
       if (s.dayStart > 0L) {
         s.dayFinalized = true;
         updateTodayRecord(d, tz);
+        r.dayClosed = true;
       }
       startDay(d, midnight, tz);
       r.visualChanged = true; r.stateChanged = true;
@@ -1457,6 +1460,70 @@ public final class RoutineEngine {
     }
   }
 
+  // ---------------------------------------------------------------- settings operations
+
+  /** Switches between Strict budget and Flexible log for the rest of the day (choice †7). */
+  public static Operation setDayMode(Data d, int mode, long now, long elapsed, TimeZone tz) {
+    if (mode != MODE_STRICT_BUDGET && mode != MODE_FLEXIBLE_LOG)
+      return Operation.error("Unknown day mode.");
+    d.settings.dayMode = mode;
+    settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
+    return Operation.ok(mode == MODE_FLEXIBLE_LOG
+        ? "Flexible log on: time stays on your current activity."
+        : "Strict budget on: budgets cap each activity's daily time.");
+  }
+
+  /** Sets the configured day start (minutes after local midnight) and re-anchors the day. */
+  public static Operation setDayStartMinutes(Data d, int minutes, long now, long elapsed,
+      TimeZone tz) {
+    if (minutes < 0 || minutes > 1439) return Operation.error("Day start must be a valid time.");
+    if (d.settings.dayStartMinutes == minutes) return Operation.ok("Day start unchanged.");
+    d.settings.dayStartMinutes = minutes;
+    if (d.state.dayStart > 0L) {
+      // The current day keeps its anchor (transitory-day rule); the next real boundary
+      // follows the new setting.
+      d.state.nextMidnight = nextDayStart(now, tz, minutes);
+      settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
+    }
+    return Operation.ok("Days now start at " + (minutes / 60) + ":" + String.format(
+        java.util.Locale.US, "%02d", minutes % 60) + ".");
+  }
+
+  /** Sets history retention and prunes immediately (change †10). */
+  public static Operation setRetentionDays(Data d, int days) {
+    if (days != 30 && days != 90 && days != 365 && days != 0)
+      return Operation.error("Retention must be 30, 90, 365 days, or forever.");
+    d.settings.retentionDays = days;
+    updateTodayRecord(d, TimeZone.getDefault());
+    return Operation.ok(days == 0 ? "History is kept forever." : "History keeps the last " + days + " days.");
+  }
+
+  /** Chooses which activity first receives time on a new install/day. */
+  public static Operation setFirstActivity(Data d, String id) {
+    if (d.schedule.find(id) == null) return Operation.error("Unknown activity.");
+    if (id.equals(d.schedule.otherId))
+      return Operation.error("Choose a concrete activity, not the fallback.");
+    d.settings.firstActivityId = id;
+    return Operation.ok("New days now start on " + d.schedule.find(id).name + ".");
+  }
+
+  /** Sets an activity's icon key (null = legacy family) and custom colour (0 = family colour). */
+  public static Operation updateAppearance(Data d, String id, String iconKey, int color) {
+    Task task = d.schedule.find(id);
+    if (task == null) return Operation.error("That task is no longer in this schedule.");
+    task.iconKey = iconKey;
+    task.color = color;
+    // Keep the legacy icon family roughly in sync for older widgets/exports.
+    if (iconKey != null) {
+      if ("walk".equals(iconKey)) task.icon = 0;
+      else if ("book".equals(iconKey)) task.icon = 1;
+      else if ("food".equals(iconKey)) task.icon = 2;
+      else if ("moon".equals(iconKey)) task.icon = 3;
+      else task.icon = 4;
+    }
+    return Operation.ok(task.name + " updated.");
+  }
+
   /** Recomputes the derived {@code consumedMs} cache from the segment chain. */
   public static void recomputeConsumedFromSegments(Data d) {
     if (d == null || d.state == null) return;
@@ -1571,6 +1638,27 @@ public final class RoutineEngine {
     if (!deleted.ok) return deleted;
     d.archived.add(task.copy());
     return Operation.ok(task.name + " archived. History keeps its identity.");
+  }
+
+  /** Restores an archived task to the live schedule (its history identity is already kept). */
+  public static Operation unarchiveTask(Data d, String id, long now, long elapsed, TimeZone tz) {
+    Task found = null;
+    for (Task task : d.archived) {
+      if (task.id.equals(id)) { found = task; break; }
+    }
+    if (found == null) return Operation.error("That activity is not archived.");
+    if (d.schedule.find(found.id) != null) return Operation.error("That activity already exists.");
+    settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
+    // Restore before the fallback so Other keeps its defined buffer role.
+    int index = d.schedule.tasks.size() - 1;
+    for (int i = 0; i < d.schedule.tasks.size(); i++) {
+      if (d.schedule.tasks.get(i).id.equals(d.schedule.otherId)) { index = i; break; }
+    }
+    d.schedule.tasks.add(index, found.copy());
+    if (!d.state.consumedMs.containsKey(found.id)) d.state.consumedMs.put(found.id, 0L);
+    if (!d.state.splitPartIndex.containsKey(found.id)) d.state.splitPartIndex.put(found.id, 0);
+    d.archived.remove(found);
+    return Operation.ok(found.name + " restored.");
   }
 
   // ---------------------------------------------------------------- history

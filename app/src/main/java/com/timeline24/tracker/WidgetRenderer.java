@@ -6,6 +6,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import com.timeline24.tracker.core.Fmt;
 import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.WidgetHeaderModel;
@@ -76,6 +77,56 @@ public final class WidgetRenderer {
       views.setRemoteAdapter(R.id.list, new Intent(context, WidgetService.class));
       views.setEmptyView(R.id.list, R.id.list_loading);
       views.setPendingIntentTemplate(R.id.list, Tracker.listTapTemplate(context));
+    }
+    return views;
+  }
+
+  /**
+   * Compact "Now" widget (2×1): the active activity with a live launcher-rendered countdown.
+   * Rows are click-to-open; the refresh icon re-settles immediately.
+   */
+  public static RemoteViews buildNow(Context context, Data data) {
+    RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_now);
+    views.setOnClickPendingIntent(R.id.now_refresh, Tracker.refreshIntent(context));
+    Intent open = new Intent(context, MainActivity.class)
+        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    views.setOnClickPendingIntent(R.id.now_row, android.app.PendingIntent.getActivity(context, 202,
+        open, android.app.PendingIntent.FLAG_UPDATE_CURRENT
+            | android.app.PendingIntent.FLAG_IMMUTABLE));
+    if (data == null || data.state == null) return views;
+    long now = System.currentTimeMillis();
+    long elapsedNow = SystemClock.elapsedRealtime();
+    RoutineEngine.State state = data.state;
+    RoutineEngine.Task active = state.activeId == null ? null : data.schedule.find(state.activeId);
+
+    WidgetHeaderModel.Header header = WidgetHeaderModel.header(data, now, elapsedNow);
+    views.setInt(R.id.now_dot, "setBackgroundResource",
+        header.iconIndex >= 0 ? DOT_RES[header.iconIndex] : R.drawable.dot_grey);
+    views.setTextViewText(R.id.now_title, "24H Tracker");
+
+    if (active == null) {
+      views.setTextViewText(R.id.now_name, header.status);
+      views.setTextViewText(R.id.now_status, "");
+      views.setTextViewText(R.id.now_countdown, "");
+      views.setChronometer(R.id.now_countdown, elapsedNow, "", false);
+      return views;
+    }
+    int palette = Ui.paletteIndex(context, active);
+    int icon = Math.max(0, Math.min(4, active.icon));
+    views.setInt(R.id.now_icbg, "setBackgroundResource",
+        Ui.paletteRes(context, "icbg_c", palette, R.drawable.icbg_walk));
+    views.setTextViewText(R.id.now_name, active.name);
+    long used = state.consumed(active.id);
+    views.setTextViewText(R.id.now_status, header.status);
+    views.setTextColor(R.id.now_status, header.statusColor);
+    if (header.showCountdown) {
+      views.setViewVisibility(R.id.now_countdown, View.VISIBLE);
+      views.setChronometer(R.id.now_countdown, header.countdownBaseElapsed,
+          header.countdownFormat, true);
+      views.setChronometerCountDown(R.id.now_countdown, true);
+      views.setTextColor(R.id.now_countdown, header.countdownColor);
+    } else {
+      views.setTextViewText(R.id.now_countdown, Fmt.hm(used));
     }
     return views;
   }

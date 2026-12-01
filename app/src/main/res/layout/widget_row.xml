@@ -83,6 +83,7 @@
                     android:layout_height="wrap_content"
                     android:text="Walk"
                     android:textSize="11dp"
+                    android:maxLines="2"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView

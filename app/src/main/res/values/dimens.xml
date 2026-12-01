@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spacing scale -->
+    <dimen name="space_xxs">2dp</dimen>
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_sm">8dp</dimen>
+    <dimen name="space_md">12dp</dimen>
+    <dimen name="space_lg">16dp</dimen>
+    <dimen name="space_xl">24dp</dimen>
+    <dimen name="space_xxl">32dp</dimen>
+
+    <!-- Corner radii -->
+    <dimen name="radius_sm">8dp</dimen>
+    <dimen name="radius_md">12dp</dimen>
+    <dimen name="radius_lg">16dp</dimen>
+    <dimen name="radius_full">999dp</dimen>
+
+    <!-- Touch targets (a11y floor) -->
+    <dimen name="touch_target">48dp</dimen>
+    <dimen name="icon_size">24dp</dimen>
+    <dimen name="icon_size_lg">32dp</dimen>
+    <dimen name="avatar_size">44dp</dimen>
+
+    <!-- Type scale (all user text in sp; wraps, never fixed heights) -->
+    <dimen name="type_display">34sp</dimen>
+    <dimen name="type_headline">24sp</dimen>
+    <dimen name="type_title">18sp</dimen>
+    <dimen name="type_body">15sp</dimen>
+    <dimen name="type_label">13sp</dimen>
+    <dimen name="type_caption">12sp</dimen>
+</resources>
