@@ -60,10 +60,12 @@ jobs:
           git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
 
-  # Publish the APK as a GitHub Release whenever a v* tag is pushed.
-  # Uploads happen from GitHub's own infrastructure, so no local network access needed.
+  # Publish the APK as a GitHub Release whenever a v* tag is pushed, or whenever a branch
+  # commit asks for it with [release] in its message. Uploads happen from GitHub's own
+  # infrastructure, so an authoring environment without access to uploads.github.com can still
+  # deliver the artifact.
   release:
-    if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release-v1.3-test]')
+    if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -88,8 +90,17 @@ jobs:
         run: |
           release_tag="$GITHUB_REF_NAME"
           if [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            release_tag="v1.3-test"
+            # Publish the version the manifest declares, so a branch release and the APK can
+            # never disagree, and no throwaway test tag is created.
+            version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' \
+              app/src/main/AndroidManifest.xml | head -1)
+            if [ -z "$version" ]; then
+              echo "ERROR: no versionName in the manifest; cannot name a release" >&2
+              exit 1
+            fi
+            release_tag="v$version"
           fi
+          echo "Publishing $release_tag"
           if gh release view "$release_tag" >/dev/null 2>&1; then
             gh release upload "$release_tag" dist/24h-activity-tracker.apk --clobber
           elif [[ "$release_tag" == *-test* || "$release_tag" == *-rc* ]]; then
