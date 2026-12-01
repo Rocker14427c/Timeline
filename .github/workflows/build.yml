@@ -303,6 +303,23 @@ jobs:
           # Report every failure instead of letting `bash -e` abort on the first one: this lane has
           # no local equivalent, so the log is the only way to see what the runner did.
           set +e
+          # Job logs and artifacts sit on blob hosts this project's authoring environment cannot
+          # reach, but check-run annotations can be read back through the API. So every failure
+          # here reports the runner's own words as annotations before it exits.
+          annotate() {  # $1 = title, $2 = file
+            [ -s "$2" ] || return 0
+            head -c 4000 "$2" | while IFS= read -r line; do
+              printf '::error title=%s::%s\n' "$1" "${line//%/%25}"
+            done
+          }
+          fail() {  # $1 = reason
+            printf '::error title=emulator lane::%s\n' "$1"
+            annotate "acceleration" dist/screenshots/acceleration.txt
+            annotate "avdmanager" dist/screenshots/avdmanager.txt
+            annotate "list-avds" dist/screenshots/list-avds.txt
+            annotate "emulator.log" emulator.log
+            exit 1
+          }
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -403,7 +420,7 @@ jobs:
           if ! boot_emulator swiftshader_indirect; then
             echo "swiftshader_indirect did not stay up; retrying with -gpu host"
             tail -40 emulator.log
-            boot_emulator host || { echo "FAIL: the emulator exited during startup"; tail -80 emulator.log; exit 1; }
+            boot_emulator host || fail "the emulator process exited during startup under both -gpu modes"
           fi
           adb devices
           deadline=$(( $(date +%s) + 720 ))
@@ -412,12 +429,14 @@ jobs:
             boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             if [ "$boot" = "1" ]; then booted=1; break; fi
             if ! kill -0 "$emu_pid" 2>/dev/null; then
-              echo "FAIL: the emulator died while booting"; tail -80 emulator.log; exit 1
+              fail "the emulator died while booting"
             fi
             sleep 10
           done
           if [ "$booted" != "1" ]; then
-            echo "FAIL: emulator boot timeout"; adb devices; tail -120 emulator.log; exit 1
+            adb devices > dist/screenshots/adb-devices.txt 2>&1
+            annotate "adb devices" dist/screenshots/adb-devices.txt
+            fail "emulator boot timeout: sys.boot_completed never reached 1"
           fi
           echo "Emulator booted (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
           adb shell settings put global window_animation_scale 0
@@ -492,6 +511,9 @@ jobs:
           set +e
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
+          # This job built its own APK over the tracked artifact, and a rebase refuses to run on a
+          # dirty tree - which is why an earlier attempt reported success without pushing anything.
+          git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
           mkdir -p dist/ci-logs
           cp -f dist/screenshots/*.txt dist/ci-logs/ 2>/dev/null
           cp -f dist/screenshots/emulator.log dist/ci-logs/ 2>/dev/null
@@ -500,8 +522,11 @@ jobs:
           if git diff --cached --quiet; then echo "no diagnostics to commit"; exit 0; fi
           git commit -m "[skip ci] macOS emulator lane diagnostics"
           for i in 1 2 3 4 5; do
-            if git pull --rebase origin "$GITHUB_REF_NAME" && \
-                git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then exit 0; fi
+            if git -c rebase.autoStash=true pull --rebase origin "$GITHUB_REF_NAME" && \
+                git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+              echo "diagnostics pushed"
+              exit 0
+            fi
             sleep 5
           done
           echo "diagnostics push failed after retries"
