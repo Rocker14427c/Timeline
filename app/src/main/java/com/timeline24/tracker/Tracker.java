@@ -11,12 +11,18 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.widget.RemoteViews;
 
+import com.timeline24.tracker.core.Migrations;
+import com.timeline24.tracker.core.PayloadCodec;
 import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.Operation;
 import com.timeline24.tracker.core.RoutineEngine.Result;
+import com.timeline24.tracker.core.StateRepository;
 
+import java.io.File;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TimeZone;
 
 /** Android persistence/scheduling boundary. RoutineEngine is the only tracking source of truth. */
@@ -28,6 +34,7 @@ public final class Tracker {
 
   private static final String PREFS = "tracker_state";
   private static final String PREFS_MIRROR = "tracker_state_mirror";
+  private static final String STATE_DIR = "state";
   private static final Object LOCK = new Object();
   private static final int TICK_RC = 42;
   private static final int LIST_TAP_RC = 200;
@@ -49,67 +56,68 @@ public final class Tracker {
 
   // ---------------------------------------------------------------- persistence
 
-  private static Data readPayload(SharedPreferences preferences) {
-    if (preferences == null || !preferences.contains("payload")) return null;
-    try { return RoutineCodec.decode(preferences.getString("payload", null)); }
-    catch (Throwable ignored) { return null; }
+  private static StateRepository repository(Context context) {
+    return new StateRepository(new File(context.getFilesDir(), STATE_DIR),
+        new StateRepository.Logger() {
+          @Override public void warn(String message, Throwable error) {
+            Log.w(TAG, message, error);
+          }
+        });
+  }
+
+  /** Decodes a legacy v1.2 fixed-index payload from prefs strings; null when none/undecodable. */
+  private static Data migrateLegacyFixedIndex(SharedPreferences preferences) {
+    if (preferences == null || preferences.contains("payload")) return null;
+    Map<String, String> flat = new HashMap<String, String>();
+    for (String key : new String[] {"v", "phase", "active", "dayStart", "nextMidnight",
+        "lastWall", "lastElapsed", "c0", "c1", "c2", "c3", "c4"}) {
+      Object value = preferences.getAll().get(key);
+      if (value != null) flat.put(key, String.valueOf(value));
+    }
+    if (!"1".equals(flat.get("v"))) return null;
+    return Migrations.fromLegacyFixedIndex(flat);
   }
 
   private static Data ensureLocked(Context context) {
     SharedPreferences primary = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     SharedPreferences mirror = context.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
-    Data a = readPayload(primary); Data b = readPayload(mirror);
-    long stampA = a == null ? Long.MIN_VALUE : primary.getLong("savedAt", 0L);
-    long stampB = b == null ? Long.MIN_VALUE : mirror.getLong("savedAt", 0L);
-    Data data = stampB > stampA ? b : a;
+    StateRepository repository = repository(context);
+    StateRepository.LoadResult loaded = repository.load();
+    Data data = loaded.data;
     if (data == null) {
-      // One-time migration from the fixed-index v1.2 state. Keep all elapsed time and anchors.
-      data = migrateLegacy(primary);
-      if (data == null) data = migrateLegacy(mirror);
-      if (data == null) data = RoutineEngine.freshData(System.currentTimeMillis(), TimeZone.getDefault());
-      persistLocked(context, data);
+      // One-shot migration for apps upgraded from a release that persisted the JSON payload in
+      // SharedPreferences (schema 2). Preferences are left untouched (read-only legacy).
+      Data fromPrefs = readPrefsPayload(primary, mirror);
+      if (fromPrefs != null) {
+        repository.save(fromPrefs);
+        data = fromPrefs;
+      }
+    }
+    if (data == null) {
+      // One-time migration from the fixed-index v1.2 state. Keeps all elapsed time and anchors.
+      data = migrateLegacyFixedIndex(primary);
+      if (data == null) data = migrateLegacyFixedIndex(mirror);
+      if (data != null) repository.save(data);
+    }
+    if (data == null) {
+      data = RoutineEngine.freshData(System.currentTimeMillis(), TimeZone.getDefault());
+      repository.save(data);
     }
     return data;
   }
 
-  private static Data migrateLegacy(SharedPreferences preferences) {
-    if (preferences == null || preferences.contains("payload")
-        || preferences.getInt("v", 0) != 1) return null;
+  private static Data readPrefsPayload(SharedPreferences primary, SharedPreferences mirror) {
+    long stampA = primary == null ? Long.MIN_VALUE : primary.getLong("savedAt", 0L);
+    long stampB = mirror == null ? Long.MIN_VALUE : mirror.getLong("savedAt", 0L);
+    SharedPreferences best = stampB > stampA ? mirror : primary;
+    if (best == null || !best.contains("payload")) {
+      best = stampB > stampA ? primary : mirror;
+      if (best == null || !best.contains("payload")) return null;
+    }
+    String payload = best.getString("payload", null);
     try {
-      long now = System.currentTimeMillis();
-      TimeZone tz = TimeZone.getDefault();
-      Data data = new Data();
-      data.schedule = RoutineEngine.defaultSchedule();
-      RoutineEngine.State state = new RoutineEngine.State();
-      int phase = preferences.getInt("phase", 0);
-      if (phase == 1) state.phase = RoutineEngine.Phase.TRACKING;
-      else if (phase == 2) state.phase = RoutineEngine.Phase.USER_LEFT;
-      else state.phase = RoutineEngine.Phase.WAITING;
-      String[] ids = { "walk", "study", "eat", "sleep", RoutineEngine.OTHER_ID };
-      int oldActive = preferences.getInt("active", -1);
-      state.activeId = oldActive >= 0 && oldActive < ids.length ? ids[oldActive] : null;
-      state.dayStart = preferences.getLong("dayStart", 0L);
-      state.nextMidnight = preferences.getLong("nextMidnight", RoutineEngine.nextMidnight(now, tz));
-      state.lastSettleWall = preferences.getLong("lastWall", now);
-      state.lastSettleElapsed = preferences.getLong("lastElapsed", 0L);
-      state.unresolvedUserLeft = state.phase == RoutineEngine.Phase.USER_LEFT;
-      for (int i = 0; i < ids.length; i++) {
-        long consumed = Math.max(0L, preferences.getLong("c" + i, 0L));
-        state.consumedMs.put(ids[i], consumed); state.splitPartIndex.put(ids[i], 0);
-      }
-      if (state.dayStart > 0L) {
-        for (RoutineEngine.Task task : data.schedule.tasks) {
-          RoutineEngine.DayTask snapshot = new RoutineEngine.DayTask();
-          snapshot.id = task.id; snapshot.name = task.name; snapshot.icon = task.icon;
-          snapshot.plannedMinutes = task.durationMinutes;
-          state.dayTasks.add(snapshot);
-        }
-      }
-      data.state = state;
-      RoutineEngine.updateTodayRecord(data, tz);
-      return data;
-    } catch (Throwable t) {
-      Log.w(TAG, "legacy state migration failed", t);
+      return PayloadCodec.decode(payload);
+    } catch (Throwable ignored) {
       return null;
     }
   }
@@ -117,21 +125,12 @@ public final class Tracker {
   private static void persistLocked(Context context, Data data) {
     try {
       RoutineEngine.updateTodayRecord(data, TimeZone.getDefault());
-      String payload = RoutineCodec.encode(data);
-      SharedPreferences primary = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-      SharedPreferences mirror = context.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
-      long previous = Math.max(primary.getLong("savedAt", 0L), mirror.getLong("savedAt", 0L));
-      long savedAt = Math.max(System.currentTimeMillis(), previous + 1L);
-      write(mirror, payload, savedAt);
-      write(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), payload, savedAt);
+      if (!repository(context).save(data)) {
+        Log.e(TAG, "Could not persist tracker state to the atomic store");
+      }
     } catch (Throwable t) {
       Log.e(TAG, "Could not persist tracker state", t);
     }
-  }
-
-  private static void write(SharedPreferences preferences, String payload, long savedAt) {
-    preferences.edit().clear().putInt("v", 2).putLong("savedAt", savedAt)
-        .putString("payload", payload).commit();
   }
 
   /** Read a detached view of the persisted schedule and runtime. */
@@ -211,10 +210,6 @@ public final class Tracker {
         persistLocked(context, data); schedule(context, data, now); push(context, data);
       } catch (Throwable t) { Log.w(TAG, "clock update failed", t); }
     }
-  }
-
-  public static void onShutdown(Context context) {
-    sync(context, false);
   }
 
   // ---------------------------------------------------------------- customization API
@@ -361,16 +356,18 @@ public final class Tracker {
   }
 
   /**
-   * One inexact, timestamp-aligned wake-up at the earliest useful boundary. No foreground
-   * service or exact-alarm permission is used; Doze may defer repainting, but settlement is
-   * always recomputed from wall-clock time and the launcher renders Chronometer seconds itself.
+   * One inexact, timestamp-aligned wake-up at the earliest useful boundary, plus an inexact
+   * 30-minute safety refresh. No foreground service or exact-alarm permission is used; Doze
+   * may defer the *rows* repaint, but settlement is always recomputed from wall-clock time
+   * and the launcher renders Chronometer seconds itself. Battery cost drops from up to
+   * 1,440 wake-ups a day to roughly 48.
    */
   public static void schedule(Context context, Data data, long now) {
     try {
       AppWidgetManager manager = AppWidgetManager.getInstance(context);
       int[] ids = manager.getAppWidgetIds(new ComponentName(context, MainWidgetProvider.class));
       if (ids == null || ids.length == 0) { cancelTickAlarm(context); return; }
-      long delay = 60_000L - (now % 60_000L);
+      long delay = SAFETY_REFRESH_MS;
       long transition = RoutineEngine.nextTransitionRemainingMs(data);
       if (data.state.phase == RoutineEngine.Phase.TRACKING && transition > 0L)
         delay = Math.min(delay, transition);
@@ -384,6 +381,8 @@ public final class Tracker {
       else alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, trigger, intent);
     } catch (Throwable t) { Log.w(TAG, "could not schedule widget refresh", t); }
   }
+
+  private static final long SAFETY_REFRESH_MS = 30L * 60_000L;
 
   /** Compatibility overload used by the widget lifecycle callback. */
   public static void schedule(Context context, long now) {

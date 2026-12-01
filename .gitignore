@@ -9,3 +9,7 @@ dist/
 *.iml
 local.properties
 .DS_Store
+
+# Local verification toolchain (never committed)
+.tools/
+.venv-jdk/

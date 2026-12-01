@@ -2,8 +2,11 @@ package com.timeline24.tracker;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -114,6 +117,51 @@ public class MainActivity extends Activity {
     }
   };
 
+  /**
+   * Manifest receivers cannot see clock adjustments on API 26+, so the app registers for them
+   * while it exists. Every settlement is timestamp-based anyway; this just makes the UI snap
+   * to the right day immediately instead of on the next tick.
+   */
+  private final BroadcastReceiver timeChangesReceiver = new BroadcastReceiver() {
+    @Override public void onReceive(Context context, Intent intent) {
+      String action = intent == null ? null : intent.getAction();
+      if (Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+        Tracker.onTimezoneChanged(MainActivity.this);
+      } else {
+        Tracker.onTimeChanged(MainActivity.this);
+      }
+      refresh(true);
+    }
+  };
+
+  private void registerTimeChangeReceiver() {
+    try {
+      IntentFilter filter = new IntentFilter();
+      filter.addAction(Intent.ACTION_TIME_SET);
+      filter.addAction(Intent.ACTION_TIME_CHANGED);
+      filter.addAction(Intent.ACTION_DATE_CHANGED);
+      filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+      // No AndroidX in this app: RECEIVER_NOT_EXPORTED (required on API 33+) is only
+      // referenced behind an SDK guard.
+      if (Build.VERSION.SDK_INT >= 33) {
+        registerReceiver(timeChangesReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+      } else {
+        registerReceiver(timeChangesReceiver, filter);
+      }
+    } catch (Throwable t) {
+      // Fall through to timestamp-based settlement on every resume; never crash on registration.
+      android.util.Log.w("MainActivity", "time receiver unavailable", t);
+    }
+  }
+
+  private void unregisterTimeChangeReceiver() {
+    try {
+      unregisterReceiver(timeChangesReceiver);
+    } catch (Throwable ignored) {
+      // Not registered (register failed earlier) — fine.
+    }
+  }
+
   @Override protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     getWindow().setStatusBarColor(BG);
@@ -131,11 +179,13 @@ public class MainActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume(); resumed = true; refresh(false);
+    registerTimeChangeReceiver();
     handler.removeCallbacks(ticker); handler.post(ticker);
   }
 
   @Override protected void onPause() {
     resumed = false; handler.removeCallbacks(ticker);
+    unregisterTimeChangeReceiver();
     super.onPause();
   }
 
@@ -676,7 +726,8 @@ public class MainActivity extends Activity {
 
   private void renderHistory(LinearLayout root) {
     addSectionHeader(root, "History", "Your last 14 days, stored on this device.");
-    int streak = RoutineEngine.visibleStreak(data.history, TimeZone.getDefault(), System.currentTimeMillis());
+    int dayStartMinutes = data.settings == null ? 0 : data.settings.dayStartMinutes;
+    int streak = RoutineEngine.visibleStreak(data.history, TimeZone.getDefault(), System.currentTimeMillis(), dayStartMinutes);
     LinearLayout streakCard = card(); streakCard.setPadding(dp(16), dp(14), dp(16), dp(14));
     LinearLayout.LayoutParams streakLp = matchWrap(); streakLp.topMargin = dp(14); root.addView(streakCard, streakLp);
     TextView streakTitle = text(streak >= 3 ? "✦  " + streak + " day streak" : "Streaks start at 3 completed days", 15,

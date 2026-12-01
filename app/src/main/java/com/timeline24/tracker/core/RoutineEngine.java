@@ -125,6 +125,10 @@ public final class RoutineEngine {
     public boolean qualifying;
     public boolean userLeft;
     public boolean finalized;
+    /** Segment log for the day; empty for days recorded before v1.4 (see totalsOnly). */
+    public final ArrayList<Segments.Segment> segments = new ArrayList<Segments.Segment>();
+    /** True when the record carries totals only (recorded before the segment log existed). */
+    public boolean totalsOnly = false;
     public final ArrayList<DayTask> tasks = new ArrayList<DayTask>();
     public final ArrayList<String> adjustments = new ArrayList<String>();
 
@@ -133,6 +137,8 @@ public final class RoutineEngine {
       r.dayStart = dayStart; r.completionPercent = completionPercent;
       r.recoveryMinutes = recoveryMinutes; r.qualifying = qualifying; r.userLeft = userLeft;
       r.finalized = finalized;
+      for (Segments.Segment segment : segments) r.segments.add(segment.copy());
+      r.totalsOnly = totalsOnly;
       for (DayTask t : tasks) r.tasks.add(t.copy());
       r.adjustments.addAll(adjustments);
       return r;
@@ -165,6 +171,10 @@ public final class RoutineEngine {
     public long splitBreakElapsedMs;
     public final LinkedHashMap<String, Long> splitBreaksConsumedMs =
         new LinkedHashMap<String, Long>();
+    /** Segment log for the in-flight day (source of truth for timeline/history). */
+    public final ArrayList<Segments.Segment> segments = new ArrayList<Segments.Segment>();
+    /** True when this day began before the segment log existed (totals-only history). */
+    public boolean segmentsLost = false;
     public String lastInterruptedTaskId;
     public long lastInterruptedRemainingMs;
     public boolean unresolvedUserLeft;
@@ -184,6 +194,8 @@ public final class RoutineEngine {
 
     public State copy() {
       State s = new State();
+      for (Segments.Segment segment : segments) s.segments.add(segment.copy());
+      s.segmentsLost = segmentsLost;
       s.phase = phase; s.activeId = activeId; s.dayStart = dayStart;
       s.nextMidnight = nextMidnight; s.lastSettleWall = lastSettleWall;
       s.lastSettleElapsed = lastSettleElapsed; s.completedAt = completedAt;
@@ -201,9 +213,34 @@ public final class RoutineEngine {
     }
   }
 
+  /** Install-wide settings that change engine semantics. */
+  public static final class Settings {
+    public static final String MODE_STRICT = "strict";
+    public static final String MODE_FLEXIBLE = "flexible";
+    /** STRICT = budgets enforced with User Left; FLEXIBLE = budgets are optional targets. */
+    public String dayMode = MODE_STRICT;
+    /** Local minute of the day the 24h cycle starts at (0 = 00:00). */
+    public int dayStartMinutes = 0;
+    /** Task started first each day; null/absent falls back to SLEEP_ID then first position. */
+    public String firstTaskId = SLEEP_ID;
+    /** Fallback task for exhausted budgets and downtime; null uses schedule.otherId. */
+    public String fallbackTaskId = null;
+    /** Days of history to keep (0 = keep forever, hard-capped at 3660 days). */
+    public int retentionDays = 90;
+    public Settings copy() {
+      Settings out = new Settings();
+      out.dayMode = dayMode; out.dayStartMinutes = dayStartMinutes;
+      out.firstTaskId = firstTaskId; out.fallbackTaskId = fallbackTaskId;
+      out.retentionDays = retentionDays;
+      return out;
+    }
+    public boolean isFlexible() { return MODE_FLEXIBLE.equals(dayMode); }
+  }
+
   public static final class Data {
     public Schedule schedule = defaultSchedule();
     public State state = new State();
+    public Settings settings = new Settings();
     /** Last 14 local days, oldest first. The current day is updated in place. */
     public final ArrayList<DailyRecord> history = new ArrayList<DailyRecord>();
     public final ArrayList<Preset> presets = new ArrayList<Preset>();
@@ -212,6 +249,7 @@ public final class RoutineEngine {
 
     public Data copy() {
       Data d = new Data(); d.schedule = schedule.copy(); d.state = state.copy();
+      d.settings = settings.copy();
       d.retiredMinutes = retiredMinutes;
       for (DailyRecord r : history) d.history.add(r.copy());
       for (Preset p : presets) d.presets.add(p.copy());
@@ -252,36 +290,100 @@ public final class RoutineEngine {
     return d;
   }
 
+  /**
+   * A fresh install starts tracking immediately: the current local day is opened at its
+   * boundary and the elapsed part of the partial first day is charged to the fallback
+   * activity through the reboot-downtime rule (clamped, and never allowed to lock the
+   * user out). See docs/IMPROVEMENT_PLAN.md §5 for the design note.
+   */
   public static void freshInstall(Data d, long now, TimeZone tz) {
     d.state = new State();
     d.retiredMinutes = 0;
-    d.state.phase = Phase.WAITING;
-    d.state.activeId = null;
-    d.state.dayStart = 0L;
-    d.state.nextMidnight = nextMidnight(now, tz);
+    long dayStart = startOfDay(now, tz, d.settings.dayStartMinutes);
+    startDay(d, dayStart, tz);
+    long downtime = Math.max(0L, now - dayStart);
+    if (downtime > 0L) {
+      Result downtimeResult = new Result();
+      // Boundary-style charge: clamped by the fallback budget, never enters User Left.
+      charge(d, downtime, true, false, downtimeResult, dayStart);
+    }
     d.state.lastSettleWall = now;
     d.state.lastSettleElapsed = 0L;
-    // Treat the first couple of minutes after local midnight as the midnight launch window;
-    // ordinary mid-day installs still wait for the next day just as v1.2 did.
-    long today = startOfToday(now, tz);
-    if (now >= today && now - today <= 2L * MINUTE_MS) startDay(d, today, tz);
+    updateTodayRecord(d, tz);
   }
 
-  public static long nextMidnight(long now, TimeZone tz) {
+  /** Local wall-clock boundary of the day containing {@code now} (00:00 unless configured). */
+  public static long startOfDay(long now, TimeZone tz, int dayStartMinutes) {
+    int minutes = clampDayStartMinutes(dayStartMinutes);
     Calendar c = Calendar.getInstance(tz);
     c.setTimeInMillis(now);
-    c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0);
+    c.set(Calendar.HOUR_OF_DAY, minutes / 60);
+    c.set(Calendar.MINUTE, minutes % 60);
+    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+    if (c.getTimeInMillis() > now) c.add(Calendar.DAY_OF_YEAR, -1);
+    return c.getTimeInMillis();
+  }
+
+  /** Next local wall-clock boundary after {@code now} (00:00 unless configured). */
+  public static long nextBoundary(long now, TimeZone tz, int dayStartMinutes) {
+    int minutes = clampDayStartMinutes(dayStartMinutes);
+    Calendar c = Calendar.getInstance(tz);
+    c.setTimeInMillis(now);
+    c.set(Calendar.HOUR_OF_DAY, minutes / 60);
+    c.set(Calendar.MINUTE, minutes % 60);
     c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
     if (c.getTimeInMillis() <= now) c.add(Calendar.DAY_OF_YEAR, 1);
     return c.getTimeInMillis();
   }
 
+  private static int clampDayStartMinutes(int dayStartMinutes) {
+    if (dayStartMinutes < 0) return 0;
+    if (dayStartMinutes >= 24 * 60) return 24 * 60 - 1;
+    return dayStartMinutes;
+  }
+
+  public static long nextMidnight(long now, TimeZone tz) {
+    return nextBoundary(now, tz, 0);
+  }
+
   public static long startOfToday(long now, TimeZone tz) {
-    Calendar c = Calendar.getInstance(tz);
-    c.setTimeInMillis(now);
-    c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0);
-    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-    return c.getTimeInMillis();
+    return startOfDay(now, tz, 0);
+  }
+
+  /** The configured fallback id, validated against the schedule (first task if missing). */
+  static String resolveFallbackId(Data d) {
+    if (d == null || d.schedule == null) return null;
+    if (d.settings != null && d.settings.fallbackTaskId != null
+        && d.schedule.find(d.settings.fallbackTaskId) != null) {
+      return d.settings.fallbackTaskId;
+    }
+    if (d.schedule.otherId != null && d.schedule.find(d.schedule.otherId) != null) {
+      return d.schedule.otherId;
+    }
+    return d.schedule.tasks.isEmpty() ? null : d.schedule.tasks.get(0).id;
+  }
+
+  /** The configured first-task id, validated (Sleep by default), then any incomplete task. */
+  static String resolveFirstTaskId(Data d) {
+    if (d == null || d.schedule == null) return null;
+    String configured = d.settings == null ? null : d.settings.firstTaskId;
+    if (configured != null && d.schedule.find(configured) != null) return configured;
+    if (d.schedule.find(SLEEP_ID) != null) return SLEEP_ID;
+    return d.schedule.tasks.isEmpty() ? null : d.schedule.tasks.get(0).id;
+  }
+
+  private static boolean flexible(Data d) {
+    return d != null && d.settings != null && d.settings.isFlexible();
+  }
+
+  /** Configured fallback task (Other by default), validated and order-corrected. */
+  private static Task fallbackTask(Data d) {
+    String id = resolveFallbackId(d);
+    return id == null ? null : d.schedule.find(id);
+  }
+
+  private static void appendSegment(Data d, String activityId, long start, long end, int kind) {
+    Segments.append(d.state.segments, activityId, start, end, kind);
   }
 
   public static boolean looksLikeReboot(State s, long nowWall, long nowElapsed) {
@@ -295,12 +397,17 @@ public final class RoutineEngine {
     Result r = new Result();
     if (d == null || d.schedule == null || d.state == null) return r;
     State s = d.state;
-    if (s.nextMidnight <= 0L) s.nextMidnight = nextMidnight(now, tz);
+    int ds = d.settings == null ? 0 : d.settings.dayStartMinutes;
+    if (s.nextMidnight <= 0L) s.nextMidnight = nextBoundary(now, tz, ds);
     int guard = 0;
     while (now >= s.nextMidnight && guard++ < 48) {
       long midnight = s.nextMidnight;
-      if (s.phase == Phase.TRACKING && midnight > s.lastSettleWall) {
-        charge(d, midnight - s.lastSettleWall, boot, false, r, s.lastSettleWall);
+      if (midnight > s.lastSettleWall) {
+        if (s.phase == Phase.TRACKING) {
+          charge(d, midnight - s.lastSettleWall, boot, false, r, s.lastSettleWall);
+        } else if (s.phase == Phase.USER_LEFT) {
+          appendSegment(d, null, s.lastSettleWall, midnight, Segments.KIND_LEFT);
+        }
       }
       s.lastSettleWall = midnight;
       if (s.dayStart > 0L) {
@@ -313,8 +420,12 @@ public final class RoutineEngine {
     }
     if (now < s.nextMidnight) {
       long gap = now - s.lastSettleWall;
-      if (gap > 0L && s.phase == Phase.TRACKING) {
-        charge(d, gap, boot, true, r, s.lastSettleWall);
+      if (gap > 0L) {
+        if (s.phase == Phase.TRACKING) {
+          charge(d, gap, boot, true, r, s.lastSettleWall);
+        } else if (s.phase == Phase.USER_LEFT) {
+          appendSegment(d, null, s.lastSettleWall, now, Segments.KIND_LEFT);
+        }
       }
       // A backwards wall-clock adjustment never charges negative time. Re-anchor the gap.
       s.lastSettleWall = now;
@@ -328,11 +439,12 @@ public final class RoutineEngine {
   public static Result onTimezoneChanged(Data d, long now, long elapsed, TimeZone tz) {
     Result result = new Result();
     if (d == null || d.schedule == null || d.state == null) return result;
+    int ds = d.settings == null ? 0 : d.settings.dayStartMinutes;
     long oldDayStart = d.state.dayStart;
-    long newDayStart = oldDayStart > 0L ? startOfToday(now, tz) : 0L;
+    long newDayStart = oldDayStart > 0L ? startOfDay(now, tz, ds) : 0L;
     // Replace the old-zone boundary before settle; otherwise crossing that absolute instant
     // during a zone change could spuriously reset the day and discard active progress.
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextBoundary(now, tz, ds);
     if (oldDayStart > 0L) d.state.dayStart = newDayStart;
     result = settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     if (oldDayStart > 0L && oldDayStart != newDayStart) {
@@ -348,12 +460,13 @@ public final class RoutineEngine {
   public static Result onTimeChanged(Data d, long now, long elapsed, TimeZone tz) {
     Result result = new Result();
     if (d == null || d.schedule == null || d.state == null) return result;
+    int ds = d.settings == null ? 0 : d.settings.dayStartMinutes;
     long oldDayStart = d.state.dayStart;
     result = settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     boolean crossedDay = d.state.dayStart != oldDayStart;
-    long currentDayStart = d.state.dayStart > 0L ? startOfToday(now, tz) : 0L;
+    long currentDayStart = d.state.dayStart > 0L ? startOfDay(now, tz, ds) : 0L;
     if (d.state.dayStart > 0L) d.state.dayStart = currentDayStart;
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextBoundary(now, tz, ds);
     if (!crossedDay && oldDayStart > 0L && oldDayStart != currentDayStart) {
       for (int i = d.history.size() - 1; i >= 0; i--)
         if (d.history.get(i).dayStart == oldDayStart) d.history.remove(i);
@@ -364,8 +477,9 @@ public final class RoutineEngine {
   }
 
   private static void startDay(Data d, long midnight, TimeZone tz) {
+    int ds = d.settings == null ? 0 : d.settings.dayStartMinutes;
     if (d.retiredMinutes > 0) {
-      Task other = d.schedule.other();
+      Task other = fallbackTask(d);
       if (other != null) {
         int transfer = d.retiredMinutes;
         other.durationMinutes += transfer;
@@ -379,7 +493,9 @@ public final class RoutineEngine {
     State s = d.state;
     s.phase = Phase.TRACKING;
     s.dayStart = midnight;
-    s.nextMidnight = nextMidnight(midnight, tz);
+    s.nextMidnight = nextBoundary(midnight, tz, ds);
+    s.segments.clear();
+    s.segmentsLost = false;
     s.lastSettleWall = midnight;
     s.completedAt = 0L;
     s.activeId = null;
@@ -399,7 +515,7 @@ public final class RoutineEngine {
       snap.icon = task.icon; snap.plannedMinutes = task.durationMinutes;
       s.dayTasks.add(snap);
     }
-    Task first = d.schedule.find(SLEEP_ID);
+    Task first = d.schedule.find(resolveFirstTaskId(d));
     if (first == null || isComplete(d, first.id)) first = firstIncomplete(d);
     s.activeId = first == null ? null : first.id;
     if (s.activeId == null) {
@@ -412,16 +528,25 @@ public final class RoutineEngine {
       Result r, long startWall) {
     if (elapsed <= 0L) return;
     State s = d.state;
+    boolean flex = flexible(d);
     if (boot) {
-      Task other = d.schedule.other();
-      if (other == null) return;
-      long rem = remainingMs(d, other.id);
-      long take = Math.min(elapsed, rem);
-      if (take > 0L) s.setConsumed(other.id, s.consumed(other.id) + take);
+      // Reboot downtime / fresh-install partial day: clamp to the fallback budget only,
+      // never enters User Left, and is recorded as downtime segments.
+      Task fallback = fallbackTask(d);
+      if (fallback == null) return;
+      long rem = remainingMs(d, fallback.id);
+      long take = Math.min(elapsed, Math.max(0L, rem));
+      if (take > 0L) s.setConsumed(fallback.id, s.consumed(fallback.id) + take);
       if (take > 0L) r.stateChanged = true;
-      if (take >= rem && rem >= 0L && allowUserLeft) endOnOther(d, r, startWall + take);
+      if (take > 0L) appendSegment(d, fallback.id, startWall, startWall + take, Segments.KIND_BOOT);
+      if (!flex && rem >= 0L && take >= rem && allowUserLeft) endOnOther(d, r, startWall + take);
       return;
     }
+    if (s.phase == Phase.USER_LEFT) {
+      appendSegment(d, null, startWall, startWall + elapsed, Segments.KIND_LEFT);
+      return;
+    }
+    if (s.phase != Phase.TRACKING) return;
 
     long left = elapsed;
     long cursor = startWall;
@@ -429,25 +554,32 @@ public final class RoutineEngine {
     while (left > 0L && s.phase == Phase.TRACKING && transitions++ < 128) {
       Task active = d.schedule.find(s.activeId);
       if (active == null) {
-        Task other = d.schedule.other();
-        if (other == null) { s.phase = Phase.USER_LEFT; s.activeId = null; s.unresolvedUserLeft = true; break; }
-        s.activeId = other.id; active = other; r.visualChanged = true;
+        Task fallback = fallbackTask(d);
+        if (fallback == null) {
+          if (flex) { s.phase = Phase.COMPLETED; s.activeId = null; s.completedAt = cursor; }
+          else { s.phase = Phase.USER_LEFT; s.activeId = null; s.unresolvedUserLeft = true; }
+          r.visualChanged = true;
+          break;
+        }
+        s.activeId = fallback.id; active = fallback; r.visualChanged = true;
       }
       if (isOther(d, active.id) && s.splitResumeTaskId != null) {
+        // Split-break stretch: charged to the fallback task, bounded by the break interval.
         long otherRem = remainingMs(d, active.id);
         long intervalRem = Math.max(0L, s.splitBreakRemainingMs);
-        long take = Math.min(left, Math.min(otherRem, intervalRem));
+        long take = Math.min(left, flex ? intervalRem : Math.min(otherRem, intervalRem));
         if (take > 0L) {
           s.setConsumed(active.id, s.consumed(active.id) + take);
           s.splitBreakRemainingMs -= take; s.splitBreakElapsedMs += take;
           Long was = s.splitBreaksConsumedMs.get(s.splitResumeTaskId);
           s.splitBreaksConsumedMs.put(s.splitResumeTaskId,
               (was == null ? 0L : was.longValue()) + take);
-          left -= take; cursor += take; r.stateChanged = true;
+          left -= take; appendSegment(d, active.id, cursor, cursor + take, Segments.KIND_TRACKED);
+          cursor += take; r.stateChanged = true;
         }
         // Other exhaustion ends the day even when it coincides exactly with the end of
         // a split interval; do not resume a task beyond its shared daily budget.
-        if (otherRem <= take) { endOnOther(d, r, cursor); break; }
+        if (!flex && otherRem <= take) { endOnOther(d, r, cursor); break; }
         if (s.splitBreakRemainingMs <= 0L) {
           String resume = s.splitResumeTaskId;
           int nextPart = s.splitResumePart;
@@ -464,39 +596,39 @@ public final class RoutineEngine {
       }
 
       long taskRem = remainingMs(d, active.id);
-      if (taskRem <= 0L) {
+      if (!flex && taskRem <= 0L) {
         if (isOther(d, active.id)) endOnOther(d, r, cursor);
         else finishTask(d, active, r, cursor);
         continue;
       }
-      long partRem = taskRem;
+      long partRem = flex ? Long.MAX_VALUE : taskRem;
       int partIndex = getPartIndex(d, active);
       if (active.automaticTransitions && active.isSplit()) {
-        partRem = Math.min(taskRem, partRemainingMs(d, active, partIndex));
+        partRem = Math.min(partRem, partRemainingMs(d, active, partIndex));
       }
       long take = Math.min(left, partRem);
       if (take <= 0L) break;
       s.setConsumed(active.id, s.consumed(active.id) + take);
-      left -= take; cursor += take; r.stateChanged = true;
+      left -= take; appendSegment(d, active.id, cursor, cursor + take, Segments.KIND_TRACKED);
+      cursor += take; r.stateChanged = true;
       taskRem -= take; partRem -= take;
 
-      if (taskRem <= 0L) {
+      if (!flex && taskRem <= 0L) {
         if (isOther(d, active.id)) endOnOther(d, r, cursor);
         else finishTask(d, active, r, cursor);
       } else if (partRem <= 0L && active.automaticTransitions && active.isSplit()) {
         int nextPart = partIndex + 1;
         if (nextPart < active.partsMinutes.length) {
           if (active.intervalMinutes > 0) {
-            Task other = d.schedule.other();
+            Task fallback = fallbackTask(d);
             s.splitResumeTaskId = active.id;
             s.splitResumePart = nextPart;
             s.splitBreakRemainingMs = active.intervalMinutes * MINUTE_MS;
             s.splitBreakElapsedMs = 0L;
-            s.activeId = other == null ? null : other.id;
+            s.activeId = fallback == null ? null : fallback.id;
             r.visualChanged = true;
-            if (other == null || remainingMs(d, other.id) <= 0L) {
-              endOnOther(d, r, cursor);
-              break;
+            if (!flex && (fallback == null || remainingMs(d, fallback.id) <= 0L)) {
+              endOnOther(d, r, cursor); break;
             }
           } else {
             s.splitPartIndex.put(active.id, nextPart);
@@ -504,22 +636,27 @@ public final class RoutineEngine {
         }
       }
     }
+    // Any tracked time left over because the day closed records nothing; User Left time is
+    // carried by settle() so every elapsed millisecond lands in exactly one bucket.
+    if (left > 0L && s.phase == Phase.USER_LEFT) {
+      appendSegment(d, null, cursor, cursor + left, Segments.KIND_LEFT);
+    }
   }
 
   private static void finishTask(Data d, Task task, Result r, long at) {
     State s = d.state;
     s.splitResumeTaskId = null; s.splitResumePart = -1;
     s.splitBreakRemainingMs = 0L; s.splitBreakElapsedMs = 0L;
-    Task other = d.schedule.other();
-    if (other == null) { endOnOther(d, r, at); return; }
-    s.activeId = other.id;
+    Task fallback = fallbackTask(d);
+    if (fallback == null) { endOnOther(d, r, at); return; }
+    s.activeId = fallback.id;
     r.visualChanged = true;
-    if (remainingMs(d, other.id) <= 0L) endOnOther(d, r, at);
+    if (remainingMs(d, fallback.id) <= 0L && !flexible(d)) endOnOther(d, r, at);
   }
 
   private static void endOnOther(Data d, Result r, long at) {
     State s = d.state;
-    if (allTasksComplete(d)) {
+    if (flexible(d) || allTasksComplete(d)) {
       s.phase = Phase.COMPLETED; s.activeId = null; s.completedAt = at;
       s.unresolvedUserLeft = false;
     } else {
@@ -649,7 +786,10 @@ public final class RoutineEngine {
   }
 
   private static boolean isOther(Data d, String id) {
-    return id != null && id.equals(d.schedule.otherId);
+    if (id == null) return false;
+    String fallback = resolveFallbackId(d);
+    if (fallback != null) return fallback.equals(id);
+    return id.equals(d.schedule.otherId);
   }
 
   private static Task firstIncomplete(Data d) {
@@ -718,8 +858,10 @@ public final class RoutineEngine {
     Task other = d.schedule.other();
     if (delta != 0) {
       String donorId = counterpartyId;
-      if (donorId == null || d.schedule.find(donorId) == null || donorId.equals(id))
-        donorId = other == null ? null : other.id;
+      if (donorId == null || d.schedule.find(donorId) == null || donorId.equals(id)) {
+        Task fallback = fallbackTask(d);
+        donorId = fallback == null ? (other == null ? null : other.id) : fallback.id;
+      }
       Task counterparty = d.schedule.find(donorId);
       if (counterparty == null || counterparty.id.equals(id))
         return Operation.error("Choose another task to provide or receive the time.");
@@ -1265,6 +1407,9 @@ public final class RoutineEngine {
       if (task.actualMs < task.plannedMinutes * MINUTE_MS) unfinished = true;
     record.userLeft = s.unresolvedUserLeft || s.phase == Phase.USER_LEFT || s.dayFinalized && unfinished;
     record.adjustments.addAll(s.adjustments);
+    record.segments.clear();
+    for (Segments.Segment segment : s.segments) record.segments.add(segment.copy());
+    record.totalsOnly = s.segmentsLost;
     long actual = 0L;
     int planned = 0;
     for (DayTask task : record.tasks) {
@@ -1282,14 +1427,17 @@ public final class RoutineEngine {
         return a.dayStart < b.dayStart ? -1 : a.dayStart == b.dayStart ? 0 : 1;
       }
     });
-    long today = startOfToday(s.lastSettleWall > 0L ? s.lastSettleWall : record.dayStart, tz);
-    long keepFrom = today;
-    Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(today); c.add(Calendar.DAY_OF_YEAR, -13);
-    keepFrom = c.getTimeInMillis();
+    int retention = d.settings == null ? 14 : d.settings.retentionDays;
+    if (retention <= 0) retention = 3660;          // 0 = keep forever, hard-capped
+    if (retention > 3660) retention = 3660;
+    int ds = d.settings == null ? 0 : d.settings.dayStartMinutes;
+    long today = startOfDay(s.lastSettleWall > 0L ? s.lastSettleWall : record.dayStart, tz, ds);
+    Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(today); c.add(Calendar.DAY_OF_YEAR, -(retention - 1));
+    long keepFrom = c.getTimeInMillis();
     for (int i = d.history.size() - 1; i >= 0; i--) {
       if (d.history.get(i).dayStart < keepFrom) d.history.remove(i);
     }
-    while (d.history.size() > 14) d.history.remove(0);
+    while (d.history.size() > retention) d.history.remove(0);
   }
 
   private static boolean sameLocalDay(long a, long b, TimeZone tz) {
@@ -1300,9 +1448,20 @@ public final class RoutineEngine {
         && ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR);
   }
 
+  /** Streak bucketed at midnight. Prefer {@link #visibleStreak(List, TimeZone, long, int)}. */
   public static int visibleStreak(List<DailyRecord> history, TimeZone tz, long now) {
+    return visibleStreak(history, tz, now, 0);
+  }
+
+  /**
+   * Streak bucketed at the configured day start, matching how days are opened/settled.
+   * Uses raw local-date comparison against records (a record's dayStart is a boundary
+   * instant in the zone that created it), so a history written under a different
+   * dayStartMinutes setting still merges by wall date instead of duplicating entries.
+   */
+  public static int visibleStreak(List<DailyRecord> history, TimeZone tz, long now, int dayStartMinutes) {
     if (history == null || history.isEmpty()) return 0;
-    long expected = startOfToday(now, tz);
+    long expected = startOfDay(now, tz, dayStartMinutes);
     DailyRecord today = recordForDay(history, expected, tz);
     // An unresolved User Left breaks the streak immediately. An unfinished but still-live
     // day does not erase the run earned on the preceding completed days.
@@ -1333,10 +1492,21 @@ public final class RoutineEngine {
 
   // ---------------------------------------------------------------- validation/helpers
 
+  /**
+   * Structural validation for decode/import. Settings are deliberately tolerant: every
+   * settings field degrades to a safe in-engine default or clamp when out of range
+   * (dayStartMinutes/retentionDays are clamped at use; ids fall back via the resolve*
+   * helpers), so only the one field whose wrong value changes engine semantics rather
+   * than presentation is rejected: an unknown dayMode. Absent settings are valid
+   * (legacy payloads default to STRICT).
+   */
   public static boolean validSchedule(Data d) {
     if (d == null || d.schedule == null || d.schedule.tasks.isEmpty()
         || d.schedule.tasks.size() > MAX_TASKS || d.schedule.other() == null
         || d.retiredMinutes < 0) return false;
+    if (d.settings != null && d.settings.dayMode != null
+        && !Settings.MODE_STRICT.equals(d.settings.dayMode)
+        && !Settings.MODE_FLEXIBLE.equals(d.settings.dayMode)) return false;
     long scheduled = 0L;
     for (Task task : d.schedule.tasks) scheduled += task.durationMinutes;
     if (scheduled + d.retiredMinutes != DAY_MINUTES) return false;

@@ -23,7 +23,9 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/data_extraction_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true">
 
         <activity
@@ -62,15 +64,14 @@
             android:name=".TapReceiver"
             android:exported="false" />
 
+        <!-- BOOT_COMPLETED and TIMEZONE_CHANGED are the only implicit broadcasts that remain
+             deliverable to manifest receivers on API 26+. Clock adjustments are handled by a
+             runtime-registered receiver in MainActivity plus timestamp-based settlement. -->
         <receiver
             android:name=".SystemEventsReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.ACTION_SHUTDOWN" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIME_CHANGED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>

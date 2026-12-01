@@ -1,0 +1,13 @@
+# v1.2 fixed-index SharedPreferences dump (keys and raw values), used to test migrations.
+v=1
+phase=1
+active=3
+dayStart=1768435200000
+nextMidnight=1768521600000
+lastWall=1768438800000
+lastElapsed=123456789
+c0=60000
+c1=3600000
+c2=0
+c3=0
+c4=120000

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "retiredMinutes": 0,
+  "schedule": {
+    "otherId": "other",
+    "tasks": [
+      { "id": "walk", "name": "Walk", "icon": 0, "duration": 30, "interval": 0, "automaticTransitions": false, "parts": [30] },
+      { "id": "study", "name": "Study", "icon": 1, "duration": 900, "interval": 0, "automaticTransitions": false, "parts": [900] },
+      { "id": "eat", "name": "Eat", "icon": 2, "duration": 30, "interval": 0, "automaticTransitions": false, "parts": [30] },
+      { "id": "sleep", "name": "Sleep", "icon": 3, "duration": 360, "interval": 0, "automaticTransitions": false, "parts": [360] },
+      { "id": "other", "name": "Other", "icon": 4, "duration": 120, "interval": 0, "automaticTransitions": false, "parts": [120] }
+    ]
+  },
+  "state": {
+    "phase": 1,
+    "activeId": "sleep",
+    "dayStart": 1768435200000,
+    "nextMidnight": 1768521600000,
+    "lastSettleWall": 1768438800000,
+    "lastSettleElapsed": 123456789,
+    "completedAt": 0,
+    "splitResumeTaskId": null,
+    "splitResumePart": -1,
+    "splitBreakRemainingMs": 0,
+    "splitBreakElapsedMs": 0,
+    "lastInterruptedTaskId": null,
+    "lastInterruptedRemainingMs": 0,
+    "unresolvedUserLeft": false,
+    "dayFinalized": false,
+    "recoveredMinutes": 0,
+    "consumedMs": { "walk": 0, "study": 0, "eat": 0, "sleep": 3600000, "other": 0 },
+    "splitPartIndex": { "walk": 0, "study": 0, "eat": 0, "sleep": 0, "other": 0 },
+    "splitBreaksConsumedMs": {},
+    "dayTasks": [
+      { "id": "walk", "name": "Walk", "icon": 0, "plannedMinutes": 30, "actualMs": 0, "interrupted": false },
+      { "id": "study", "name": "Study", "icon": 1, "plannedMinutes": 900, "actualMs": 0, "interrupted": false },
+      { "id": "eat", "name": "Eat", "icon": 2, "plannedMinutes": 30, "actualMs": 0, "interrupted": false },
+      { "id": "sleep", "name": "Sleep", "icon": 3, "plannedMinutes": 360, "actualMs": 3600000, "interrupted": false },
+      { "id": "other", "name": "Other", "icon": 4, "plannedMinutes": 120, "actualMs": 0, "interrupted": false }
+    ],
+    "adjustments": []
+  },
+  "history": [
+    {
+      "dayStart": 1768348800000,
+      "completionPercent": 100,
+      "recoveryMinutes": 0,
+      "qualifying": true,
+      "userLeft": false,
+      "finalized": true,
+      "tasks": [
+        { "id": "walk", "name": "Walk", "icon": 0, "plannedMinutes": 30, "actualMs": 1800000, "interrupted": false },
+        { "id": "study", "name": "Study", "icon": 1, "plannedMinutes": 900, "actualMs": 54000000, "interrupted": false },
+        { "id": "eat", "name": "Eat", "icon": 2, "plannedMinutes": 30, "actualMs": 1800000, "interrupted": false },
+        { "id": "sleep", "name": "Sleep", "icon": 3, "plannedMinutes": 360, "actualMs": 21600000, "interrupted": false },
+        { "id": "other", "name": "Other", "icon": 4, "plannedMinutes": 120, "actualMs": 7200000, "interrupted": false }
+      ],
+      "adjustments": []
+    }
+  ],
+  "presets": [
+    {
+      "name": "Evening shift",
+      "schedule": {
+        "otherId": "other",
+        "tasks": [
+          { "id": "walk", "name": "Walk", "icon": 0, "duration": 60, "interval": 0, "automaticTransitions": false, "parts": [60] },
+          { "id": "study", "name": "Study", "icon": 1, "duration": 840, "interval": 0, "automaticTransitions": false, "parts": [840] },
+          { "id": "eat", "name": "Eat", "icon": 2, "duration": 30, "interval": 0, "automaticTransitions": false, "parts": [30] },
+          { "id": "sleep", "name": "Sleep", "icon": 3, "duration": 390, "interval": 0, "automaticTransitions": false, "parts": [390] },
+          { "id": "other", "name": "Other", "icon": 4, "duration": 120, "interval": 0, "automaticTransitions": false, "parts": [120] }
+        ]
+      }
+    }
+  ]
+}

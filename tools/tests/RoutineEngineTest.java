@@ -1,4 +1,5 @@
 import com.timeline24.tracker.core.RoutineEngine;
+import com.timeline24.tracker.core.Segments;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.DailyRecord;
 import com.timeline24.tracker.core.RoutineEngine.DayTask;
@@ -38,6 +39,17 @@ public final class RoutineEngineTest {
     customPresetsAndRestore();
     restoreDefaultsPreservesElapsedBudget();
     streakThreshold();
+    streakRespectsConfiguredDayStart();
+    scheduleValidationToleratesSettingsButRejectsUnknownDayMode();
+    segmentLogCoversEveryElapsedMillisecond();
+    userLeftGapsBecomeLeftSegments();
+    rebootDowntimeIsRecordedAsBootSegment();
+    segmentsSurviveDayRolloverIntoHistory();
+    flexibleModeRunsOverTargetWithoutLeaving();
+    flexibleModeStillHonoursSplitBreaks();
+    configurableDayStartBoundaries();
+    configurableFirstTaskAndFallback();
+    invalidConfiguredRolesFallBackToScheduleOrder();
     System.out.println("RoutineEngine: " + assertions + " assertions passed");
   }
 
@@ -57,12 +69,18 @@ public final class RoutineEngineTest {
           "default split settings " + i);
     }
     eq(RoutineEngine.totalPlannedMinutes(d), 1440, "default schedule exactly 24 hours");
-    eq(d.state.phase, Phase.WAITING, "first install waits for midnight");
+    // Plan section 6.1: a fresh install tracks immediately instead of waiting for midnight.
+    // The partial first day opens at the local boundary and charges the elapsed part to the
+    // fallback activity through the reboot-downtime rule (clamped to Other's budget).
+    eq(d.state.phase, Phase.TRACKING, "fresh install tracks immediately");
+    eq(d.state.activeId, "sleep", "fresh install starts with Sleep");
+    eq(d.state.dayStart, time("2026-01-01 00:00"), "partial first day opens at local midnight");
+    eq(d.state.consumed("other"), 120 * MIN, "partial first day clamps its charge to Other");
     long midnight = time("2026-01-02 00:00");
     RoutineEngine.settle(d, midnight, midnight, false, UTC);
-    eq(d.state.phase, Phase.TRACKING, "tracking starts at midnight");
-    eq(d.state.activeId, "sleep", "Sleep starts first");
-    eq(d.state.consumed("sleep"), 0L, "Sleep starts from zero");
+    eq(d.state.phase, Phase.TRACKING, "rollover keeps tracking");
+    eq(d.state.activeId, "sleep", "new day starts with Sleep");
+    eq(d.state.consumed("sleep"), 0L, "new day Sleep starts from zero");
   }
 
   private static void timestampAndRebootSettlement() throws Exception {
@@ -256,14 +274,14 @@ public final class RoutineEngineTest {
 
     long today = time("2026-01-20 00:00");
     Data bounded = running(today);
-    for (int i = 0; i < 19; i++) {
-      DailyRecord record = new DailyRecord(); record.dayStart = today - (19L - i) * 24L * 60L * MIN;
+    for (int i = 0; i < 101; i++) {
+      DailyRecord record = new DailyRecord(); record.dayStart = today - (101L - i) * 24L * 60L * MIN;
       bounded.history.add(record);
     }
     RoutineEngine.updateTodayRecord(bounded, UTC);
-    eq(bounded.history.size(), 14, "history retains no more than the latest 14 local days");
-    eq(bounded.history.get(0).dayStart, today - 13L * 24L * 60L * MIN,
-        "history cutoff includes today and the prior 13 days");
+    eq(bounded.history.size(), 90, "history retains no more than the latest 90 local days");
+    eq(bounded.history.get(0).dayStart, today - 89L * 24L * 60L * MIN,
+        "history cutoff includes today and the prior 89 days");
   }
 
   private static void splitTransitionsUseOtherBudget() throws Exception {
@@ -503,6 +521,49 @@ public final class RoutineEngineTest {
     check(customHistory, "restore keeps the removed task in today's history");
   }
 
+  private static void streakRespectsConfiguredDayStart() throws Exception {
+    // Records bucketed at a 05:00 day start (boundary instants, as the engine writes them).
+    List<DailyRecord> records = new ArrayList<DailyRecord>();
+    long boundary = time("2026-03-02 05:00");
+    for (int i = 0; i < 4; i++) {
+      DailyRecord r = new DailyRecord(); r.dayStart = boundary + i * 24L * 60L * MIN; r.qualifying = true;
+      records.add(r);
+    }
+    eq(RoutineEngine.visibleStreak(records, UTC, time("2026-03-05 23:30"), 300), 4,
+        "05:00-bucketed history yields the streak when measured at the 05:00 day start");
+    eq(RoutineEngine.visibleStreak(records, UTC, time("2026-03-05 23:30")), 4,
+        "midnight-bucketed callers still match the same wall-dated days");
+    records.get(3).qualifying = false;
+    eq(RoutineEngine.visibleStreak(records, UTC, time("2026-03-05 23:30"), 300), 3,
+        "an incomplete current day preserves the earlier completed run");
+    records.get(3).userLeft = true; // qualifying stays false: an unresolved day is not accounted for
+    eq(RoutineEngine.visibleStreak(records, UTC, time("2026-03-05 23:30"), 300), 0,
+        "unresolved User Left breaks the run even in 05:00-bucketed history");
+  }
+
+  private static void scheduleValidationToleratesSettingsButRejectsUnknownDayMode() throws Exception {
+    Data d = new Data();
+    check(RoutineEngine.validSchedule(d), "default settings are valid");
+    d.settings.dayStartMinutes = 99999;
+    check(RoutineEngine.validSchedule(d), "out-of-range day start is tolerated (clamped at use)");
+    d.settings.dayStartMinutes = 0;
+    d.settings.retentionDays = -5;
+    check(RoutineEngine.validSchedule(d), "negative retention is tolerated (clamped at use)");
+    d.settings.retentionDays = 90;
+    d.settings.firstTaskId = "does-not-exist";
+    check(RoutineEngine.validSchedule(d), "unknown first task id is tolerated (resolveFirstTaskId falls back)");
+    d.settings.firstTaskId = RoutineEngine.SLEEP_ID;
+    d.settings.fallbackTaskId = "does-not-exist";
+    check(RoutineEngine.validSchedule(d), "unknown fallback id is tolerated (resolveFallbackId falls back)");
+    d.settings.fallbackTaskId = null;
+    d.settings.dayMode = RoutineEngine.Settings.MODE_FLEXIBLE;
+    check(RoutineEngine.validSchedule(d), "flexible mode is valid");
+    d.settings.dayMode = "rogue-mode";
+    check(!RoutineEngine.validSchedule(d), "unknown day mode is rejected at decode/import");
+    d.settings.dayMode = null;
+    check(RoutineEngine.validSchedule(d), "null day mode is valid (defaults to strict at use)");
+  }
+
   private static void streakThreshold() throws Exception {
     List<DailyRecord> records = new ArrayList<DailyRecord>();
     long day = time("2026-01-01 00:00");
@@ -522,10 +583,171 @@ public final class RoutineEngineTest {
         "unresolved User Left breaks the streak immediately");
   }
 
+  private static void segmentLogCoversEveryElapsedMillisecond() throws Exception {
+    long midnight = time("2026-02-01 00:00");
+    Data d = running(midnight);
+    RoutineEngine.settle(d, midnight + 10 * MIN, midnight + 10 * MIN, false, UTC);
+    RoutineEngine.select(d, "study", midnight + 10 * MIN, midnight + 10 * MIN, UTC);
+    RoutineEngine.settle(d, midnight + 70 * MIN, midnight + 70 * MIN, false, UTC);
+    long total = 0L;
+    for (Segments.Segment segment : d.state.segments) total += segment.lengthMs();
+    eq(total, 70 * MIN, "every elapsed millisecond lands in exactly one segment");
+    eq(d.state.segments.size(), 2, "segments merge per activity");
+    eq(d.state.segments.get(0).activityId, "sleep", "first segment records Sleep");
+    eq(d.state.segments.get(0).endMs, midnight + 10 * MIN, "sleep segment closes at the switch");
+    eq(d.state.segments.get(1).activityId, "study", "second segment records Study");
+  }
+
+  private static void userLeftGapsBecomeLeftSegments() throws Exception {
+    long midnight = time("2026-02-02 00:00");
+    Data d = running(midnight);
+    RoutineEngine.select(d, "other", midnight, midnight, UTC);
+    RoutineEngine.settle(d, midnight + 3 * 60 * MIN, midnight + 3 * 60 * MIN, false, UTC);
+    eq(d.state.phase, Phase.USER_LEFT, "exhausting Other while unfinished ends in User Left");
+    Segments.Segment left = null;
+    for (Segments.Segment segment : d.state.segments)
+      if (segment.kind == Segments.KIND_LEFT) left = segment;
+    check(left != null, "a User Left gap segment is recorded");
+    eq(left.activityId, null, "User Left segments carry no activity");
+    eq(left.lengthMs(), 60 * MIN, "the whole over-budget stretch is one LEFT segment");
+    // Settling further extends, never duplicates, the gap.
+    RoutineEngine.settle(d, midnight + 5 * 60 * MIN, midnight + 5 * 60 * MIN, false, UTC);
+    long leftMs = 0L;
+    int leftCount = 0;
+    for (Segments.Segment segment : d.state.segments)
+      if (segment.kind == Segments.KIND_LEFT) { leftMs += segment.lengthMs(); leftCount++; }
+    eq(leftMs, 3 * 60 * MIN, "the gap accounts for all untracked time");
+    eq(leftCount, 1, "concurrent User Left time merges into one segment");
+  }
+
+  private static void rebootDowntimeIsRecordedAsBootSegment() throws Exception {
+    long midnight = time("2026-02-03 00:00");
+    Data d = running(midnight);
+    RoutineEngine.settle(d, midnight + 30 * MIN, midnight + 30 * MIN, false, UTC);
+    RoutineEngine.settle(d, midnight + 120 * MIN, midnight + 45 * MIN, true, UTC);
+    Segments.Segment boot = null;
+    for (Segments.Segment segment : d.state.segments)
+      if (segment.kind == Segments.KIND_BOOT) boot = segment;
+    check(boot != null, "reboot downtime is recorded as a BOOT segment");
+    eq(boot.activityId, "other", "downtime is charged to the fallback activity");
+    eq(boot.lengthMs(), 90 * MIN, "the whole gap is one boot segment");
+    eq(d.state.consumed("sleep"), 30 * MIN, "the active activity keeps its progress across a reboot");
+  }
+
+  private static void segmentsSurviveDayRolloverIntoHistory() throws Exception {
+    long midnight = time("2026-02-04 00:00");
+    Data d = running(midnight);
+    RoutineEngine.settle(d, midnight + 30 * MIN, midnight + 30 * MIN, false, UTC);
+    RoutineEngine.settle(d, midnight + 24 * 60 * MIN, midnight + 24 * 60 * MIN, false, UTC);
+    DailyRecord yesterday = null;
+    for (DailyRecord record : d.history) if (record.dayStart == midnight) yesterday = record;
+    check(yesterday != null, "the closed day lands in history");
+    check(!yesterday.totalsOnly, "new days carry a real segment log");
+    long sum = 0L;
+    long tracked = 0L;
+    for (Segments.Segment segment : yesterday.segments) {
+      sum += segment.lengthMs();
+      if (segment.kind == Segments.KIND_TRACKED) tracked += segment.lengthMs();
+    }
+    eq(sum, 24 * 60 * MIN, "the closed day accounts for every millisecond exactly once");
+    eq(tracked, 8 * 60 * MIN, "tracked time covers Sleep and the fallback task exactly once");
+    check(yesterday.segments.size() >= 1, "the closed day stores its segments");
+  }
+
+  private static void flexibleModeRunsOverTargetWithoutLeaving() throws Exception {
+    long midnight = time("2026-02-05 00:00");
+    Data d = new Data();
+    d.settings.dayMode = RoutineEngine.Settings.MODE_FLEXIBLE;
+    RoutineEngine.freshInstall(d, midnight, UTC);
+    RoutineEngine.select(d, "walk", midnight + 1 * MIN, midnight + 1 * MIN, UTC);
+    RoutineEngine.settle(d, midnight + 40 * MIN, midnight + 40 * MIN, false, UTC);
+    eq(d.state.phase, Phase.TRACKING, "flexible targets never force a switch");
+    eq(d.state.activeId, "walk", "the active task keeps running over its target");
+    eq(d.state.consumed("walk"), 39 * MIN, "consumed time grows past the target");
+    RoutineEngine.select(d, "other", midnight + 40 * MIN, midnight + 40 * MIN, UTC);
+    RoutineEngine.settle(d, midnight + 4 * 60 * MIN, midnight + 4 * 60 * MIN, false, UTC);
+    eq(d.state.phase, Phase.TRACKING, "exhausting the fallback target cannot User Left in flexible mode");
+    eq(d.state.activeId, "other", "the fallback task runs over its target too");
+    check(d.state.consumed("other") > 120 * MIN, "fallback consumed exceeds its budget");
+    long tracked = 0L;
+    for (Segments.Segment segment : d.state.segments)
+      if (segment.kind == Segments.KIND_TRACKED) tracked += segment.lengthMs();
+    eq(tracked, 4 * 60 * MIN, "flexible mode accounts for every millisecond exactly once");
+  }
+
+  private static void flexibleModeStillHonoursSplitBreaks() throws Exception {
+    long midnight = time("2026-02-06 00:00");
+    Data d = new Data();
+    d.settings.dayMode = RoutineEngine.Settings.MODE_FLEXIBLE;
+    RoutineEngine.freshInstall(d, midnight, UTC);
+    RoutineEngine.configureSplit(d, "eat", new int[] { 15, 15 }, 5, true,
+        midnight, midnight, UTC);
+    RoutineEngine.select(d, "eat", midnight, midnight, UTC);
+    RoutineEngine.settle(d, midnight + 15 * MIN, midnight + 15 * MIN, false, UTC);
+    eq(d.state.splitResumeTaskId, "eat", "a split break fires at part completion in flexible mode");
+    eq(d.state.activeId, "other", "the break switches to the fallback task");
+    RoutineEngine.settle(d, midnight + 20 * MIN, midnight + 20 * MIN, false, UTC);
+    eq(d.state.activeId, "eat", "the task resumes after its break");
+    eq(d.state.phase, Phase.TRACKING, "breaks never hard-lock a flexible day");
+  }
+
+  private static void configurableDayStartBoundaries() throws Exception {
+    long midnight = time("2026-02-07 00:00");
+    long fiveAM = time("2026-02-07 05:00");
+    eq(RoutineEngine.startOfDay(time("2026-02-07 22:30"), UTC, 300), fiveAM,
+        "evening belongs to the 05:00-started day");
+    eq(RoutineEngine.startOfDay(time("2026-02-07 04:59"), UTC, 300), time("2026-02-06 05:00"),
+        "early morning belongs to the previous 05:00-started day");
+    eq(RoutineEngine.nextBoundary(fiveAM, UTC, 300), time("2026-02-08 05:00"),
+        "the next boundary is the following day at 05:00");
+    eq(RoutineEngine.nextBoundary(fiveAM - 1, UTC, 300), fiveAM,
+        "the boundary itself is the next boundary from just before it");
+
+    Data d = new Data();
+    d.settings.dayStartMinutes = 300;
+    RoutineEngine.freshInstall(d, fiveAM + 2 * 60 * MIN, UTC);
+    eq(d.state.dayStart, fiveAM, "a 07:00 install opens the 05:00-started day");
+    eq(d.state.consumed("other"), 120 * MIN, "partial-day downtime is measured from the configured boundary");
+    RoutineEngine.settle(d, time("2026-02-08 05:00"), time("2026-02-08 05:00"), false, UTC);
+    eq(d.state.dayStart, time("2026-02-08 05:00"), "rollover happens at 05:00, not 00:00");
+    eq(d.state.consumed("sleep"), 0L, "the new configured day starts Sleep from zero");
+  }
+
+  private static void configurableFirstTaskAndFallback() throws Exception {
+    long midnight = time("2026-02-08 00:00");
+    Data d = new Data();
+    d.settings.firstTaskId = "study";
+    RoutineEngine.freshInstall(d, midnight, UTC);
+    eq(d.state.activeId, "study", "the configured first task starts the day");
+    RoutineEngine.settle(d, midnight + 5 * MIN, midnight + 5 * MIN, false, UTC);
+    eq(d.state.activeId, "study", "the configured first task persists after settlement");
+
+    Data b = new Data();
+    b.settings.fallbackTaskId = "study";
+    RoutineEngine.freshInstall(b, midnight, UTC);
+    RoutineEngine.settle(b, midnight + 10 * MIN, midnight + 10 * MIN, false, UTC);
+    RoutineEngine.settle(b, midnight + 100 * MIN, midnight + 25 * MIN, true, UTC);
+    eq(b.state.consumed("study"), 90 * MIN, "the wall-clock gap (not the monotonic clock) is charged to the configured fallback");
+    eq(b.state.consumed("other"), 0L, "the default fallback is untouched when one is configured");
+    eq(b.state.consumed("sleep"), 10 * MIN, "the active task keeps its elapsed progress");
+  }
+
+  private static void invalidConfiguredRolesFallBackToScheduleOrder() throws Exception {
+    long midnight = time("2026-02-09 00:00");
+    Data d = new Data();
+    d.settings.firstTaskId = "nosuchtask";
+    d.settings.fallbackTaskId = "nosuchtask";
+    RoutineEngine.freshInstall(d, midnight, UTC);
+    eq(d.state.activeId, "sleep", "an unknown first task falls back to Sleep");
+    RoutineEngine.settle(d, midnight + 5 * MIN, midnight + 5 * MIN, false, UTC);
+    RoutineEngine.settle(d, midnight + 60 * MIN, midnight + 10 * MIN, true, UTC);
+    eq(d.state.consumed("other"), 55 * MIN, "an unknown fallback falls back to the schedule's fallback");
+  }
+
+
   private static Data running(long midnight) {
-    Data d = RoutineEngine.freshData(midnight - 1, UTC);
-    RoutineEngine.settle(d, midnight, midnight, false, UTC);
-    return d;
+    // Install exactly at the boundary: day opens immediately with zero downtime charged.
+    return RoutineEngine.freshData(midnight, UTC);
   }
 
   private static long time(String value) throws Exception {

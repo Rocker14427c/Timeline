@@ -6,10 +6,10 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 
-import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
-import com.timeline24.tracker.core.RoutineEngine.Phase;
-import com.timeline24.tracker.core.RoutineEngine.Task;
+import com.timeline24.tracker.core.WidgetHeaderModel;
+import com.timeline24.tracker.core.WidgetHeaderModel.BannerMode;
+import com.timeline24.tracker.core.WidgetHeaderModel.Tone;
 
 /** Root RemoteViews builder. The launcher-owned Chronometer is the live, low-power ticker. */
 public final class WidgetRenderer {
@@ -33,60 +33,54 @@ public final class WidgetRenderer {
     if (data == null || data.state == null) return views;
     long now = System.currentTimeMillis();
     long elapsedNow = SystemClock.elapsedRealtime();
-    RoutineEngine.State state = data.state;
-    Task active = data.schedule.find(state.activeId);
-    boolean tracking = state.phase == Phase.TRACKING && active != null;
-    int icon = active == null ? RoutineEngine.ICON_OTHER : Math.max(0, Math.min(4, active.icon));
+    WidgetHeaderModel header = WidgetHeaderModel.from(data, now, elapsedNow);
 
     views.setInt(R.id.header_dot, "setBackgroundResource",
-        tracking ? DOT_RES[icon] : R.drawable.dot_grey);
-    views.setTextColor(R.id.header_status, tracking ? COLOR[icon]
-        : state.phase == Phase.USER_LEFT ? CORAL : TEXT_SECONDARY);
-    views.setViewVisibility(R.id.header_countdown, tracking ? View.VISIBLE : View.GONE);
-    if (tracking) {
-      long remaining = RoutineEngine.liveRemainingMs(data, now);
-      views.setTextViewText(R.id.header_status, active.name + " •");
-      views.setChronometer(R.id.header_countdown, elapsedNow + Math.max(0L, remaining), "%s left", true);
-      views.setChronometerCountDown(R.id.header_countdown, true);
+        header.dotIcon >= 0 ? DOT_RES[header.dotIcon] : R.drawable.dot_grey);
+    int statusColor = TEXT_SECONDARY;
+    if (header.statusTone == Tone.TASK && header.dotIcon >= 0) statusColor = COLOR[header.dotIcon];
+    else if (header.statusTone == Tone.CORAL) statusColor = CORAL;
+    else if (header.statusTone == Tone.PRIMARY) statusColor = TEXT_PRIMARY;
+    views.setTextColor(R.id.header_status, statusColor);
+    views.setTextViewText(R.id.header_status, header.statusText);
+    views.setViewVisibility(R.id.header_countdown,
+        header.countdownVisible ? View.VISIBLE : View.GONE);
+    if (header.countdownVisible) {
+      views.setChronometer(R.id.header_countdown, header.countdownBaseMs,
+          header.countdownFormat, true);
+      views.setChronometerCountDown(R.id.header_countdown, header.countdownDown);
       views.setTextColor(R.id.header_countdown, TEXT_SECONDARY);
     } else {
       // RemoteViews updates reuse the launcher's Chronometer instance. Stop its previous
       // countdown when the tracker leaves a live state so hidden timers cannot keep ticking.
       views.setChronometer(R.id.header_countdown, elapsedNow, "", false);
     }
-    if (state.phase == Phase.WAITING) {
-      views.setTextViewText(R.id.header_status, "Waiting");
-      views.setViewVisibility(R.id.header_countdown, View.GONE);
-    } else if (state.phase == Phase.COMPLETED) {
-      views.setTextViewText(R.id.header_status, "Day complete ✓");
-      views.setViewVisibility(R.id.header_countdown, View.GONE);
-    } else {
-      views.setTextViewText(R.id.header_status, "User Left");
-      views.setViewVisibility(R.id.header_countdown, View.GONE);
-    }
 
-    if (state.phase != Phase.WAITING) {
+    if (header.bannerMode != BannerMode.WAITING_COUNTDOWN) {
       // Stop the previous waiting countdown before reusing this Chronometer for static text.
       views.setChronometer(R.id.banner_right, elapsedNow, "", false);
     }
-    if (state.phase == Phase.WAITING) {
-      views.setViewVisibility(R.id.banner, View.VISIBLE);
-      views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner);
-      views.setTextViewText(R.id.banner_left, "Starts at 00:00");
-      views.setTextColor(R.id.banner_left, TEXT_PRIMARY);
-      long delay = Math.max(0L, state.nextMidnight - now);
-      views.setChronometer(R.id.banner_right, elapsedNow + delay, "Starts in %s", true);
-      views.setChronometerCountDown(R.id.banner_right, true);
-      views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
-    } else if (state.phase == Phase.USER_LEFT) {
-      views.setViewVisibility(R.id.banner, View.VISIBLE);
-      views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner_red);
-      views.setTextViewText(R.id.banner_left, "User Left");
-      views.setTextColor(R.id.banner_left, CORAL);
-      views.setTextViewText(R.id.banner_right, "Resets at 00:00");
-      views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
-    } else {
-      views.setViewVisibility(R.id.banner, View.GONE);
+    switch (header.bannerMode) {
+      case WAITING_COUNTDOWN:
+        views.setViewVisibility(R.id.banner, View.VISIBLE);
+        views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner);
+        views.setTextViewText(R.id.banner_left, header.bannerLeft);
+        views.setTextColor(R.id.banner_left, TEXT_PRIMARY);
+        views.setChronometer(R.id.banner_right, header.bannerRightBaseMs,
+            header.bannerRightFormat, true);
+        views.setChronometerCountDown(R.id.banner_right, true);
+        views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
+        break;
+      case USER_LEFT:
+        views.setViewVisibility(R.id.banner, View.VISIBLE);
+        views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner_red);
+        views.setTextViewText(R.id.banner_left, header.bannerLeft);
+        views.setTextColor(R.id.banner_left, CORAL);
+        views.setTextViewText(R.id.banner_right, header.bannerRight);
+        views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
+        break;
+      default:
+        views.setViewVisibility(R.id.banner, View.GONE);
     }
 
     views.setViewVisibility(R.id.list, preview ? View.GONE : View.VISIBLE);
