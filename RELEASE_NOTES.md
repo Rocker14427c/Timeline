@@ -1,3 +1,54 @@
+# 24H Activity Tracker v1.3.51
+
+## Hotfix release: the 1.3.5 build crashed on launch
+
+versionCode 6 · minSdk 26 · targetSdk 34 · no `INTERNET` permission
+
+1.3.5 shipped a UI that had never been inflated on a device: no KVM-capable runner was available
+for those builds, so the emulator smoke test was skipped and the first screen was never exercised.
+It crashed immediately. This release fixes that crash, adds the static gate that catches its whole
+bug class, and fixes a second defect the same audit turned up.
+
+### Fixed
+
+- **Launch crash — `IllegalStateException: The specified child already has a parent`**
+  (`TodayScreen.build` line 109 → `Screen.view` → `MainActivity.showTab` → `onCreate`).
+  The "state recovered" note added its text view to the card and then to the row inside that card,
+  so the second `addView` threw while Today was still being inflated — before anything reached the
+  screen. The text is now added once, to the row.
+- **`Screen.rebuild()` left stale view caches.** `rebuild()` detaches the tree and calls `build()`
+  again, but TodayScreen's `rows`/`builtSignature`, CustomizeScreen's
+  `builtTasks`/`builtPresets`/`templatesBuilt` and HistoryScreen's `dayRows`/`builtDays` survived
+  it, so a rebuild would have repainted detached views and left the new containers empty. Each
+  `build()` now clears its own caches first. Latent rather than live: nothing calls
+  `Host.rebuild()` yet.
+
+### Audited, no defect found
+
+The same pass covered the other paths that never ran on a device: every `addView`/`add` pairing in
+all 44 sources; every cast (each guarded by `instanceof`); every `find()` and list `get()` result
+(null- or emptiness-guarded); the split-part and permille arithmetic (no division by zero —
+`Math.round` of `NaN`/`Infinity` is clamped to 0…1000); `DragReorder`, whose indices all come from
+`indexOfChild` and are guarded against `-1`; the picker option/action lists, kept in lockstep so
+no index can skew; `Palette.SWATCHES` (17 entries) against `swatch_names` (17 items in en and hi);
+the backup import path (`BackupCodec.read(null)` and `Backup.read` failure both return null and
+`confirmImport` reports `import_failed` instead of dereferencing); and `ThemeManager.edgeToEdge`
+against minSdk 26.
+
+### New static gate
+
+`tools/check-api.py` now models view attachment. Within each method body it tracks which variables
+are currently attached to a parent, treats `removeView`, `removeAllViews` and reassignment as
+detachment, and reports a second attach of the same variable. Run against the pre-fix
+`TodayScreen.java` it reproduces the reported crash exactly —
+`TodayScreen.java:109: noteText is added to a second parent (first added at line 98)` — and
+against the fixed tree, the loop-and-rebuild pattern, remove-then-re-add, and the `add(root, view)`
+screen helper, it reports nothing.
+
+Everything else is unchanged from 1.3.5, carried over below.
+
+---
+
 # 24H Activity Tracker v1.3.5
 
 ## The same tracker, rebuilt around the day you actually have

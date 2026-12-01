@@ -105,10 +105,12 @@ jobs:
             gh release upload "$release_tag" dist/24h-activity-tracker.apk --clobber
           elif [[ "$release_tag" == *-test* || "$release_tag" == *-rc* ]]; then
             gh release create "$release_tag" dist/24h-activity-tracker.apk \
+              --target "$GITHUB_SHA" \
               --title "24H Activity Tracker ${release_tag#v}" \
               --notes-file RELEASE_NOTES.md --prerelease
           else
             gh release create "$release_tag" dist/24h-activity-tracker.apk \
+              --target "$GITHUB_SHA" \
               --title "24H Activity Tracker ${release_tag#v}" \
               --notes-file RELEASE_NOTES.md
           fi

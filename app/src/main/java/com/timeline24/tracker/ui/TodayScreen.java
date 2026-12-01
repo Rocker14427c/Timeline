@@ -84,6 +84,11 @@ public final class TodayScreen extends Screen {
     Activity c = activity();
     Ds ds = ds();
 
+    // rebuild() detaches the old tree, so the row holders and the signature that guards them
+    // have to be dropped here or bind() would repaint views that are no longer on screen.
+    rows.clear();
+    builtSignature = "";
+
     add(root, ds.eyebrow(c, s(R.string.today_eyebrow)));
     dateHeadline = ds.headline(c, "");
     LinearLayout.LayoutParams headlineParams = Widgets.fill();
@@ -95,7 +100,6 @@ public final class TodayScreen extends Screen {
     recoveredNote.setBackground(ds.tonal(Ds.RADIUS_CARD, ds.negative, 0.14f));
     TextView noteText = ds.text(c, s(R.string.state_recovered_note), Ds.TEXT_LABEL,
         ds.textPrimary, false);
-    recoveredNote.addView(noteText, Widgets.fill());
     ImageView noteClose = Widgets.iconButton(c, ds, R.drawable.ic_close, ds.textSecondary,
         s(R.string.cd_close_sheet));
     noteClose.setOnClickListener(new View.OnClickListener() {
@@ -108,7 +112,6 @@ public final class TodayScreen extends Screen {
     LinearLayout noteRow = Widgets.row(c, ds);
     noteRow.addView(noteText, Widgets.weight(1f));
     noteRow.addView(noteClose, new LinearLayout.LayoutParams(ds.dp(40), ds.dp(40)));
-    recoveredNote.removeAllViews();
     recoveredNote.addView(noteRow, Widgets.fill());
     recoveredNote.setVisibility(View.GONE);
     LinearLayout.LayoutParams noteParams = Widgets.fill();

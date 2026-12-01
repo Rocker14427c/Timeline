@@ -62,6 +62,10 @@ public final class HistoryScreen extends Screen {
     Activity c = activity();
     Ds ds = ds();
 
+    // See TodayScreen.build: a rebuild starts from an empty tree and empty signatures.
+    dayRows.clear();
+    builtDays = "";
+
     add(root, ds.title(c, s(R.string.history_title)));
     TextView retention = ds.text(c, s(R.string.history_retention), Ds.TEXT_LABEL, ds.textMuted,
         false);

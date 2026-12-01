@@ -466,6 +466,70 @@ def check_self_references(paths, errors):
                               % (path, text.count('\n', 0, m.start()) + 1, name))
 
 
+ATTACH = re.compile(r'(?:\.addView\(\s*|(?<![\w.])add\(\s*\w+\s*,\s*)(\w+)\s*[,)]')
+DETACH_ONE = re.compile(r'\.removeView\(\s*(\w+)\s*\)')
+DETACH_ALL = re.compile(r'\.removeAllViews\(\s*\)')
+ASSIGN = re.compile(r'(?<![\w.=<>!+\-*/%&|^])(\w+)\s*=(?!=)')
+BODY_OPEN = re.compile(r'\)\s*(?:throws\s+[\w.,\s]+)?\{')
+NOT_A_METHOD = ('if', 'for', 'while', 'switch', 'catch', 'synchronized', 'else', 'do', 'try',
+                'new', 'return')
+
+
+def check_double_parents(paths, errors):
+    """A view added to two parents throws IllegalStateException("child already has a parent")
+    the moment the second add runs — at inflation time, so it takes the whole activity down.
+
+    Within each method body, track which variables are currently attached. A second attach of the
+    same variable is an error unless a removeView/removeAllViews or a reassignment of that
+    variable happened in between (the loop-and-rebuild pattern is legitimate).
+    """
+    for path in paths:
+        text = strip_comments(open(path, encoding='utf-8').read())
+        seen = set()
+        for m in BODY_OPEN.finditer(text):
+            head_start = text.rfind('\n', 0, m.start()) + 1
+            head = text[max(0, m.start() - 300):m.start() + 1]
+            if re.search(r'\b(?:' + '|'.join(NOT_A_METHOD) + r')\s*\([^)]*$', head):
+                continue    # control statement or anonymous-class constructor, not a method
+            end = brace_block(text, m.end() - 1)
+            if end < 0:
+                continue
+            body = text[m.end():end - 1]
+            base = m.end()
+
+            events = []
+            for e in ATTACH.finditer(body):
+                events.append((e.start(), 'add', e.group(1)))
+            for e in DETACH_ONE.finditer(body):
+                events.append((e.start(), 'rm', e.group(1)))
+            for e in DETACH_ALL.finditer(body):
+                events.append((e.start(), 'rmall', None))
+            for e in ASSIGN.finditer(body):
+                events.append((e.start(), 'assign', e.group(1)))
+            events.sort()
+
+            attached = {}
+            for pos, kind, name in events:
+                if kind == 'rmall':
+                    attached = {}
+                elif kind == 'assign':
+                    attached.pop(name, None)
+                elif kind == 'rm':
+                    attached.pop(name, None)
+                elif name in attached:
+                    key = (path, name, attached[name])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    errors.append(
+                        '%s:%d: %s is added to a second parent (first added at line %d) — '
+                        'IllegalStateException at runtime'
+                        % (path, text.count('\n', 0, base + pos) + 1, name,
+                           text.count('\n', 0, base + attached[name]) + 1))
+                else:
+                    attached[name] = pos
+
+
 def check_imports(paths, errors):
     """Every capitalised simple name must be declared locally, imported, or in the same package.
 
@@ -625,6 +689,7 @@ def main():
 
     check_format_strings(paths, errors)
     check_self_references(paths, errors)
+    check_double_parents(paths, errors)
     check_imports(paths, errors)
 
     if errors:

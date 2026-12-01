@@ -1,6 +1,6 @@
 # 24H Activity Tracker
 
-A lightweight, offline Android tracker with a customizable home-screen widget. The v1.3.5
+A lightweight, offline Android tracker with a customizable home-screen widget. The v1.3.51
 upgrade keeps the shipped v1.2 routine as the default while adding a redesigned four-destination
 UI, an expanded editor (16 tasks, 30 glyphs, 17 colours, per-task notes, custom day start,
 templates and presets), on-device backup and restore, optional notifications with a Quick
@@ -133,7 +133,8 @@ skipped, and Back dismisses the tour for good.
 - Two static gates run without a JDK: `python3 tools/check-ui-refs.py` resolves every resource
   reference and enforces English/Hindi catalogue parity, and `python3 tools/check-api.py` parses
   all Java sources to verify member names, argument counts, format-string argument counts,
-  imports and the self-referencing-initializer pattern that javac rejects.
+  imports, the self-referencing-initializer pattern that javac rejects, and any view added to a
+  second parent (which throws at inflation time and takes the activity down).
 - CI is configured in `.github/workflows/build.yml` to run the JVM tests and APK build, then
   perform static and (when KVM is available) emulator verification.
 

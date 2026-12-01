@@ -55,6 +55,11 @@ public final class CustomizeScreen extends Screen {
     Activity c = activity();
     Ds ds = ds();
 
+    // See TodayScreen.build: a rebuild starts from an empty tree and empty signatures.
+    builtTasks = "";
+    builtPresets = "";
+    templatesBuilt = false;
+
     add(root, ds.title(c, s(R.string.customize_title)));
     addGap(root, Ds.S3);
 
