@@ -7,7 +7,7 @@ versionCode 6 · minSdk 26 · targetSdk 34 · no `INTERNET` permission
 1.3.5 shipped a UI that had never been inflated on a device: no KVM-capable runner was available
 for those builds, so the emulator smoke test was skipped and the first screen was never exercised.
 It crashed immediately. This release fixes that crash, adds the static gate that catches its whole
-bug class, and fixes a second defect the same audit turned up.
+bug class, and fixes two more defects the same audit turned up in the block around the crash.
 
 ### Fixed
 
@@ -22,6 +22,13 @@ bug class, and fixes a second defect the same audit turned up.
   it, so a rebuild would have repainted detached views and left the new containers empty. Each
   `build()` now clears its own caches first. Latent rather than live: nothing calls
   `Host.rebuild()` yet.
+- **The "state recovered" note could not be dismissed.** `Tracker.mirrorRescue` is a static latch
+  set once per process when the mirror store rescues an unreadable primary store, and
+  `MainActivity.refresh()` re-read it and re-wrote `Prefs.setStateRecovered(true)` on *every*
+  refresh. Dismissing the note cleared the preference, and the next refresh — a minute tick, a
+  task switch, any edit — put it straight back, so the close button appeared to do nothing.
+  `Tracker.consumeMirrorRescue()` now reads and clears the latch, so the note is announced once per
+  rescue as its own comment promises, and the persisted preference owns the dismissal.
 
 ### Audited, no defect found
 
@@ -30,7 +37,10 @@ all 44 sources; every cast (each guarded by `instanceof`); every `find()` and li
 (null- or emptiness-guarded); the split-part and permille arithmetic (no division by zero —
 `Math.round` of `NaN`/`Infinity` is clamped to 0…1000); `DragReorder`, whose indices all come from
 `indexOfChild` and are guarded against `-1`; the picker option/action lists, kept in lockstep so
-no index can skew; `Palette.SWATCHES` (17 entries) against `swatch_names` (17 items in en and hi);
+no index can skew — the colour grid is sized from `Palette.SWATCHES.length` (17) and labelled from
+`swatch_names` (17 items in en and hi), the glyph grid from `Icons.taskCount()` (30) and
+`icon_names` (30 items in both), with `MAX_ICON` = 29, and both label lookups bounds-guarded so a
+skew could not index out of range;
 the backup import path (`BackupCodec.read(null)` and `Backup.read` failure both return null and
 `confirmImport` reports `import_failed` instead of dereferencing); and `ThemeManager.edgeToEdge`
 against minSdk 26.

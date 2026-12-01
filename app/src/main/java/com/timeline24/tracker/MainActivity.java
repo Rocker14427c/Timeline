@@ -272,7 +272,9 @@ public class MainActivity extends Activity implements Host {
     Tracker.SyncOutcome outcome = Tracker.syncAndRender(this, false);
     data = outcome.data;
     now = outcome.now;
-    if (Tracker.mirrorRescueUsed()) Prefs.setStateRecovered(this, true);
+    // Consume, do not read: refresh() runs often, and re-arming the note here would resurrect it
+    // after the user dismissed it.
+    if (Tracker.consumeMirrorRescue()) Prefs.setStateRecovered(this, true);
     Prefs.setDayStartHour(this, data.dayStartHour);
     if (screens[selectedTab] != null) screens[selectedTab].bind(data, now);
     if (resumed) {

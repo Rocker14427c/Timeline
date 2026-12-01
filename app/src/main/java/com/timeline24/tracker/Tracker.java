@@ -68,6 +68,18 @@ public final class Tracker {
     return mirrorRescue;
   }
 
+  /**
+   * Reads the rescue latch and clears it. {@code refresh()} runs many times per process, so a plain
+   * read would re-arm the "state recovered" note on every refresh and undo a dismissal the moment
+   * the user makes it. Consuming the latch keeps the note announced exactly once per rescue, which
+   * is what the field comment promises; the persisted preference then owns the dismissal.
+   */
+  public static boolean consumeMirrorRescue() {
+    boolean used = mirrorRescue;
+    mirrorRescue = false;
+    return used;
+  }
+
   private static Data ensureLocked(Context context) {
     SharedPreferences primary = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     SharedPreferences mirror = context.getSharedPreferences(PREFS_MIRROR, Context.MODE_PRIVATE);
