@@ -307,13 +307,29 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo "== sdk layout"; ls "$ANDROID_HOME"
-          echo "== acceleration"; emulator -accel-check; echo "accel-check exit: $?"
+          mkdir -p dist/screenshots
+          # Whether Apple's Hypervisor.framework is exposed to this runner decides if the lane can
+          # ever work, so record it in a file: job logs and artifacts are not readable from the
+          # authoring environment, but a commit on the branch is.
+          {
+            echo "uname -m: $(uname -m)"
+            echo "sw_vers: $(sw_vers -productVersion 2>/dev/null)"
+            sysctl kern.hv_support kern.hv_vmm_present 2>&1
+            echo "--- emulator -accel-check"
+            emulator -accel-check 2>&1
+            echo "accel-check exit: $?"
+            echo "--- emulator -version"
+            emulator -version 2>&1 | head -5
+          } > dist/screenshots/acceleration.txt
+          cat dist/screenshots/acceleration.txt
 
           # avdmanager still parses XML through JAXB, which the JDK removed in 11, so on a JDK 17
           # runner it dies with NoClassDefFoundError: javax/xml/bind/annotation/XmlSchema. Try it
           # first (it works on images that ship an older cmdline-tools), then write the same AVD by
           # hand - the emulator only needs <name>.ini plus <name>.avd/config.ini.
-          echo no | avdmanager create avd -n tracker-test -k "$IMAGE" -d pixel_5 --force 2>&1 | tail -5
+          echo no | avdmanager create avd -n tracker-test -k "$IMAGE" -d pixel_5 --force \
+            > dist/screenshots/avdmanager.txt 2>&1
+          tail -5 dist/screenshots/avdmanager.txt
           if [ ! -d "$ANDROID_AVD_HOME/tracker-test.avd" ]; then
             echo "avdmanager produced no AVD; writing one directly"
             sysdir="${IMAGE#system-images;}/"
@@ -368,7 +384,9 @@ jobs:
           CFG
             echo "wrote AVD for $api/$tag/$abi (image.sysdir.1=$sysdir)"
           fi
-          echo "== avds the emulator can see"; emulator -list-avds
+          echo "== avds the emulator can see"
+          emulator -list-avds > dist/screenshots/list-avds.txt 2>&1
+          cat dist/screenshots/list-avds.txt
           ls -R "$ANDROID_AVD_HOME" | head -20
 
           boot_emulator() {  # $1 = gpu mode
@@ -464,6 +482,30 @@ jobs:
           [ -f emulator.log ] && cp emulator.log dist/screenshots/emulator.log
           cat dist/screenshots/devices.txt
           tail -40 dist/screenshots/logcat.txt
+
+      # Job logs and artifacts both live on hosts the authoring environment cannot reach, so a
+      # failed lane pushes its own evidence to the branch. [skip ci] keeps it from re-triggering.
+      - name: Commit diagnostics on failure
+        if: failure() && github.ref_type == 'branch'
+        timeout-minutes: 5
+        run: |
+          set +e
+          git config user.name "arena-bot"
+          git config user.email "arena@localhost"
+          mkdir -p dist/ci-logs
+          cp -f dist/screenshots/*.txt dist/ci-logs/ 2>/dev/null
+          cp -f dist/screenshots/emulator.log dist/ci-logs/ 2>/dev/null
+          [ -f emulator.log ] && cp -f emulator.log dist/ci-logs/emulator.log
+          git add -f dist/ci-logs
+          if git diff --cached --quiet; then echo "no diagnostics to commit"; exit 0; fi
+          git commit -m "[skip ci] macOS emulator lane diagnostics"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && \
+                git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then exit 0; fi
+            sleep 5
+          done
+          echo "diagnostics push failed after retries"
+          exit 0
 
       - name: Upload emulator evidence
         if: always()
