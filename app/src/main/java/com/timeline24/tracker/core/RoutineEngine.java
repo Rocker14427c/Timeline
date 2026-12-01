@@ -241,7 +241,7 @@ public final class RoutineEngine {
     public Schedule schedule = defaultSchedule();
     public State state = new State();
     public Settings settings = new Settings();
-    /** Last 14 local days, oldest first. The current day is updated in place. */
+    /** Recent local days, oldest first (capped by {@code settings.retentionDays}). The current day is updated in place. */
     public final ArrayList<DailyRecord> history = new ArrayList<DailyRecord>();
     public final ArrayList<Preset> presets = new ArrayList<Preset>();
     /** Elapsed allocation retained in today's history after a task is deleted. */

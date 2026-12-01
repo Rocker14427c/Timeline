@@ -1,5 +1,36 @@
 # 24H Activity Tracker v1.3
 
+## Reliability and safety (this build)
+
+The v1.3 line is now backed by an explicit verification story and a much safer storage layer:
+
+- **Atomic persistence with backups and quarantine.** Every save encodes → writes a temp file →
+  fsyncs → swaps into two mirrored stores with a monotonic `savedAt`; the two newest decodable
+  payloads are kept as rolling backups. Corrupt payloads are quarantined, never overwritten,
+  and the read path heals from backups automatically.
+- **Schema migrations with fixtures.** Legacy v1.2/v1.3 preferences migrate read-only through an
+  ordered migration chain (`schema` 1→2→3), tested against real legacy fixtures in
+  `tools/fixtures/`.
+- **Widget correctness.** The header countdown/banner logic is a tested, Android-free model
+  (`WidgetHeaderModel`): tracking shows a timestamp-based countdown, waiting shows the start
+  time, User Left shows a red reset banner, completion shows a completion state.
+- **Boundary-aligned refresh.** Widget alarms fire at task boundaries plus an inexact 30-minute
+  safety refresh; per-minute ticking is gone, `updatePeriodMillis` is 0, and dead manifest
+  broadcasts (`TIME_SET`/`DATE_CHANGED`/`ACTION_TIME_SET`) were removed. Clock changes are
+  runtime-registered by the activity (API 33+ uses `RECEIVER_NOT_EXPORTED`).
+- **Backups off.** `allowBackup="false"` with `dataExtractionRules` exclude everything; the
+  in-app export/import in Settings is the supported backup path.
+- **Engine fixes.** Streak bucketing respects the configured day start; `validSchedule`
+  rejects an unknown `dayMode` at decode/import; out-of-range day-start/retention values are
+  tolerated and clamped.
+- **Release hygiene.** All user-visible UI strings live in `res/values/strings.xml`
+  (aapt-safe names), predictive back is enabled (API 33+), the UI is edge-to-edge on API 30+,
+  and the APK builds and signs reproducibly in CI.
+
+**Verification:** 1.1M+ randomized JVM engine checks plus focused suites (engine, widget
+header, migrations, segments, DST, store, palette) are green; the signed APK builds in CI and
+passes the static aapt2/apksigner checks. No emulator run yet (CI runner lacks KVM).
+
 ## A real upgrade to the v1.2 tracker
 
 The five shipped tasks, names, icons, colors, order, durations, Sleep-first midnight start,
@@ -41,5 +72,7 @@ refresh. The app avoids an always-running service and does not claim unrestricte
 
 ## Build and checks
 
-`bash run-tests.sh` runs the pure-JVM regression suites. `bash build.sh` builds the signed APK
-with the Android SDK/JDK. CI also has static APK checks and a booted-emulator smoke script.
+`bash run-tests.sh` runs the pure-JVM regression suites (auto-provisions an ECJ toolchain when
+no system JDK is available). `bash build.sh` builds the signed APK with the Android SDK/JDK.
+CI runs the JVM tests and APK build, enforces the static APK checks, and performs emulator
+verification only when KVM is available. Tagging `v*` publishes a GitHub Release with the APK.

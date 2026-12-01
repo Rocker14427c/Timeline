@@ -78,16 +78,29 @@ echo "$MAN" | grep -q "android.permission.BIND_REMOTEVIEWS" \
   && ok "service guarded by BIND_REMOTEVIEWS" || bad "service guarded by BIND_REMOTEVIEWS"
 echo "$MAN" | grep -q "com.timeline24.tracker.SystemEventsReceiver" \
   && ok "system events receiver registered" || bad "system events receiver registered"
-echo "$MAN" | grep -q "android.intent.action.DATE_CHANGED" \
-  && ok "DATE_CHANGED (midnight safety net) declared" || bad "DATE_CHANGED declared"
-echo "$MAN" | grep -q "android.intent.action.TIME_SET" \
-  && ok "TIME_SET declared" || bad "TIME_SET declared"
+# Clock adjustments are runtime-registered by MainActivity; the manifest must NOT carry them.
+for a in ACTION_DATE_CHANGED ACTION_TIME_CHANGED ACTION_TIME_SET ACTION_TIMEZONE_CHANGED; do
+  if [ "$a" = "ACTION_TIMEZONE_CHANGED" ]; then
+    echo "$MAN" | grep -q "$a" && ok "TIMEZONE_CHANGED declared (boot-adjacent)" || bad "TIMEZONE_CHANGED must stay declared"
+  else
+    echo "$MAN" | grep -q "$a" && bad "$a must NOT be manifest-declared (runtime-registered instead)" || ok "$a not manifest-declared"
+  fi
+done
+# Backups: app-level backup disabled; export/import in-app is the supported path.
+echo "$MAN" | grep -qE "allowBackup.*(0x0|false)" \
+  && ok "allowBackup disabled" || bad "allowBackup must be false"
+echo "$MAN" | grep -q "dataExtractionRules" \
+  && ok "dataExtractionRules set" || bad "dataExtractionRules must point at @xml/data_extraction_rules"
 
 # Widget metadata
 echo "$RES" | grep -q "xml/widget_info" && ok "widget_info packaged" || bad "widget_info packaged"
 echo "$WIDGET_XML" | grep -q "initialLayout" && ok "widget initialLayout" || bad "widget initialLayout"
 echo "$WIDGET_XML" | grep -q "minWidth" && ok "widget minWidth" || bad "widget minWidth"
-echo "$WIDGET_XML" | grep -q "1800000" && ok "updatePeriodMillis safety net armed" || bad "updatePeriodMillis"
+if echo "$WIDGET_XML" | grep -qE "updatePeriodMillis\((0x0+|0)\)"; then
+  ok "updatePeriodMillis is 0 (boundary-aligned refresh instead)"
+else
+  bad "updatePeriodMillis must be 0 (widget refresh is alarm-driven)"
+fi
 
 # Every widget view id compiled into resources
 for id in header_root header_dot header_title header_status header_countdown header_refresh banner banner_left banner_right \
@@ -119,12 +132,12 @@ else
 fi
 
 # Every application class landed in classes.dex
-for cls in Tracker Fmt RoutineCodec WidgetRenderer WidgetService MainWidgetProvider \
+for cls in Tracker Fmt WidgetRenderer WidgetService MainWidgetProvider \
            TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done
-for cls in TrackerEngine RoutineEngine; do
+for cls in TrackerEngine RoutineEngine MiniJson Migrations PayloadCodec StateStore StateRepository Segments WidgetHeaderModel; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/core/$cls;" \
     && ok "core class $cls in dex" || bad "core class $cls missing from dex"
 done

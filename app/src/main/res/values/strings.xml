@@ -23,7 +23,7 @@
     <string name="n24h_tracker">24H Tracker</string>
     <string name="n2_tasks_use_their_allocated_minutes_switch">2. Tasks use their allocated minutes; switch any time without losing progress.\n</string>
     <string name="n3_customize_durations_order_icons_and">3. Customize durations, order, icons and split sessions.\n</string>
-    <string name="n4_review_the_last_14_days_and_recover">4. Review the last 14 days and recover missed time.\n\n</string>
+    <string name="n4_review_the_last_14_days_and_recover">4. Review recent days and recover missed time.\n\n</string>
     <string name="a_customizable_24_hour_daily_tracker_that">A customizable 24-hour daily tracker that organizes your full day, shows live time remaining and keeps a local history.\n\n</string>
     <string name="a_flexible_24_hour_routine_kept_in_sync">A flexible 24-hour routine, kept in sync with your widget.</string>
     <string name="a_plan_that_moves_with_you">A plan that moves with you</string>
@@ -62,7 +62,7 @@
     <string name="future_donors_other_is_used_first">FUTURE DONORS (Other is used first)</string>
     <string name="got_it">Got it</string>
     <string name="history">History</string>
-    <string name="history_appears_as_your_real_schedule_is">History appears as your real schedule is tracked. It stays here for up to 14 days.</string>
+    <string name="history_appears_as_your_real_schedule_is">History appears as your real schedule is tracked. It stays on this device.</string>
     <string name="home_screen_widget">HOME SCREEN WIDGET</string>
     <string name="hours">Hours</string>
     <string name="how_it_works">How it works</string>
@@ -120,7 +120,7 @@
     <string name="remaining"> remaining</string>
     <string name="remaining_2"> · remaining </string>
     <string name="remove_split">Remove split</string>
-    <string name="restore_changes_the_schedule_not_your">Restore changes the schedule, not your saved 14-day history or custom presets.</string>
+    <string name="restore_changes_the_schedule_not_your">Restore changes the schedule, not your saved history or custom presets.</string>
     <string name="restore_defaults">Restore defaults</string>
     <string name="restore_v1_2_defaults">Restore v1.2 defaults</string>
     <string name="restore_v1_2_defaults_2">Restore v1.2 defaults?</string>
@@ -169,7 +169,7 @@
     <string name="your_daily_tracker_starts_at_00_00">Your daily tracker starts at 00:00</string>
     <string name="your_day_in_view">YOUR DAY, IN VIEW</string>
     <string name="your_full_schedule_is_accounted_for">Your full schedule is accounted for</string>
-    <string name="your_last_14_days_stored_on_this_device">Your last 14 days, stored on this device.</string>
+    <string name="your_last_14_days_stored_on_this_device">Your recent days, stored on this device.</string>
     <string name="your_original_daily_allocations_total">Your original daily allocations total exactly 1,440 minutes. At local midnight, Sleep starts automatically. Tap any unfinished task to switch; elapsed time stays with that task.\n\nIn Customize, time changes are borrowed only from unelapsed allocations. Split breaks use Other\'s existing budget. If a day is interrupted, Recovery previews the donor changes before applying them.\n\nHistory stays on this device for 14 days. Android may defer widget repainting in Doze; the launcher-rendered countdown continues from an absolute deadline where supported.</string>
     <string name="your_tasks">Your tasks</string>
     <string name="your_tracker_begins_each_local_day_with">Your tracker begins each local day with Sleep first. The v1.2 default schedule remains available in Customize.</string>
