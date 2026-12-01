@@ -289,13 +289,37 @@ jobs:
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "runner arch $abi -> $image"
 
+      - name: Check whether this runner can virtualise
+        id: virt
+        run: |
+          set +e
+          mkdir -p dist/screenshots
+          {
+            echo "uname -m: $(uname -m)"
+            echo "sw_vers: $(sw_vers -productVersion 2>/dev/null)"
+            sysctl kern.hv_support kern.hv_vmm_present 2>&1
+            if [ -e /dev/kvm ]; then echo "/dev/kvm: present"; else echo "/dev/kvm: absent"; fi
+          } > dist/screenshots/acceleration.txt
+          cat dist/screenshots/acceleration.txt
+          hv=$(sysctl -n kern.hv_support 2>/dev/null || echo 0)
+          vmm=$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
+          if [ "$hv" = "1" ] || { [ -e /dev/kvm ] && [ -w /dev/kvm ]; }; then
+            echo "can=yes" >> "$GITHUB_OUTPUT"
+            echo "This runner can virtualise - the emulator phase will run."
+          else
+            echo "can=no" >> "$GITHUB_OUTPUT"
+            printf '::notice title=emulator lane::Skipping the emulator phase: this runner cannot virtualise (kern.hv_support=%s, kern.hv_vmm_present=%s, /dev/kvm absent). GitHub-hosted macOS arm64 runners are themselves VMs and do not expose nested virtualisation, so the Android emulator cannot boot on them - the same reason the ubuntu lane skips on /dev/kvm. The phase stays wired for a self-hosted runner that can virtualise.\n' "$hv" "$vmm"
+          fi
+
       - name: Install emulator and system image
+        if: steps.virt.outputs.can == 'yes'
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "emulator" "${{ steps.image.outputs.image }}" 2>&1 | tail -3
           sdkmanager --list_installed 2>/dev/null | tail -12 || true
 
       - name: Boot emulator (Hypervisor.framework)
+        if: steps.virt.outputs.can == 'yes'
         timeout-minutes: 25
         env:
           IMAGE: ${{ steps.image.outputs.image }}
@@ -451,6 +475,7 @@ jobs:
       # A view attached to two parents throws during onCreate, so nothing else has to be asserted
       # for that class of bug - an empty crash buffer and a focused MainActivity are the proof.
       - name: Launch gate (no crash while inflating the UI)
+        if: steps.virt.outputs.can == 'yes'
         timeout-minutes: 12
         run: |
           mkdir -p dist/screenshots
@@ -483,6 +508,7 @@ jobs:
           esac
 
       - name: End-to-end verification (emulator)
+        if: steps.virt.outputs.can == 'yes'
         timeout-minutes: 25
         run: bash ci/emulator-script.sh
 

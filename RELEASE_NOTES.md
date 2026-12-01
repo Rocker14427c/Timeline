@@ -55,6 +55,51 @@ detachment, and reports a second attach of the same variable. Run against the pr
 against the fixed tree, the loop-and-rebuild pattern, remove-then-re-add, and the `add(root, view)`
 screen helper, it reports nothing.
 
+### Verification
+
+What ran for this release:
+
+- `run-tests.sh` — the 27 pure-JVM engine suites, unchanged and unweakened.
+- `tools/check-api.py` — all 44 sources, now including the view-attachment model.
+- `tools/check-ui-refs.py` — 591 resources, every reference resolves, en and hi catalogues aligned.
+- `ci/apk-static-checks.sh` — aapt2 and apksigner verification of the signed APK.
+- The build and the JVM suites on both `ubuntu-latest` and an Apple-silicon macOS runner, so
+  `build.sh` is now known to be portable; the macOS lane only needed GNU coreutils on PATH for
+  `sort -V`, `date -d` and `timeout`.
+
+What still could not run:
+
+- **The app has not been booted on an emulator for this release either.** The ubuntu lane gates its
+  emulator phase on `/dev/kvm`, which GitHub's Linux runners do not expose. This release added an
+  Apple-silicon lane on the expectation that macOS virtualises through Hypervisor.framework instead,
+  and measured the runner: `kern.hv_vmm_present: 1` with `kern.hv_support: 0` — the runner is itself
+  a VM and nested virtualisation is not exposed, so the emulator process dies during startup (API 34
+  arm64, under both `-gpu swiftshader_indirect` and `-gpu host`). Unaccelerated software emulation
+  does not fit a CI budget. `avdmanager` is a second, separate blocker on JDK 17: it still parses XML
+  through JAXB, removed from the JDK in 11, so the lane writes the AVD's `.ini` and `config.ini`
+  directly when `avdmanager` cannot.
+  The lane now probes for virtualisation first, reports the reason as a workflow notice and skips
+  cleanly, and runs the whole sequence — boot, launch gate, `ci/emulator-script.sh` — unchanged on
+  any self-hosted runner that can virtualise. Its launch gate installs the APK, starts
+  `MainActivity`, walks all four tabs so every `build()` executes, then requires an empty crash
+  buffer and an activity that holds focus. That is precisely the assertion 1.3.5 needed.
+- So the crash fix rests on reproducing the reported stack trace statically rather than on a device
+  run: the new gate reports the pre-fix source at the reported line and is silent on the fixed one.
+  Treat that as strong evidence, not as a substitute for installing the APK.
+
+### Artifact
+
+`24h-activity-tracker.apk` — 279,673 bytes,
+`sha256:c9894d7ad12d8a2e6a8c6b0a274393f4532fe4c6c15db56689c80674bbb7d8ed`, signed with
+`keystore/tracker.keystore` (alias `tracker`) under APK Signature Scheme v1 plus v2/v3. Built by the
+`release` job of run `46566462706` from commit `4be28d0`, the commit tag `v1.3.51` points at.
+
+Builds are not byte-reproducible — zip entry timestamps differ between runs — so the copy committed
+under `dist/` is a different build of the same source and its digest will not match. The digest above
+is the attached asset's and is the one to verify against. Installing over 1.3.5 is an in-place
+upgrade (versionCode 5 → 6, same package name and signing key), so existing data is kept.
+1.3.5's release page now carries a banner pointing here.
+
 Everything else is unchanged from 1.3.5, carried over below.
 
 ---

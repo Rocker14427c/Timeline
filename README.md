@@ -135,6 +135,13 @@ skipped, and Back dismisses the tour for good.
   all Java sources to verify member names, argument counts, format-string argument counts,
   imports, the self-referencing-initializer pattern that javac rejects, and any view added to a
   second parent (which throws at inflation time and takes the activity down).
+- `emulator-macos` — an Apple-silicon lane that boots a real emulator and runs a launch gate
+  (install, start `MainActivity`, visit every tab, require an empty crash buffer) followed by
+  `ci/emulator-script.sh`. It probes for virtualisation first and skips with a notice when the
+  runner cannot provide it: GitHub-hosted runners cannot, because their Linux images expose no
+  `/dev/kvm` and their macOS arm64 images report `kern.hv_support: 0` inside
+  `kern.hv_vmm_present: 1`. Point it at a self-hosted runner that can virtualise and it runs for
+  real. Advisory (`continue-on-error`) either way, so APK delivery never depends on it.
 - CI is configured in `.github/workflows/build.yml` to run the JVM tests and APK build, then
   perform static and (when KVM is available) emulator verification.
 
