@@ -525,7 +525,7 @@ public class MainActivity extends Activity {
       LinearLayout.LayoutParams toolsLp = matchWrap(); toolsLp.topMargin = dp(12); form.addView(tools, toolsLp);
       TextView split = smallAction(getString(R.string.split), SURFACE_RAISED);
       TextView duplicate = smallAction(getString(R.string.duplicate), SURFACE_RAISED);
-      TextView delete = smallAction(old.id.equals(data.schedule.otherId) ? getString(R.string.protected) : getString(R.string.delete), 0xFF3B2730);
+      TextView delete = smallAction(old.id.equals(data.schedule.otherId) ? getString(R.string.s_protected) : getString(R.string.delete), 0xFF3B2730);
       tools.addView(split, new LinearLayout.LayoutParams(0, dp(38), 1f));
       LinearLayout.LayoutParams dupLp = new LinearLayout.LayoutParams(0, dp(38), 1f); dupLp.leftMargin = dp(6); tools.addView(duplicate, dupLp);
       LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(0, dp(38), 1f); delLp.leftMargin = dp(6); tools.addView(delete, delLp);
@@ -689,7 +689,7 @@ public class MainActivity extends Activity {
     final ArrayList<String> ids = new ArrayList<String>(); final ArrayList<String> labels = new ArrayList<String>();
     for (Task candidate : data.schedule.tasks) if (!candidate.id.equals(taskId)
         && (!returnsTime || !RoutineEngine.isComplete(data, candidate.id))) {
-      ids.add(candidate.id); labels.add(candidate.name + (candidate.id.equals(data.schedule.otherId) ? getString(R.string.default) : ""));
+      ids.add(candidate.id); labels.add(candidate.name + (candidate.id.equals(data.schedule.otherId) ? getString(R.string.s_default) : ""));
     }
     if (ids.isEmpty()) {
       Toast.makeText(this, getString(R.string.no_eligible_task_can_receive_the_unused), Toast.LENGTH_LONG).show();
