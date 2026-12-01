@@ -296,36 +296,66 @@ jobs:
           sdkmanager --list_installed 2>/dev/null | tail -12 || true
 
       - name: Boot emulator (Hypervisor.framework)
+        timeout-minutes: 25
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
         run: |
-          echo no | avdmanager create avd -n tracker-test \
-            -k "${{ steps.image.outputs.image }}" -d pixel_5 --force
+          # Report every failure instead of letting `bash -e` abort on the first one: this lane has
+          # no local equivalent, so the log is the only way to see what the runner did.
+          set +e
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "== sdk layout"; ls "$ANDROID_HOME"
+          echo "== acceleration"; emulator -accel-check; echo "accel-check exit: $?"
+          echo "== creating AVD from $IMAGE"
+          echo no | avdmanager create avd -n tracker-test -k "$IMAGE" -d pixel_5 --force
+          echo "avdmanager exit: $?"
+          avdmanager list avd 2>&1 | head -20
+          mkdir -p "$ANDROID_AVD_HOME"
           nohup emulator -avd tracker-test \
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
             -no-metrics -no-updates -accel on > emulator.log 2>&1 &
+          emu_pid=$!
+          echo "emulator pid $emu_pid"
+          sleep 25
+          echo "== emulator.log (first 40 lines)"; head -40 emulator.log
+          if ! kill -0 "$emu_pid" 2>/dev/null; then
+            echo "FAIL: the emulator process exited during startup"
+            tail -80 emulator.log
+            exit 1
+          fi
           adb start-server
-          deadline=$(( $(date +%s) + 900 ))
+          adb devices
+          deadline=$(( $(date +%s) + 780 ))
           booted=0
           while [ "$(date +%s)" -lt "$deadline" ]; do
-            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             if [ "$boot" = "1" ]; then booted=1; break; fi
-            sleep 5
+            if ! kill -0 "$emu_pid" 2>/dev/null; then
+              echo "FAIL: the emulator died while booting"; tail -80 emulator.log; exit 1
+            fi
+            sleep 10
           done
           if [ "$booted" != "1" ]; then
-            echo "Emulator boot timeout"; tail -80 emulator.log || true; exit 1
+            echo "FAIL: emulator boot timeout"
+            adb devices
+            tail -120 emulator.log
+            exit 1
           fi
-          echo "Emulator booted"
-          adb shell getprop ro.build.version.sdk
+          echo "Emulator booted (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          adb root > /dev/null 2>&1 || true
+          adb root 2>&1 | head -2
           sleep 3
           adb wait-for-device
+          adb shell id | head -1
 
       # The gate that 1.3.5 needed: inflate every screen and let the crash buffer be the judge.
       # A view attached to two parents throws during onCreate, so nothing else has to be asserted
       # for that class of bug - an empty crash buffer and a focused MainActivity are the proof.
       - name: Launch gate (no crash while inflating the UI)
+        timeout-minutes: 12
         run: |
           mkdir -p dist/screenshots
           adb install -r dist/24h-activity-tracker.apk
@@ -357,16 +387,23 @@ jobs:
           esac
 
       - name: End-to-end verification (emulator)
+        timeout-minutes: 25
         run: bash ci/emulator-script.sh
 
       - name: Collect device logs
         if: always()
+        timeout-minutes: 4
         run: |
           set +e
           mkdir -p dist/screenshots
-          adb logcat -d > dist/screenshots/logcat.txt 2>&1
-          adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>&1
+          # A half-booted emulator leaves adb blocked on a dead transport, which is how this step
+          # once burned the whole job timeout. Bound every call and probe the transport first.
+          T=""; command -v timeout > /dev/null 2>&1 && T="timeout 40"
+          $T adb devices > dist/screenshots/devices.txt 2>&1
+          $T adb logcat -d > dist/screenshots/logcat.txt 2>&1
+          $T adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>&1
           [ -f emulator.log ] && cp emulator.log dist/screenshots/emulator.log
+          cat dist/screenshots/devices.txt
           tail -40 dist/screenshots/logcat.txt
 
       - name: Upload emulator evidence
