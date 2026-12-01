@@ -78,13 +78,13 @@ echo "$MAN" | grep -q "android.permission.BIND_REMOTEVIEWS" \
   && ok "service guarded by BIND_REMOTEVIEWS" || bad "service guarded by BIND_REMOTEVIEWS"
 echo "$MAN" | grep -q "com.timeline24.tracker.SystemEventsReceiver" \
   && ok "system events receiver registered" || bad "system events receiver registered"
-# Clock adjustments are runtime-registered by MainActivity; the manifest must NOT carry them.
-for a in ACTION_DATE_CHANGED ACTION_TIME_CHANGED ACTION_TIME_SET ACTION_TIMEZONE_CHANGED; do
-  if [ "$a" = "ACTION_TIMEZONE_CHANGED" ]; then
-    echo "$MAN" | grep -q "$a" && ok "TIMEZONE_CHANGED declared (boot-adjacent)" || bad "TIMEZONE_CHANGED must stay declared"
-  else
-    echo "$MAN" | grep -q "$a" && bad "$a must NOT be manifest-declared (runtime-registered instead)" || ok "$a not manifest-declared"
-  fi
+# Clock adjustments are runtime-registered by MainActivity; the manifest must NOT carry
+# them. xmltree shows action constant VALUES, so match the value form.
+echo "$MAN" | grep -q "intent.action.TIMEZONE_CHANGED" \
+  && ok "TIMEZONE_CHANGED declared (boot-adjacent)" || bad "TIMEZONE_CHANGED must stay declared"
+for a in DATE_CHANGED TIME_CHANGED TIME_SET TIME_TICK; do
+  echo "$MAN" | grep -q "intent.action.$a" \
+    && bad "$a must NOT be manifest-declared (runtime-registered instead)" || ok "$a not manifest-declared"
 done
 # Backups: app-level backup disabled; export/import in-app is the supported path.
 echo "$MAN" | grep -qE "allowBackup.*(0x0|false)" \
