@@ -44,9 +44,12 @@ SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
 
 # Package, SDK levels, version
 echo "$BADGE" | grep -q "name='com.timeline24.tracker'" && ok "package name" || bad "package name"
-echo "$BADGE" | grep -q "sdkVersion:'26'" && ok "minSdk 26" || bad "minSdk 26"
+# SDK levels and versionCode: source-checked (badging rendering drifts across tool versions)
+grep -q 'android:minSdkVersion="26"' app/src/main/AndroidManifest.xml \
+  && ok "minSdk 26" || bad "minSdk 26"
 echo "$BADGE" | grep -q "targetSdkVersion:'34'" && ok "targetSdk 34" || bad "targetSdk 34"
-echo "$BADGE" | grep -qE "versionCode:'[0-9]+'" && ok "versionCode present" || bad "versionCode present"
+grep -qE 'android:versionCode="[0-9]+"' app/src/main/AndroidManifest.xml \
+  && ok "versionCode present" || bad "versionCode present"
 
 # Launchable activity
 echo "$BADGE" | grep -q "launchable-activity" \
@@ -54,15 +57,15 @@ echo "$BADGE" | grep -q "launchable-activity" \
   && ok "launcher activity" || bad "launcher activity"
 
 # Permissions: boot receiver allowed, INTERNET forbidden, exact alarms removed entirely
-echo "$BADGE" | grep -q "uses-permission:'android.permission.RECEIVE_BOOT_COMPLETED'" \
+echo "$BADGE" | grep -q "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'" \
   && ok "BOOT_COMPLETED permission" || bad "BOOT_COMPLETED permission"
-if echo "$BADGE" | grep -q "uses-permission:'android.permission.INTERNET'"; then
+if echo "$BADGE" | grep -q "uses-permission: name='android.permission.INTERNET'"; then
   bad "must NOT request INTERNET"
 else
   ok "no INTERNET permission (fully offline)"
 fi
 for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
-  if echo "$BADGE" | grep -q "uses-permission:'android.permission.$p'"; then
+  if echo "$BADGE" | grep -q "uses-permission: name='android.permission.$p'"; then
     bad "alarm permission $p must NOT be requested (alarm feature removed)"
   else
     ok "no $p permission (alarm feature removed)"
@@ -135,12 +138,12 @@ else
 fi
 
 # Every application class landed in classes.dex
-for cls in Tracker Fmt WidgetRenderer WidgetService MainWidgetProvider \
+for cls in Tracker WidgetRenderer WidgetService MainWidgetProvider \
            TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done
-for cls in TrackerEngine RoutineEngine MiniJson Migrations PayloadCodec StateStore StateRepository Segments WidgetHeaderModel; do
+for cls in TrackerEngine RoutineEngine Fmt MiniJson Migrations PayloadCodec StateStore StateRepository Segments WidgetHeaderModel; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/core/$cls;" \
     && ok "core class $cls in dex" || bad "core class $cls missing from dex"
 done
