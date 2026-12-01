@@ -305,28 +305,90 @@ jobs:
           set +e
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "== sdk layout"; ls "$ANDROID_HOME"
           echo "== acceleration"; emulator -accel-check; echo "accel-check exit: $?"
-          echo "== creating AVD from $IMAGE"
-          echo no | avdmanager create avd -n tracker-test -k "$IMAGE" -d pixel_5 --force
-          echo "avdmanager exit: $?"
-          avdmanager list avd 2>&1 | head -20
-          mkdir -p "$ANDROID_AVD_HOME"
-          nohup emulator -avd tracker-test \
-            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
-            -no-metrics -no-updates -accel on > emulator.log 2>&1 &
-          emu_pid=$!
-          echo "emulator pid $emu_pid"
-          sleep 25
-          echo "== emulator.log (first 40 lines)"; head -40 emulator.log
-          if ! kill -0 "$emu_pid" 2>/dev/null; then
-            echo "FAIL: the emulator process exited during startup"
-            tail -80 emulator.log
-            exit 1
+
+          # avdmanager still parses XML through JAXB, which the JDK removed in 11, so on a JDK 17
+          # runner it dies with NoClassDefFoundError: javax/xml/bind/annotation/XmlSchema. Try it
+          # first (it works on images that ship an older cmdline-tools), then write the same AVD by
+          # hand - the emulator only needs <name>.ini plus <name>.avd/config.ini.
+          echo no | avdmanager create avd -n tracker-test -k "$IMAGE" -d pixel_5 --force 2>&1 | tail -5
+          if [ ! -d "$ANDROID_AVD_HOME/tracker-test.avd" ]; then
+            echo "avdmanager produced no AVD; writing one directly"
+            sysdir="${IMAGE#system-images;}/"
+            api="${sysdir%%/*}"
+            tag="$(printf '%s' "$sysdir" | cut -d/ -f2)"
+            abi="$(printf '%s' "$sysdir" | cut -d/ -f3)"
+            cat > "$ANDROID_AVD_HOME/tracker-test.ini" <<INI
+          avd.ini.encoding=UTF-8
+          path=$ANDROID_AVD_HOME/tracker-test.avd
+          path.rel=avd/tracker-test.avd
+          target=$api
+          INI
+            cat > "$ANDROID_AVD_HOME/tracker-test.avd/config.ini" <<CFG
+          AvdId=tracker-test
+          PlayStore.enabled=false
+          abi.type=$abi
+          avd.ini.displayname=tracker-test
+          avd.ini.encoding=UTF-8
+          disk.dataPartition.size=6G
+          hw.accelerometer=yes
+          hw.audioInput=no
+          hw.battery=yes
+          hw.camera.back=none
+          hw.camera.front=none
+          hw.cpu.arch=$abi
+          hw.cpu.ncore=4
+          hw.dPad=no
+          hw.device.manufacturer=Google
+          hw.device.name=pixel_5
+          hw.gps=yes
+          hw.gpu.enabled=yes
+          hw.gpu.mode=swiftshader_indirect
+          hw.initialOrientation=Portrait
+          hw.keyboard=yes
+          hw.lcd.density=440
+          hw.lcd.height=2340
+          hw.lcd.width=1080
+          hw.mainKeys=no
+          hw.ramSize=2048
+          hw.sdCard=no
+          hw.sensors.orientation=yes
+          hw.sensors.proximity=yes
+          hw.trackBall=no
+          image.sysdir.1=$sysdir
+          runtime.network.latency=none
+          runtime.network.speed=full
+          showDeviceFrame=no
+          skin.dynamic=yes
+          tag.display=Google APIs
+          tag.id=$tag
+          vm.heapSize=228
+          CFG
+            echo "wrote AVD for $api/$tag/$abi (image.sysdir.1=$sysdir)"
           fi
+          echo "== avds the emulator can see"; emulator -list-avds
+          ls -R "$ANDROID_AVD_HOME" | head -20
+
+          boot_emulator() {  # $1 = gpu mode
+            nohup emulator -avd tracker-test \
+              -no-window -gpu "$1" -noaudio -no-boot-anim -no-snapshot \
+              -no-metrics -no-updates -accel on > emulator.log 2>&1 &
+            emu_pid=$!
+            echo "emulator pid $emu_pid (gpu $1)"
+            sleep 25
+            echo "== emulator.log (first 40 lines)"; head -40 emulator.log
+            kill -0 "$emu_pid" 2>/dev/null
+          }
           adb start-server
+          if ! boot_emulator swiftshader_indirect; then
+            echo "swiftshader_indirect did not stay up; retrying with -gpu host"
+            tail -40 emulator.log
+            boot_emulator host || { echo "FAIL: the emulator exited during startup"; tail -80 emulator.log; exit 1; }
+          fi
           adb devices
-          deadline=$(( $(date +%s) + 780 ))
+          deadline=$(( $(date +%s) + 720 ))
           booted=0
           while [ "$(date +%s)" -lt "$deadline" ]; do
             boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
@@ -337,10 +399,7 @@ jobs:
             sleep 10
           done
           if [ "$booted" != "1" ]; then
-            echo "FAIL: emulator boot timeout"
-            adb devices
-            tail -120 emulator.log
-            exit 1
+            echo "FAIL: emulator boot timeout"; adb devices; tail -120 emulator.log; exit 1
           fi
           echo "Emulator booted (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
           adb shell settings put global window_animation_scale 0
