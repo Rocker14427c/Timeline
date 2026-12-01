@@ -219,3 +219,161 @@ jobs:
           name: widget-screenshots
           path: dist/screenshots/*.png
           if-no-files-found: ignore
+  # Real-device verification. The ubuntu lane above gates on /dev/kvm, which GitHub's Linux
+  # runners do not expose, so its emulator phase has never executed and the 1.3.5 launch crash
+  # (a view added to two parents, which throws while Today is being inflated) reached a published
+  # APK. Apple-silicon macOS runners virtualise through Hypervisor.framework instead of KVM, so
+  # this lane boots an arm64 emulator and inflates the real UI.
+  #
+  # It is advisory (continue-on-error) by design: emulator boot on shared runners is flaky, and
+  # delivery of the APK must never depend on it. The launch gate is a separate step from the deep
+  # engine assertions, so a launch crash is reported even when the later steps cannot run.
+  emulator-macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      ANDROID_HOME: /Users/runner/Library/Android/sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # build.sh uses `sort -V` and ci/emulator-script.sh uses `date -d` and `timeout`, none of
+      # which BSD userland provides. GNU coreutils on PATH keeps both scripts byte-identical
+      # across the Linux and macOS lanes instead of forking them.
+      - name: Install GNU userland (sort -V, date -d, timeout)
+        run: |
+          # Resolve the SDK before putting its tools on PATH: the runner image normally sets
+          # ANDROID_HOME, but a moved SDK must not silently skip the emulator phase.
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            for candidate in "$HOME/Library/Android/sdk" /usr/local/share/android-sdk \
+                /opt/homebrew/share/android-commandlinetools; do
+              if [ -x "$candidate/cmdline-tools/latest/bin/sdkmanager" ]; then
+                echo "ANDROID_HOME=$candidate" >> "$GITHUB_ENV"
+                export ANDROID_HOME="$candidate"
+                break
+              fi
+            done
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" || true
+          brew install coreutils gnu-sed grep > /dev/null
+          echo "/opt/homebrew/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/gnu-sed/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/grep/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          [ -d "$ANDROID_HOME/tools/bin" ] && echo "$ANDROID_HOME/tools/bin" >> "$GITHUB_PATH"
+          sort --version | head -1
+          date --version | head -1
+          uname -m
+
+      - name: Build signed APK (in-job)
+        run: |
+          bash run-tests.sh
+          bash build.sh
+
+      - name: Choose a system image matching this runner's ABI
+        id: image
+        run: |
+          abi=$(uname -m)
+          case "$abi" in
+            arm64) image="system-images;android-34;google_apis;arm64-v8a" ;;
+            *)     image="system-images;android-30;google_apis;x86_64" ;;
+          esac
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "runner arch $abi -> $image"
+
+      - name: Install emulator and system image
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "emulator" "${{ steps.image.outputs.image }}" 2>&1 | tail -3
+          sdkmanager --list_installed 2>/dev/null | tail -12 || true
+
+      - name: Boot emulator (Hypervisor.framework)
+        run: |
+          echo no | avdmanager create avd -n tracker-test \
+            -k "${{ steps.image.outputs.image }}" -d pixel_5 --force
+          nohup emulator -avd tracker-test \
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
+            -no-metrics -no-updates -accel on > emulator.log 2>&1 &
+          adb start-server
+          deadline=$(( $(date +%s) + 900 ))
+          booted=0
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$boot" = "1" ]; then booted=1; break; fi
+            sleep 5
+          done
+          if [ "$booted" != "1" ]; then
+            echo "Emulator boot timeout"; tail -80 emulator.log || true; exit 1
+          fi
+          echo "Emulator booted"
+          adb shell getprop ro.build.version.sdk
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb root > /dev/null 2>&1 || true
+          sleep 3
+          adb wait-for-device
+
+      # The gate that 1.3.5 needed: inflate every screen and let the crash buffer be the judge.
+      # A view attached to two parents throws during onCreate, so nothing else has to be asserted
+      # for that class of bug - an empty crash buffer and a focused MainActivity are the proof.
+      - name: Launch gate (no crash while inflating the UI)
+        run: |
+          mkdir -p dist/screenshots
+          adb install -r dist/24h-activity-tracker.apk
+          # API 33+ gates notifications behind a runtime permission; grant it so the notification
+          # path cannot put a dialog in front of the taps the deep test performs later.
+          adb shell pm grant com.timeline24.tracker android.permission.POST_NOTIFICATIONS \
+            > /dev/null 2>&1 || true
+          adb logcat -c || true
+          adb shell am start -n com.timeline24.tracker/.MainActivity
+          sleep 10
+          adb exec-out screencap -p > dist/screenshots/00-first-launch.png
+          focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true)
+          echo "focus: $focus"
+          # Walk every tab, then the sheet-heavy screens, so each build() runs at least once.
+          for tab in 0 1 2 3; do
+            adb shell am start -n com.timeline24.tracker/.MainActivity --es tab "$tab" > /dev/null
+            sleep 4
+            adb exec-out screencap -p > "dist/screenshots/00-tab$tab.png"
+          done
+          adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>/dev/null || true
+          if [ -s dist/screenshots/crash-buffer.txt ]; then
+            echo "FAIL: the crash buffer is not empty:"
+            cat dist/screenshots/crash-buffer.txt
+            exit 1
+          fi
+          case "$focus" in
+            *com.timeline24.tracker*) echo "ok: MainActivity holds focus and nothing crashed" ;;
+            *) echo "FAIL: MainActivity does not hold focus"; exit 1 ;;
+          esac
+
+      - name: End-to-end verification (emulator)
+        run: bash ci/emulator-script.sh
+
+      - name: Collect device logs
+        if: always()
+        run: |
+          set +e
+          mkdir -p dist/screenshots
+          adb logcat -d > dist/screenshots/logcat.txt 2>&1
+          adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>&1
+          [ -f emulator.log ] && cp emulator.log dist/screenshots/emulator.log
+          tail -40 dist/screenshots/logcat.txt
+
+      - name: Upload emulator evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-macos-evidence
+          path: dist/screenshots/*
+          if-no-files-found: ignore
