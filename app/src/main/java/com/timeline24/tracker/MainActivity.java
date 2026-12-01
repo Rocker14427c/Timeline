@@ -175,12 +175,35 @@ public class MainActivity extends Activity {
   }
 
   private void refresh(boolean fromDeadline) {
-    Tracker.SyncOutcome outcome = Tracker.syncAndRender(this, false);
-    data = outcome.data;
-    renderTab(); buildNavigation();
-    if (resumed) {
-      handler.removeCallbacks(ticker); handler.postDelayed(ticker, fromDeadline ? 40L : 1_000L);
-    }
+    Tracker.syncAndRender(this, false, new Tracker.Listener() {
+      @Override public void onData(final Tracker.SyncOutcome outcome) {
+        handler.post(new Runnable() {
+          @Override public void run() {
+            data = outcome.data;
+            renderTab();
+            buildNavigation();
+            if (outcome.quarantined) showQuarantineNotice();
+            if (resumed) {
+              handler.removeCallbacks(ticker);
+              handler.postDelayed(ticker, 1_000L);
+            }
+          }
+        });
+      }
+    });
+  }
+
+  private void showQuarantineNotice() {
+    if (getSharedPreferences("app_preferences", MODE_PRIVATE)
+        .getBoolean("quarantine_notice_shown", false)) return;
+    getSharedPreferences("app_preferences", MODE_PRIVATE).edit()
+        .putBoolean("quarantine_notice_shown", true).apply();
+    new AlertDialog.Builder(this).setTitle("Some saved data could not be read")
+        .setMessage("A damaged tracker record was kept safe in the app's private files "
+            + "(quarantined) instead of being overwritten. Your most recent readable record "
+            + "is in use. If something looks wrong, export a backup from Settings and contact "
+            + "support with the quarantined file.")
+        .setPositiveButton("Got it", null).show();
   }
 
   private void renderTab() {
@@ -280,11 +303,16 @@ public class MainActivity extends Activity {
           FrameLayout.LayoutParams.MATCH_PARENT, dp(360)));
       LinearLayout rowHost = findHost((ViewGroup) rendered);
       if (rowHost != null) {
-        for (Task task : data.schedule.tasks) {
+        for (final Task task : data.schedule.tasks) {
           View row = WidgetService.buildRow(this, data, task).apply(this, rowHost);
           rowHost.addView(row);
+          // Audit row 5: preview rows switch the active activity exactly like the widget.
           row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { }
+            @Override public void onClick(View v) {
+              if (data == null || data.state.phase != Phase.TRACKING
+                  || RoutineEngine.isComplete(data, task.id)) return;
+              Tracker.onSelect(MainActivity.this, task.id, applyListener());
+            }
           });
         }
       }
@@ -330,7 +358,7 @@ public class MainActivity extends Activity {
     row.setOnClickListener(new View.OnClickListener() {
       @Override public void onClick(View view) {
         if (data.state.phase != Phase.TRACKING || RoutineEngine.isComplete(data, task.id)) return;
-        Tracker.onSelect(MainActivity.this, task.id); refresh(false);
+        Tracker.onSelect(MainActivity.this, task.id, applyListener());
       }
     });
   }
@@ -392,8 +420,8 @@ public class MainActivity extends Activity {
     TextView down = smallAction("↓", index == data.schedule.tasks.size() - 1 ? 0xFF354052 : SURFACE_RAISED);
     arrows.addView(up, new LinearLayout.LayoutParams(dp(34), dp(26)));
     LinearLayout.LayoutParams downLp = new LinearLayout.LayoutParams(dp(34), dp(26)); downLp.topMargin = dp(3); arrows.addView(down, downLp);
-    up.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showOperation(Tracker.reorderTask(MainActivity.this, task.id, -1)); } });
-    down.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showOperation(Tracker.reorderTask(MainActivity.this, task.id, 1)); } });
+    up.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Tracker.reorderTask(MainActivity.this, task.id, -1, applyListener()); } });
+    down.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Tracker.reorderTask(MainActivity.this, task.id, 1, applyListener()); } });
   }
 
   private void showTaskEditor(final String taskId) {
@@ -449,7 +477,7 @@ public class MainActivity extends Activity {
       LinearLayout.LayoutParams dupLp = new LinearLayout.LayoutParams(0, dp(38), 1f); dupLp.leftMargin = dp(6); tools.addView(duplicate, dupLp);
       LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(0, dp(38), 1f); delLp.leftMargin = dp(6); tools.addView(delete, delLp);
       split.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showSplitDialog(old.id); } });
-      duplicate.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showOperation(Tracker.duplicateTask(MainActivity.this, old.id)); } });
+      duplicate.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Tracker.duplicateTask(MainActivity.this, old.id, applyListener()); } });
       delete.setEnabled(!old.id.equals(data.schedule.otherId));
       delete.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showDeleteDialog(old.id); } });
     }
@@ -479,11 +507,9 @@ public class MainActivity extends Activity {
             int duration = parsedDuration(hours, minutes);
             int icon = iconSpinner.getSelectedItemPosition();
             String donor = donorIds.isEmpty() ? data.schedule.otherId : donorIds.get(Math.max(0, donorSpinner.getSelectedItemPosition()));
-            Operation result;
-            if (adding) result = Tracker.addTask(MainActivity.this, name.getText().toString(), icon, duration, donor);
-            else result = Tracker.editTask(MainActivity.this, old.id, name.getText().toString(), icon, duration, donor);
-            if (!result.ok) { preview.setText(result.message); preview.setTextColor(DANGER); return; }
-            dialog.dismiss(); showOperation(result);
+            dialog.dismiss();
+            if (adding) Tracker.addTask(MainActivity.this, name.getText().toString(), icon, duration, donor, applyListener());
+            else Tracker.editTask(MainActivity.this, old.id, name.getText().toString(), icon, duration, donor, applyListener());
           }
         });
       }
@@ -569,15 +595,29 @@ public class MainActivity extends Activity {
           @Override public void onClick(View v) {
             int[] values = parseParts(parts.getText().toString());
             int gap = parseInt(interval.getText().toString(), 0);
-            Operation result = Tracker.configureSplit(MainActivity.this, taskId, values, gap, automatic.isChecked());
-            if (!result.ok) { preview.setText(result.message); preview.setTextColor(DANGER); return; }
-            dialog.dismiss(); showOperation(result);
+            Tracker.configureSplit(MainActivity.this, taskId, values, gap, automatic.isChecked(),
+                new Tracker.Listener() {
+              @Override public void onData(final Tracker.SyncOutcome outcome) {
+                handler.post(new Runnable() {
+                  @Override public void run() {
+                    if (outcome != null && outcome.operation != null && !outcome.operation.ok) {
+                      data = outcome.data;
+                      preview.setText(outcome.operation.message);
+                      preview.setTextColor(DANGER);
+                      return;
+                    }
+                    dialog.dismiss();
+                    applyOutcome(outcome);
+                  }
+                });
+              }
+            });
           }
         });
         if (task.isSplit()) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
           @Override public void onClick(View v) {
-            Operation result = Tracker.clearSplit(MainActivity.this, taskId);
-            if (result.ok) dialog.dismiss(); showOperation(result);
+            Tracker.clearSplit(MainActivity.this, taskId, applyListener());
+            dialog.dismiss();
           }
         });
         else dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(View.GONE);
@@ -626,7 +666,7 @@ public class MainActivity extends Activity {
           @Override public void onClick(DialogInterface dialog, int which) {
             int position = Math.max(0, Math.min(recipient.getSelectedItemPosition(), ids.size() - 1));
             String to = ids.get(position);
-            showOperation(Tracker.deleteTask(MainActivity.this, taskId, to));
+            Tracker.deleteTask(MainActivity.this, taskId, to, applyListener());
           }
         }).show();
   }
@@ -637,7 +677,7 @@ public class MainActivity extends Activity {
         .setNegativeButton("Keep my schedule", null)
         .setPositiveButton("Restore defaults", new DialogInterface.OnClickListener() {
           @Override public void onClick(DialogInterface dialog, int which) {
-            showOperation(Tracker.restoreDefaults(MainActivity.this));
+            Tracker.restoreDefaults(MainActivity.this, applyListener());
           }
         }).show();
   }
@@ -646,7 +686,7 @@ public class MainActivity extends Activity {
     final EditText input = editText("My schedule", "Preset name");
     new AlertDialog.Builder(this).setTitle("Save this schedule").setView(input)
         .setNegativeButton("Cancel", null).setPositiveButton("Save preset", new DialogInterface.OnClickListener() {
-          @Override public void onClick(DialogInterface dialog, int which) { showOperation(Tracker.savePreset(MainActivity.this, input.getText().toString())); }
+          @Override public void onClick(DialogInterface dialog, int which) { Tracker.savePreset(MainActivity.this, input.getText().toString(), applyListener()); }
         }).show();
   }
 
@@ -666,7 +706,7 @@ public class MainActivity extends Activity {
                 .setMessage("The current schedule will be replaced atomically. Today's elapsed time and history will be preserved.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Load preset", new DialogInterface.OnClickListener() {
-                  @Override public void onClick(DialogInterface d, int w) { showOperation(Tracker.loadPreset(MainActivity.this, name)); }
+                  @Override public void onClick(DialogInterface d, int w) { Tracker.loadPreset(MainActivity.this, name, applyListener()); }
                 }).show();
           }
         }).show();
@@ -808,9 +848,23 @@ public class MainActivity extends Activity {
             if (index < 0 || index >= taskIds.size()) return;
             ArrayList<String> donors = new ArrayList<String>();
             for (int i = 0; i < donorIds.size(); i++) if (donorChecks.get(i).isChecked()) donors.add(donorIds.get(i));
-            Operation result = Tracker.recover(MainActivity.this, taskIds.get(index), parseInt(missed.getText().toString(), 0), donors);
-            if (!result.ok) { preview.setText(result.message); preview.setTextColor(DANGER); return; }
-            dialog.dismiss(); showOperation(result);
+            Tracker.recover(MainActivity.this, taskIds.get(index), parseInt(missed.getText().toString(), 0), donors,
+                new Tracker.Listener() {
+              @Override public void onData(final Tracker.SyncOutcome outcome) {
+                handler.post(new Runnable() {
+                  @Override public void run() {
+                    if (outcome != null && outcome.operation != null && !outcome.operation.ok) {
+                      data = outcome.data;
+                      preview.setText(outcome.operation.message);
+                      preview.setTextColor(DANGER);
+                      return;
+                    }
+                    dialog.dismiss();
+                    applyOutcome(outcome);
+                  }
+                });
+              }
+            });
           }
         });
       }
@@ -980,10 +1034,36 @@ public class MainActivity extends Activity {
   }
   private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
-  private void showOperation(Operation operation) {
+  private void showOperation(final Operation operation) {
     if (operation == null) return;
     Toast.makeText(this, operation.message, operation.ok ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
     refresh(false);
+  }
+
+  /** Applies an async operation result (message + fresh data) without a second round-trip. */
+  private void applyOutcome(final Tracker.SyncOutcome outcome) {
+    handler.post(new Runnable() {
+      @Override public void run() {
+        if (outcome == null) { refresh(false); return; }
+        data = outcome.data;
+        if (outcome.operation != null) {
+          Toast.makeText(MainActivity.this, outcome.operation.message,
+              outcome.operation.ok ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+        }
+        renderTab();
+        buildNavigation();
+        if (resumed) {
+          handler.removeCallbacks(ticker);
+          handler.postDelayed(ticker, 1_000L);
+        }
+      }
+    });
+  }
+
+  private Tracker.Listener applyListener() {
+    return new Tracker.Listener() {
+      @Override public void onData(Tracker.SyncOutcome outcome) { applyOutcome(outcome); }
+    };
   }
 
   private int parsedDuration(EditText hours, EditText minutes) {

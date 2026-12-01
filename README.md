@@ -50,10 +50,14 @@ breaks. An unsuccessful preview leaves User Left and all allocations unchanged.
 
 The widget rows are bound from the same persisted schedule and active-task state as the app.
 The header countdown is an Android `Chronometer` using an absolute timestamp; the launcher can
-render its seconds without a per-second app service. A one-shot **inexact** alarm, widget
-lifecycle callbacks, and boot/time/time-zone broadcasts re-settle timestamp-based state and
-refresh the rows. Reboot downtime is charged to Other; task progress survives process death,
-reboot and widget recreation.
+render its seconds without a per-second app service. The app's alarms wake it only at **real
+boundaries** — the next task transition and the next day start — plus one **lowest-frequency
+safety refresh (15 minutes)**; the live countdown needs no wake-ups at all. This is a battery
+trade-off: rows can be up to ~15 minutes stale inside a long task interval, while settlement
+itself is timestamp-based and always exact. Widget lifecycle callbacks and boot/time/time-zone
+broadcasts re-settle state and refresh the rows; all persistence runs off the main thread
+(`goAsync()` in receivers) and writes only when the state changed. Reboot downtime is charged
+to the fallback activity; task progress survives process death, reboot and widget recreation.
 
 Android and individual launchers may defer background work in Doze or under OEM battery
 management. The system countdown can reach zero before the next deferred app update refreshes
@@ -61,6 +65,27 @@ the task rows. The app does not request exact-alarm permissions, run a foregroun
 service, or promise unrestricted launcher refreshes. First-launch onboarding briefly explains
 the app and offers the standard Android battery-optimization settings flow once; it is optional
 and can be skipped.
+
+## Modes and the timeline record
+
+- **Strict budget mode** (the original behaviour): task budgets cap their daily time; when a
+  budget runs out the app switches on. The fallback activity absorbs the rest of the local day
+  (23h/25h daylight-saving days included).
+- **Flexible log mode**: time always stays on the activity you are doing — exceeding a target
+  never forces a switch — and the timeline is an editable record of your real day.
+- In both modes the widget's tappable timeline rows show exactly where time went, including
+  gaps left by lost device time; editing them in the app updates the record with overlap and
+  exact-fill validation.
+
+## Your data
+
+- State lives in one local JSON file written atomically on every state change (never on the
+  main thread), with a rolling backup and a quarantine area for damaged files: a record that
+  cannot be read is kept aside and the app tells you — it is never silently overwritten.
+- Legacy SharedPreferences state (v1.2 and the v1.3 mirror format) is migrated once on upgrade
+  and left untouched as a read-only migration source.
+- The three "timeline data" export actions in Settings copy the current state and recent
+  backups into your own Documents folder.
 
 ## Install, build and verify
 

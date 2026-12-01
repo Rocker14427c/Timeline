@@ -36,11 +36,60 @@ public final class RoutineEngine {
 
   public enum Phase { WAITING, TRACKING, USER_LEFT, COMPLETED }
 
+  /** Day modes (product decision): strict budgets vs flexible targets. */
+  public static final int MODE_STRICT_BUDGET = 0;
+  public static final int MODE_FLEXIBLE_LOG = 1;
+
+  /** User-configurable behaviour. Defaults reproduce the v1.3 Strict semantics exactly. */
+  public static final class Settings {
+    /** {@link #MODE_STRICT_BUDGET} or {@link #MODE_FLEXIBLE_LOG}. */
+    public int dayMode = MODE_STRICT_BUDGET;
+    /** Local day start, minutes after local midnight (0 = midnight). */
+    public int dayStartMinutes;
+    /** First activity of the day; null = the sleep task when present, else the first task. */
+    public String firstActivityId;
+    /** History retention in days; 30/90/365, or 0 for forever. */
+    public int retentionDays = 30;
+
+    public Settings copy() {
+      Settings s = new Settings();
+      s.dayMode = dayMode; s.dayStartMinutes = dayStartMinutes;
+      s.firstActivityId = firstActivityId; s.retentionDays = retentionDays;
+      return s;
+    }
+  }
+
+  /**
+   * One recorded span of the day: {@code [startMs, endMs)} charged to {@code activityId}.
+   * The day's segments are the source of truth for what actually happened; totals and the
+   * timeline derive from them. {@code activityId == null} marks an untracked gap (only
+   * possible in Strict mode's USER_LEFT).
+   */
+  public static final class Segment {
+    public String activityId;
+    public long startMs;
+    public long endMs;
+
+    public Segment() {}
+
+    public Segment(String activityId, long startMs, long endMs) {
+      this.activityId = activityId; this.startMs = startMs; this.endMs = endMs;
+    }
+
+    public long lengthMs() { return Math.max(0L, endMs - startMs); }
+
+    public Segment copy() { return new Segment(activityId, startMs, endMs); }
+  }
+
   public static final class Task {
     public String id;
     public String name;
     /** Selects one of the original five widget icon/color families. */
     public int icon;
+    /** Optional icon key from the bundled icon set (null = legacy {@link #icon} index). */
+    public String iconKey;
+    /** Custom ARGB colour (0 = derive from the icon family). */
+    public int color;
     public int durationMinutes;
     /** Active minutes per part. A one-element array means the task is not split. */
     public int[] partsMinutes = new int[] { 1 };
@@ -58,6 +107,8 @@ public final class RoutineEngine {
 
     public Task copy() {
       Task t = new Task(id, name, icon, durationMinutes);
+      t.iconKey = iconKey;
+      t.color = color;
       t.partsMinutes = partsMinutes == null ? new int[] { Math.max(1, durationMinutes) }
           : partsMinutes.clone();
       t.intervalMinutes = intervalMinutes;
@@ -125,6 +176,8 @@ public final class RoutineEngine {
     public boolean qualifying;
     public boolean userLeft;
     public boolean finalized;
+    /** Segments of the finished day; empty for days recorded before the segment upgrade. */
+    public final ArrayList<Segment> segments = new ArrayList<Segment>();
     public final ArrayList<DayTask> tasks = new ArrayList<DayTask>();
     public final ArrayList<String> adjustments = new ArrayList<String>();
 
@@ -133,6 +186,7 @@ public final class RoutineEngine {
       r.dayStart = dayStart; r.completionPercent = completionPercent;
       r.recoveryMinutes = recoveryMinutes; r.qualifying = qualifying; r.userLeft = userLeft;
       r.finalized = finalized;
+      for (Segment seg : segments) r.segments.add(seg.copy());
       for (DayTask t : tasks) r.tasks.add(t.copy());
       r.adjustments.addAll(adjustments);
       return r;
@@ -170,6 +224,10 @@ public final class RoutineEngine {
     public boolean unresolvedUserLeft;
     public boolean dayFinalized;
     public int recoveredMinutes;
+    /** Today's segment chain — the source of truth for the actual day (see Segment). */
+    public final ArrayList<Segment> segments = new ArrayList<Segment>();
+    /** DST day-length adjustment applied to the fallback budget today (± ms). */
+    public long dayLengthAdjustmentMs;
     public final ArrayList<DayTask> dayTasks = new ArrayList<DayTask>();
     public final ArrayList<String> adjustments = new ArrayList<String>();
 
@@ -195,6 +253,8 @@ public final class RoutineEngine {
       s.lastInterruptedRemainingMs = lastInterruptedRemainingMs;
       s.unresolvedUserLeft = unresolvedUserLeft; s.dayFinalized = dayFinalized;
       s.recoveredMinutes = recoveredMinutes;
+      s.dayLengthAdjustmentMs = dayLengthAdjustmentMs;
+      for (Segment seg : segments) s.segments.add(seg.copy());
       for (DayTask t : dayTasks) s.dayTasks.add(t.copy());
       s.adjustments.addAll(adjustments);
       return s;
@@ -204,18 +264,34 @@ public final class RoutineEngine {
   public static final class Data {
     public Schedule schedule = defaultSchedule();
     public State state = new State();
+    public Settings settings = new Settings();
     /** Last 14 local days, oldest first. The current day is updated in place. */
     public final ArrayList<DailyRecord> history = new ArrayList<DailyRecord>();
     public final ArrayList<Preset> presets = new ArrayList<Preset>();
+    /** Archived task definitions (identity kept for history); not part of the live schedule. */
+    public final ArrayList<Task> archived = new ArrayList<Task>();
     /** Elapsed allocation retained in today's history after a task is deleted. */
     public int retiredMinutes;
 
     public Data copy() {
       Data d = new Data(); d.schedule = schedule.copy(); d.state = state.copy();
+      d.settings = settings.copy();
       d.retiredMinutes = retiredMinutes;
       for (DailyRecord r : history) d.history.add(r.copy());
       for (Preset p : presets) d.presets.add(p.copy());
+      for (Task t : archived) d.archived.add(t.copy());
       return d;
+    }
+
+    /** The fallback activity (product role "fallback activity"; default the Other task). */
+    public Task fallback() { return schedule.other(); }
+
+    /** The first activity of the day (product role; default the Sleep task). */
+    public Task firstActivity() {
+      Task configured = settings.firstActivityId == null ? null : schedule.find(settings.firstActivityId);
+      if (configured != null) return configured;
+      Task sleep = schedule.find(SLEEP_ID);
+      return sleep != null ? sleep : (schedule.tasks.isEmpty() ? null : schedule.tasks.get(0));
     }
   }
 
@@ -252,36 +328,72 @@ public final class RoutineEngine {
     return d;
   }
 
+  /**
+   * First launch opens the current local day immediately (no wait for midnight) and charges
+   * the elapsed pre-install span to the fallback activity via the existing reboot-downtime
+   * rule — design note: docs/IMPROVEMENT_PLAN.md §c (partial first day). Behaviour change (†5):
+   * the v1.3 WAITING-until-midnight install and its 2-minute window are removed.
+   */
   public static void freshInstall(Data d, long now, TimeZone tz) {
     d.state = new State();
     d.retiredMinutes = 0;
-    d.state.phase = Phase.WAITING;
-    d.state.activeId = null;
-    d.state.dayStart = 0L;
-    d.state.nextMidnight = nextMidnight(now, tz);
+    long dayStart = startOfCurrentDay(now, tz, d.settings.dayStartMinutes);
+    startDay(d, dayStart, tz);
+    if (now > dayStart) {
+      Result r = new Result();
+      // Boot-downtime rule: pre-install time is untracked and charged to the fallback
+      // activity; in Strict mode a full fallback ends the day in USER_LEFT exactly like a
+      // reboot gap, and in Flexible mode there is no lock-out.
+      charge(d, now - dayStart, true, d.settings.dayMode == MODE_STRICT_BUDGET, r, dayStart);
+    }
     d.state.lastSettleWall = now;
     d.state.lastSettleElapsed = 0L;
-    // Treat the first couple of minutes after local midnight as the midnight launch window;
-    // ordinary mid-day installs still wait for the next day just as v1.2 did.
-    long today = startOfToday(now, tz);
-    if (now >= today && now - today <= 2L * MINUTE_MS) startDay(d, today, tz);
+    if (d.state.dayStart > 0L) updateTodayRecord(d, tz);
   }
 
+  /** Next local day start strictly after {@code now}, for the configured day start (0 = midnight). */
+  public static long nextDayStart(long now, TimeZone tz, int dayStartMinutes) {
+    long start = startOfCurrentDay(now, tz, dayStartMinutes);
+    return addLocalDays(start, tz, 1);
+  }
+
+  /** Start of the configured local day containing {@code now}. */
+  public static long startOfCurrentDay(long now, TimeZone tz, int dayStartMinutes) {
+    int minutes = Math.max(0, Math.min(1439, dayStartMinutes));
+    Calendar c = Calendar.getInstance(tz);
+    c.setTimeInMillis(now);
+    c.set(Calendar.HOUR_OF_DAY, minutes / 60); c.set(Calendar.MINUTE, minutes % 60);
+    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+    long candidate = c.getTimeInMillis();
+    if (candidate > now) c.add(Calendar.DAY_OF_YEAR, -1);
+    return c.getTimeInMillis();
+  }
+
+  /**
+   * Adds whole local days via calendar arithmetic so DST transitions are handled: the
+   * returned instant is the same wall time {@code count} local days later, and the span
+   * between them is 23 h / 24 h / 25 h as the zone dictates.
+   */
+  public static long addLocalDays(long instant, TimeZone tz, int count) {
+    Calendar c = Calendar.getInstance(tz);
+    c.setTimeInMillis(instant);
+    c.add(Calendar.DAY_OF_YEAR, count);
+    return c.getTimeInMillis();
+  }
+
+  /** Wall-clock length of the configured local day starting at {@code dayStart} (23/24/25 h). */
+  public static long dayLengthMs(long dayStart, TimeZone tz, int dayStartMinutes) {
+    return addLocalDays(dayStart, tz, 1) - dayStart;
+  }
+
+  /** @deprecated kept for compatibility; equal to {@link #nextDayStart} with midnight start. */
   public static long nextMidnight(long now, TimeZone tz) {
-    Calendar c = Calendar.getInstance(tz);
-    c.setTimeInMillis(now);
-    c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0);
-    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-    if (c.getTimeInMillis() <= now) c.add(Calendar.DAY_OF_YEAR, 1);
-    return c.getTimeInMillis();
+    return nextDayStart(now, tz, 0);
   }
 
+  /** @deprecated kept for compatibility; equal to {@link #startOfCurrentDay} with midnight start. */
   public static long startOfToday(long now, TimeZone tz) {
-    Calendar c = Calendar.getInstance(tz);
-    c.setTimeInMillis(now);
-    c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0);
-    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
-    return c.getTimeInMillis();
+    return startOfCurrentDay(now, tz, 0);
   }
 
   public static boolean looksLikeReboot(State s, long nowWall, long nowElapsed) {
@@ -329,15 +441,17 @@ public final class RoutineEngine {
     Result result = new Result();
     if (d == null || d.schedule == null || d.state == null) return result;
     long oldDayStart = d.state.dayStart;
-    long newDayStart = oldDayStart > 0L ? startOfToday(now, tz) : 0L;
+    long newDayStart = oldDayStart > 0L ? startOfCurrentDay(now, tz, d.settings.dayStartMinutes) : 0L;
     // Replace the old-zone boundary before settle; otherwise crossing that absolute instant
     // during a zone change could spuriously reset the day and discard active progress.
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextDayStart(now, tz, d.settings.dayStartMinutes);
     if (oldDayStart > 0L) d.state.dayStart = newDayStart;
     result = settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     if (oldDayStart > 0L && oldDayStart != newDayStart) {
       for (int i = d.history.size() - 1; i >= 0; i--)
         if (d.history.get(i).dayStart == oldDayStart) d.history.remove(i);
+      normalizeSegmentChain(d.state, d.state.dayStart);
+      recomputeConsumedFromSegments(d);
       updateTodayRecord(d, tz);
     }
     result.visualChanged = true; result.stateChanged = true;
@@ -351,12 +465,14 @@ public final class RoutineEngine {
     long oldDayStart = d.state.dayStart;
     result = settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     boolean crossedDay = d.state.dayStart != oldDayStart;
-    long currentDayStart = d.state.dayStart > 0L ? startOfToday(now, tz) : 0L;
+    long currentDayStart = d.state.dayStart > 0L ? startOfCurrentDay(now, tz, d.settings.dayStartMinutes) : 0L;
     if (d.state.dayStart > 0L) d.state.dayStart = currentDayStart;
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextDayStart(now, tz, d.settings.dayStartMinutes);
     if (!crossedDay && oldDayStart > 0L && oldDayStart != currentDayStart) {
       for (int i = d.history.size() - 1; i >= 0; i--)
         if (d.history.get(i).dayStart == oldDayStart) d.history.remove(i);
+      normalizeSegmentChain(d.state, d.state.dayStart);
+      recomputeConsumedFromSegments(d);
     }
     if (d.state.dayStart > 0L) updateTodayRecord(d, tz);
     result.visualChanged = true; result.stateChanged = true;
@@ -379,7 +495,7 @@ public final class RoutineEngine {
     State s = d.state;
     s.phase = Phase.TRACKING;
     s.dayStart = midnight;
-    s.nextMidnight = nextMidnight(midnight, tz);
+    s.nextMidnight = nextDayStart(midnight, tz, d.settings.dayStartMinutes);
     s.lastSettleWall = midnight;
     s.completedAt = 0L;
     s.activeId = null;
@@ -399,12 +515,15 @@ public final class RoutineEngine {
       snap.icon = task.icon; snap.plannedMinutes = task.durationMinutes;
       s.dayTasks.add(snap);
     }
-    Task first = d.schedule.find(SLEEP_ID);
+    Task first = d.firstActivity();
     if (first == null || isComplete(d, first.id)) first = firstIncomplete(d);
     s.activeId = first == null ? null : first.id;
     if (s.activeId == null) {
       s.phase = Phase.COMPLETED; s.completedAt = midnight;
     }
+    s.segments.clear();
+    s.dayLengthAdjustmentMs = dayLengthMs(midnight, tz, d.settings.dayStartMinutes)
+        - 24L * 60L * MINUTE_MS;
     updateTodayRecord(d, tz);
   }
 
@@ -412,14 +531,23 @@ public final class RoutineEngine {
       Result r, long startWall) {
     if (elapsed <= 0L) return;
     State s = d.state;
+    boolean flexible = d.settings.dayMode == MODE_FLEXIBLE_LOG;
     if (boot) {
+      // Reboot / pre-install downtime: untracked time charged to the fallback activity.
       Task other = d.schedule.other();
-      if (other == null) return;
+      if (other == null) {
+        appendSegment(s, null, startWall, startWall + elapsed);
+        return;
+      }
       long rem = remainingMs(d, other.id);
-      long take = Math.min(elapsed, rem);
-      if (take > 0L) s.setConsumed(other.id, s.consumed(other.id) + take);
-      if (take > 0L) r.stateChanged = true;
-      if (take >= rem && rem >= 0L && allowUserLeft) endOnOther(d, r, startWall + take);
+      long take = flexible ? elapsed : Math.min(elapsed, rem);
+      if (take > 0L) {
+        s.setConsumed(other.id, s.consumed(other.id) + take);
+        appendSegment(s, other.id, startWall, startWall + take);
+        r.stateChanged = true;
+      }
+      if (!flexible && take >= rem && rem >= 0L && allowUserLeft) endOnOther(d, r, startWall + take);
+      if (take < elapsed) appendSegment(s, null, startWall + take, startWall + elapsed);
       return;
     }
 
@@ -430,15 +558,18 @@ public final class RoutineEngine {
       Task active = d.schedule.find(s.activeId);
       if (active == null) {
         Task other = d.schedule.other();
-        if (other == null) { s.phase = Phase.USER_LEFT; s.activeId = null; s.unresolvedUserLeft = true; break; }
+        if (other == null) {
+          s.phase = Phase.USER_LEFT; s.activeId = null; s.unresolvedUserLeft = true; break;
+        }
         s.activeId = other.id; active = other; r.visualChanged = true;
       }
       if (isOther(d, active.id) && s.splitResumeTaskId != null) {
         long otherRem = remainingMs(d, active.id);
         long intervalRem = Math.max(0L, s.splitBreakRemainingMs);
-        long take = Math.min(left, Math.min(otherRem, intervalRem));
+        long take = Math.min(left, Math.min(flexible ? Long.MAX_VALUE : otherRem, intervalRem));
         if (take > 0L) {
           s.setConsumed(active.id, s.consumed(active.id) + take);
+          appendSegment(s, active.id, cursor, cursor + take);
           s.splitBreakRemainingMs -= take; s.splitBreakElapsedMs += take;
           Long was = s.splitBreaksConsumedMs.get(s.splitResumeTaskId);
           s.splitBreaksConsumedMs.put(s.splitResumeTaskId,
@@ -447,13 +578,14 @@ public final class RoutineEngine {
         }
         // Other exhaustion ends the day even when it coincides exactly with the end of
         // a split interval; do not resume a task beyond its shared daily budget.
-        if (otherRem <= take) { endOnOther(d, r, cursor); break; }
+        if (!flexible && otherRem <= take) { endOnOther(d, r, cursor); break; }
         if (s.splitBreakRemainingMs <= 0L) {
           String resume = s.splitResumeTaskId;
           int nextPart = s.splitResumePart;
           s.splitResumeTaskId = null; s.splitResumePart = -1;
           s.splitBreakRemainingMs = 0L; s.splitBreakElapsedMs = 0L;
-          if (d.schedule.find(resume) != null && !isComplete(d, resume)) {
+          if (d.schedule.find(resume) != null
+              && (flexible || !isComplete(d, resume))) {
             s.activeId = resume; s.splitPartIndex.put(resume, Math.max(0, nextPart));
             r.visualChanged = true;
           }
@@ -464,23 +596,26 @@ public final class RoutineEngine {
       }
 
       long taskRem = remainingMs(d, active.id);
-      if (taskRem <= 0L) {
+      if (!flexible && taskRem <= 0L) {
         if (isOther(d, active.id)) endOnOther(d, r, cursor);
         else finishTask(d, active, r, cursor);
         continue;
       }
-      long partRem = taskRem;
+      // Flexible log: budgets are targets — time always lands on the active activity and
+      // exceeding a target never forces a switch (product decision).
+      long partRem = flexible ? left : taskRem;
       int partIndex = getPartIndex(d, active);
       if (active.automaticTransitions && active.isSplit()) {
-        partRem = Math.min(taskRem, partRemainingMs(d, active, partIndex));
+        partRem = Math.min(partRem, partRemainingMs(d, active, partIndex));
       }
       long take = Math.min(left, partRem);
       if (take <= 0L) break;
       s.setConsumed(active.id, s.consumed(active.id) + take);
+      appendSegment(s, active.id, cursor, cursor + take);
       left -= take; cursor += take; r.stateChanged = true;
       taskRem -= take; partRem -= take;
 
-      if (taskRem <= 0L) {
+      if (!flexible && taskRem <= 0L) {
         if (isOther(d, active.id)) endOnOther(d, r, cursor);
         else finishTask(d, active, r, cursor);
       } else if (partRem <= 0L && active.automaticTransitions && active.isSplit()) {
@@ -494,16 +629,32 @@ public final class RoutineEngine {
             s.splitBreakElapsedMs = 0L;
             s.activeId = other == null ? null : other.id;
             r.visualChanged = true;
-            if (other == null || remainingMs(d, other.id) <= 0L) {
+            if (!flexible && (other == null || remainingMs(d, other.id) <= 0L)) {
               endOnOther(d, r, cursor);
               break;
             }
+            if (other == null) break;
           } else {
             s.splitPartIndex.put(active.id, nextPart);
           }
         }
       }
     }
+    // Any remainder is an explicitly untracked gap (Strict USER_LEFT / pathological guard),
+    // keeping the day's segment chain complete: see docs/IMPROVEMENT_PLAN.md §c.
+    if (left > 0L) appendSegment(s, null, cursor, cursor + left);
+  }
+
+  /** Appends to today's segment chain, merging consecutive spans of the same activity. */
+  private static void appendSegment(State s, String activityId, long from, long to) {
+    if (to <= from) return;
+    Segment last = s.segments.isEmpty() ? null : s.segments.get(s.segments.size() - 1);
+    if (last != null && last.endMs == from
+        && (last.activityId == null ? activityId == null : last.activityId.equals(activityId))) {
+      last.endMs = to;
+      return;
+    }
+    s.segments.add(new Segment(activityId, from, to));
   }
 
   private static void finishTask(Data d, Task task, Result r, long at) {
@@ -531,11 +682,13 @@ public final class RoutineEngine {
     r.visualChanged = true; r.stateChanged = true;
   }
 
-  /** Selects an unfinished task without resetting its elapsed time. */
+  /** Selects an unfinished task without resetting its elapsed time (any task when flexible). */
   public static Result select(Data d, String id, long now, long elapsed, TimeZone tz) {
     Result r = settle(d, now, elapsed, false, tz);
     State s = d.state;
-    if (s.phase != Phase.TRACKING || d.schedule.find(id) == null || isComplete(d, id)) return r;
+    boolean flexible = d.settings.dayMode == MODE_FLEXIBLE_LOG;
+    if (s.phase != Phase.TRACKING || d.schedule.find(id) == null
+        || (!flexible && isComplete(d, id))) return r;
     if (id.equals(s.activeId)) return r;
     Task old = d.schedule.find(s.activeId);
     if (old != null && !isOther(d, old.id) && !isComplete(d, old.id)) {
@@ -559,15 +712,29 @@ public final class RoutineEngine {
         && id.equals(d.state.activeId);
   }
 
+  /**
+   * Today's effective budget for a task in milliseconds: the configured allocation plus the
+   * DST day-length adjustment applied to the fallback activity (±, see startDay).
+   */
+  public static long budgetMs(Data d, String id) {
+    Task task = d == null ? null : d.schedule.find(id);
+    if (task == null) return 0L;
+    long budget = task.durationMinutes * MINUTE_MS;
+    if (id != null && d.schedule.otherId != null && id.equals(d.schedule.otherId)) {
+      budget += d.state.dayLengthAdjustmentMs;
+    }
+    return Math.max(0L, budget);
+  }
+
   public static boolean isComplete(Data d, String id) {
     Task task = d == null ? null : d.schedule.find(id);
-    return task == null || d.state.consumed(id) >= task.durationMinutes * MINUTE_MS;
+    return task == null || d.state.consumed(id) >= budgetMs(d, id);
   }
 
   public static long remainingMs(Data d, String id) {
     Task task = d == null ? null : d.schedule.find(id);
     if (task == null) return 0L;
-    return Math.max(0L, task.durationMinutes * MINUTE_MS - d.state.consumed(id));
+    return Math.max(0L, budgetMs(d, id) - d.state.consumed(id));
   }
 
   /** Time until the next real transition, evaluated from the persisted settle anchor. */
@@ -1245,6 +1412,167 @@ public final class RoutineEngine {
     return Operation.ok(successMessage);
   }
 
+  // ---------------------------------------------------------------- segment log
+
+  /**
+   * True when today's segment chain is complete and consistent: ordered, non-overlapping,
+   * covering exactly {@code [dayStart, lastSettleWall]} and matching {@code consumedMs}.
+   * Used by tests and debug assertions.
+   */
+  public static boolean segmentsConsistent(Data d) {
+    if (d == null || d.state == null || d.state.dayStart <= 0L) return true;
+    State s = d.state;
+    if (s.segments.isEmpty()) return s.lastSettleWall == s.dayStart;
+    // The chain is contiguous and ends at the settlement anchor. It may start before the
+    // current day anchor after a boundary re-anchor (the transitory day keeps its record —
+    // docs/IMPROVEMENT_PLAN.md §c).
+    Segment first = s.segments.get(0);
+    if (first.startMs > s.dayStart) return false;
+    long cursor = first.startMs;
+    java.util.Map<String, Long> totals = new java.util.LinkedHashMap<String, Long>();
+    for (Segment segment : s.segments) {
+      if (segment.startMs != cursor || segment.endMs <= segment.startMs) return false;
+      cursor = segment.endMs;
+      Long was = totals.get(segment.activityId);
+      totals.put(segment.activityId, (was == null ? 0L : was.longValue()) + segment.lengthMs());
+    }
+    if (cursor != s.lastSettleWall) return false;
+    for (Task task : d.schedule.tasks) {
+      Long total = totals.get(task.id);
+      if (s.consumed(task.id) != (total == null ? 0L : total.longValue())) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Keeps the recorded chain aligned with a re-anchored day start: when the new anchor opens
+   * earlier than the first recorded span, the lead-in becomes an explicitly untracked gap.
+   * Recorded spans are never moved or dropped (progress is history).
+   */
+  private static void normalizeSegmentChain(State s, long newDayStart) {
+    if (s.segments.isEmpty() || newDayStart <= 0L) return;
+    Segment first = s.segments.get(0);
+    if (first.startMs > newDayStart) {
+      s.segments.add(0, new Segment(null, newDayStart, first.startMs));
+    }
+  }
+
+  /** Recomputes the derived {@code consumedMs} cache from the segment chain. */
+  public static void recomputeConsumedFromSegments(Data d) {
+    if (d == null || d.state == null) return;
+    State s = d.state;
+    for (Task task : d.schedule.tasks) s.setConsumed(task.id, 0L);
+    for (Segment segment : s.segments) {
+      if (segment.activityId == null) continue;
+      s.setConsumed(segment.activityId, s.consumed(segment.activityId) + segment.lengthMs());
+    }
+  }
+
+  /**
+   * Replaces {@code [from, to)} of today's chain with {@code replacement} spans. Ranges must
+   * lie inside the recorded chain and the replacement must fill the range exactly (no
+   * overlaps/gaps) — otherwise the whole operation is rejected without changes.
+   */
+  public static Operation replaceRange(Data d, long from, long to,
+      java.util.List<Segment> replacement) {
+    State s = d.state;
+    if (s.dayStart <= 0L) return Operation.error("No day is being recorded yet.");
+    if (to <= from) return Operation.error("Empty time range.");
+    long chainStart = s.segments.isEmpty() ? s.dayStart : s.segments.get(0).startMs;
+    if (from < chainStart || to > s.lastSettleWall)
+      return Operation.error("That time range is outside today's recorded segments.");
+    // Ordered exact fill: spans must advance the cursor to `to` with no overlap or gap.
+    long cursor = from;
+    for (Segment repl : replacement) {
+      if (repl.startMs != cursor || repl.endMs <= repl.startMs)
+        return Operation.error("The replacement must fill the range exactly.");
+      cursor = repl.endMs;
+    }
+    if (cursor != to) return Operation.error("The replacement must fill the range exactly.");
+    ArrayList<Segment> result = new ArrayList<Segment>();
+    boolean placed = false;
+    for (Segment segment : s.segments) {
+      if (segment.endMs <= from || segment.startMs >= to) {
+        result.add(segment.copy());
+        continue;
+      }
+      if (segment.startMs < from) result.add(new Segment(segment.activityId, segment.startMs, from));
+      if (!placed) {
+        for (Segment repl : replacement) result.add(repl.copy());
+        placed = true;
+      }
+      if (segment.endMs > to) result.add(new Segment(segment.activityId, to, segment.endMs));
+    }
+    if (!placed) return Operation.error("That time range is outside today's recorded segments.");
+    s.segments.clear();
+    s.segments.addAll(result);
+    recomputeConsumedFromSegments(d);
+    return Operation.ok("Timeline updated.");
+  }
+
+  /** Back-fills an untracked gap (or any range) with one activity. */
+  public static Operation backfillSegment(Data d, String activityId, long from, long to) {
+    if (d.schedule.find(activityId) == null) return Operation.error("Unknown activity.");
+    ArrayList<Segment> replacement = new ArrayList<Segment>();
+    replacement.add(new Segment(activityId, from, to));
+    return replaceRange(d, from, to, replacement);
+  }
+
+  /** Re-attributes one segment to another activity (same span). */
+  public static Operation editSegment(Data d, int index, String activityId) {
+    if (d == null || d.state == null || index < 0 || index >= d.state.segments.size())
+      return Operation.error("Segment not found.");
+    Segment segment = d.state.segments.get(index);
+    if (activityId != null && d.schedule.find(activityId) == null)
+      return Operation.error("Unknown activity.");
+    ArrayList<Segment> replacement = new ArrayList<Segment>();
+    replacement.add(new Segment(activityId, segment.startMs, segment.endMs));
+    return replaceRange(d, segment.startMs, segment.endMs, replacement);
+  }
+
+  /** Splits one segment at {@code atMs} into two spans (possibly different activities). */
+  public static Operation splitSegment(Data d, int index, long atMs, String leftActivityId,
+      String rightActivityId) {
+    if (d == null || d.state == null || index < 0 || index >= d.state.segments.size())
+      return Operation.error("Segment not found.");
+    Segment segment = d.state.segments.get(index);
+    if (atMs <= segment.startMs || atMs >= segment.endMs)
+      return Operation.error("The split point must be inside the segment.");
+    ArrayList<Segment> replacement = new ArrayList<Segment>();
+    replacement.add(new Segment(leftActivityId, segment.startMs, atMs));
+    replacement.add(new Segment(rightActivityId, atMs, segment.endMs));
+    return replaceRange(d, segment.startMs, segment.endMs, replacement);
+  }
+
+  /**
+   * Deletes a segment's attribution: its span becomes an untracked gap (Strict) — history
+   * totals drop accordingly. The chain itself stays complete.
+   */
+  public static Operation deleteSegment(Data d, int index) {
+    if (d == null || d.state == null || index < 0 || index >= d.state.segments.size())
+      return Operation.error("Segment not found.");
+    Segment segment = d.state.segments.get(index);
+    ArrayList<Segment> replacement = new ArrayList<Segment>();
+    replacement.add(new Segment(null, segment.startMs, segment.endMs));
+    return replaceRange(d, segment.startMs, segment.endMs, replacement);
+  }
+
+  /** Archives a task: it leaves the live schedule but keeps its definition and history identity. */
+  public static Operation archiveTask(Data d, String id, String recipientId, long now,
+      long elapsed, TimeZone tz) {
+    Task task = d.schedule.find(id);
+    if (task == null) return Operation.error("Task not found.");
+    if (id.equals(d.schedule.otherId)) return Operation.error("The fallback activity cannot be archived.");
+    if (id.equals(d.state.activeId)) return Operation.error("Switch activities before archiving this one.");
+    if (d.schedule.tasks.size() <= 2) return Operation.error("Keep at least two activities.");
+    if (recipientId != null && d.schedule.find(recipientId) == null)
+      return Operation.error("Choose where the recorded time should go.");
+    Operation deleted = deleteTask(d, id, recipientId, now, elapsed, tz);
+    if (!deleted.ok) return deleted;
+    d.archived.add(task.copy());
+    return Operation.ok(task.name + " archived. History keeps its identity.");
+  }
+
   // ---------------------------------------------------------------- history
 
   public static void updateTodayRecord(Data d, TimeZone tz) {
@@ -1273,6 +1601,8 @@ public final class RoutineEngine {
     }
     record.completionPercent = planned <= 0 ? 0
         : (int) Math.min(100L, Math.max(0L, Math.round(100.0 * actual / (planned * MINUTE_MS))));
+    record.segments.clear();
+    for (Segment segment : s.segments) record.segments.add(segment.copy());
     int replace = -1;
     for (int i = 0; i < d.history.size(); i++)
       if (sameLocalDay(d.history.get(i).dayStart, record.dayStart, tz)) { replace = i; break; }
@@ -1282,14 +1612,20 @@ public final class RoutineEngine {
         return a.dayStart < b.dayStart ? -1 : a.dayStart == b.dayStart ? 0 : 1;
       }
     });
-    long today = startOfToday(s.lastSettleWall > 0L ? s.lastSettleWall : record.dayStart, tz);
-    long keepFrom = today;
-    Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(today); c.add(Calendar.DAY_OF_YEAR, -13);
-    keepFrom = c.getTimeInMillis();
-    for (int i = d.history.size() - 1; i >= 0; i--) {
-      if (d.history.get(i).dayStart < keepFrom) d.history.remove(i);
+    // Retention (settings.retentionDays: 30/90/365, or 0 for forever). The v1.3 fixed
+    // 14-day bound is replaced by this setting — behaviour change (†10).
+    if (d.settings.retentionDays > 0) {
+      long today = startOfToday(s.lastSettleWall > 0L ? s.lastSettleWall : record.dayStart, tz);
+      long keepFrom = today;
+      Calendar c = Calendar.getInstance(tz);
+      c.setTimeInMillis(today);
+      c.add(Calendar.DAY_OF_YEAR, -(d.settings.retentionDays - 1));
+      keepFrom = c.getTimeInMillis();
+      for (int i = d.history.size() - 1; i >= 0; i--) {
+        if (d.history.get(i).dayStart < keepFrom) d.history.remove(i);
+      }
+      while (d.history.size() > d.settings.retentionDays) d.history.remove(0);
     }
-    while (d.history.size() > 14) d.history.remove(0);
   }
 
   private static boolean sameLocalDay(long a, long b, TimeZone tz) {

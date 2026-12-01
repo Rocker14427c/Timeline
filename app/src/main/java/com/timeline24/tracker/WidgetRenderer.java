@@ -8,8 +8,7 @@ import android.widget.RemoteViews;
 
 import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.Data;
-import com.timeline24.tracker.core.RoutineEngine.Phase;
-import com.timeline24.tracker.core.RoutineEngine.Task;
+import com.timeline24.tracker.core.WidgetHeaderModel;
 
 /** Root RemoteViews builder. The launcher-owned Chronometer is the live, low-power ticker. */
 public final class WidgetRenderer {
@@ -20,9 +19,6 @@ public final class WidgetRenderer {
       R.drawable.dot_walk, R.drawable.dot_study, R.drawable.dot_eat,
       R.drawable.dot_sleep, R.drawable.dot_other
   };
-  private static final int TEXT_PRIMARY = 0xFFF1F5F9;
-  private static final int TEXT_SECONDARY = 0xFF94A3B8;
-  private static final int CORAL = 0xFFF06470;
 
   private WidgetRenderer() {}
 
@@ -34,59 +30,44 @@ public final class WidgetRenderer {
     long now = System.currentTimeMillis();
     long elapsedNow = SystemClock.elapsedRealtime();
     RoutineEngine.State state = data.state;
-    Task active = data.schedule.find(state.activeId);
-    boolean tracking = state.phase == Phase.TRACKING && active != null;
-    int icon = active == null ? RoutineEngine.ICON_OTHER : Math.max(0, Math.min(4, active.icon));
 
+    // Header/banner state comes from the JVM-tested model (fixes the v1.3 TRACKING bug).
+    WidgetHeaderModel.Header header = WidgetHeaderModel.header(data, now, elapsedNow);
     views.setInt(R.id.header_dot, "setBackgroundResource",
-        tracking ? DOT_RES[icon] : R.drawable.dot_grey);
-    views.setTextColor(R.id.header_status, tracking ? COLOR[icon]
-        : state.phase == Phase.USER_LEFT ? CORAL : TEXT_SECONDARY);
-    views.setViewVisibility(R.id.header_countdown, tracking ? View.VISIBLE : View.GONE);
-    if (tracking) {
-      long remaining = RoutineEngine.liveRemainingMs(data, now);
-      views.setTextViewText(R.id.header_status, active.name + " •");
-      views.setChronometer(R.id.header_countdown, elapsedNow + Math.max(0L, remaining), "%s left", true);
+        header.iconIndex >= 0 ? DOT_RES[header.iconIndex] : R.drawable.dot_grey);
+    views.setTextColor(R.id.header_status, header.statusColor);
+    views.setTextViewText(R.id.header_status, header.status);
+    views.setViewVisibility(R.id.header_countdown, header.showCountdown ? View.VISIBLE : View.GONE);
+    if (header.showCountdown) {
+      views.setChronometer(R.id.header_countdown, header.countdownBaseElapsed,
+          header.countdownFormat, true);
       views.setChronometerCountDown(R.id.header_countdown, true);
-      views.setTextColor(R.id.header_countdown, TEXT_SECONDARY);
+      views.setTextColor(R.id.header_countdown, header.countdownColor);
     } else {
       // RemoteViews updates reuse the launcher's Chronometer instance. Stop its previous
       // countdown when the tracker leaves a live state so hidden timers cannot keep ticking.
       views.setChronometer(R.id.header_countdown, elapsedNow, "", false);
     }
-    if (state.phase == Phase.WAITING) {
-      views.setTextViewText(R.id.header_status, "Waiting");
-      views.setViewVisibility(R.id.header_countdown, View.GONE);
-    } else if (state.phase == Phase.COMPLETED) {
-      views.setTextViewText(R.id.header_status, "Day complete ✓");
-      views.setViewVisibility(R.id.header_countdown, View.GONE);
-    } else {
-      views.setTextViewText(R.id.header_status, "User Left");
-      views.setViewVisibility(R.id.header_countdown, View.GONE);
-    }
 
-    if (state.phase != Phase.WAITING) {
-      // Stop the previous waiting countdown before reusing this Chronometer for static text.
+    WidgetHeaderModel.Banner banner = WidgetHeaderModel.banner(data, now, elapsedNow);
+    if (banner.kind == WidgetHeaderModel.BannerKind.NONE) {
+      // Stop the previous waiting countdown before hiding the banner.
       views.setChronometer(R.id.banner_right, elapsedNow, "", false);
-    }
-    if (state.phase == Phase.WAITING) {
-      views.setViewVisibility(R.id.banner, View.VISIBLE);
-      views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner);
-      views.setTextViewText(R.id.banner_left, "Starts at 00:00");
-      views.setTextColor(R.id.banner_left, TEXT_PRIMARY);
-      long delay = Math.max(0L, state.nextMidnight - now);
-      views.setChronometer(R.id.banner_right, elapsedNow + delay, "Starts in %s", true);
-      views.setChronometerCountDown(R.id.banner_right, true);
-      views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
-    } else if (state.phase == Phase.USER_LEFT) {
-      views.setViewVisibility(R.id.banner, View.VISIBLE);
-      views.setInt(R.id.banner, "setBackgroundResource", R.drawable.bg_banner_red);
-      views.setTextViewText(R.id.banner_left, "User Left");
-      views.setTextColor(R.id.banner_left, CORAL);
-      views.setTextViewText(R.id.banner_right, "Resets at 00:00");
-      views.setTextColor(R.id.banner_right, TEXT_SECONDARY);
-    } else {
       views.setViewVisibility(R.id.banner, View.GONE);
+    } else {
+      views.setViewVisibility(R.id.banner, View.VISIBLE);
+      views.setInt(R.id.banner, "setBackgroundResource",
+          banner.kind == WidgetHeaderModel.BannerKind.USER_LEFT
+              ? R.drawable.bg_banner_red : R.drawable.bg_banner);
+      views.setTextViewText(R.id.banner_left, banner.left);
+      views.setTextColor(R.id.banner_left, banner.leftColor);
+      if (banner.rightBaseElapsed != 0L) {
+        views.setChronometer(R.id.banner_right, banner.rightBaseElapsed, banner.rightFormat, true);
+        views.setChronometerCountDown(R.id.banner_right, true);
+      } else {
+        views.setTextViewText(R.id.banner_right, banner.right);
+      }
+      views.setTextColor(R.id.banner_right, banner.rightColor);
     }
 
     views.setViewVisibility(R.id.list, preview ? View.GONE : View.VISIBLE);

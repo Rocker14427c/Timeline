@@ -87,7 +87,7 @@ Status legend: **working** (does what it appears to do) · **broken** (wrong res
 | 2 | Hero card: task name, countdown, progress, day summary | working | `ticker` + `updateLiveReadout()`; 1 s cadence only while resumed |
 | 3 | "Recover missed time" (USER_LEFT only) | working | `showRecoveryDialog()` |
 | 4 | Widget preview header refresh icon | working (widget only) | `WidgetRenderer.build` wires `Tracker.refreshIntent`; app UI itself does not repaint until its next tick |
-| 5 | Widget preview rows (look tappable) | **no-op** | `renderWidgetPreview()`: `row.setOnClickListener(... { } })` — empty body (problem 3) |
+| 5 | Widget preview rows (look tappable) | working (Phase 1) | `renderWidgetPreview()`: rows route through `Tracker.onSelect()` like the widget |
 | 6 | "Your tasks" row tap (switch activity) | working | `addHomeTask()` → `Tracker.onSelect()` |
 | 7 | Same rows: scroll position after tap | **broken** | `showOperation()` → `refresh()` → `renderTab()` rebuilds the whole ScrollView (problem 8) |
 | 8 | "Customize your schedule" | working | switches to tab 1 |
@@ -140,13 +140,13 @@ Status legend: **working** (does what it appears to do) · **broken** (wrong res
 | 35 | Welcome dialog "Skip permission" / "Allow & start" | working | `showOnboardingIfNeeded()` (single dialog, problem 4) |
 | 36 | Battery-optimisation flow | working | `requestBatteryOptimizationExemptionOnce()` |
 | 37 | Recovery dialog (target spinner, minutes, donor checkboxes, preview, apply) | working | `showRecoveryDialog()` (three-field UX, problem 12) |
-| 38 | New install before midnight | **broken** (product) | `freshInstall()`: waits until next midnight except a 2-minute post-midnight window (problem 4) |
+| 38 | New install before midnight | working (Phase 1, change †5) | `RoutineEngine.freshInstall()`: day opens at the day start, pre-install span pre-charged to the fallback activity |
 
 ### Home-screen widget
 
 | # | Control | Status | Evidence |
 |---|---|---|---|
-| 39 | Header status + countdown while TRACKING | **broken** | `WidgetRenderer.build`: the `if WAITING / else if COMPLETED / else` chain runs *after* the tracking text is set and overwrites it with "User Left", hiding the countdown (problem 1) |
+| 39 | Header status + countdown while TRACKING | working (Phase 0 fix, `WidgetHeaderModelTest`) | `WidgetRenderer.build` driven by `core.WidgetHeaderModel`; status line never wipes the countdown |
 | 40 | Header status while WAITING / COMPLETED | working | same method, first branch of the second chain |
 | 41 | Header refresh icon | working | `Tracker.refreshIntent` → `TapReceiver` ACTION_REFRESH |
 | 42 | Banner (WAITING) with "Starts in" Chronometer | working | second block of `build()` |
@@ -158,13 +158,13 @@ Status legend: **working** (does what it appears to do) · **broken** (wrong res
 
 | # | Mechanism | Status | Evidence |
 |---|---|---|---|
-| 46 | Minute tick alarm (`setAndAllowWhileIdle`, ≤60 s) | working but wasteful | `Tracker.schedule()`: `delay = 60_000 - now % 60_000` (problem 11) |
+| 46 | Refresh alarms | working (Phase 1, problem 11) | `Tracker.schedule()`: wake-ups only at the next task transition and day start + one 15-minute safety refresh; live countdown needs none |
 | 47 | `updatePeriodMillis` 30 min safety net | working | `widget_info.xml` 1800000 |
 | 48 | BOOT_COMPLETED | working | exempted implicit broadcast (see §e) |
 | 49 | TIME_SET / TIMEZONE_CHANGED | working | exempted implicit broadcasts (see §e) |
 | 50 | DATE_CHANGED (manifest) | **broken** | not on the API 26+ exemption list — never delivered (problem 10, verified) |
 | 51 | ACTION_SHUTDOWN (manifest) | **broken** | not on the API 26+ exemption list — never delivered (problem 10, verified) |
-| 52 | Persistence (`commit()` on every sync, both prefs) | working but fragile | `Tracker.write()`; silent-wipe hazard in `ensureLocked()` when both payloads fail to decode (problem 10) |
+| 52 | Persistence | working (Phase 1, problem 10) | `core.PayloadStore` + `RoutineCodec` schema 3: atomic write on state change only, rolling backup, quarantine + user notice on undecodable data; legacy prefs are read-only migration sources |
 | 53 | Export / import | missing | no code (problem 10/13) |
 | 54 | Notifications, tile, shortcuts, per-app language | missing | no code (problem 14) |
 | 55 | allowBackup="true" | **broken** (hygiene) | AndroidManifest.xml (problem 15) |
@@ -247,9 +247,12 @@ Segment { String activityId; long startMs; long endMs; }   // [startMs, endMs), 
 
 Invariants (enforced in `RoutineEngine`, asserted by new tests):
 
-1. For each local day, the day's segments form an ordered chain covering exactly
-   `[dayStart, nextDayStart)` — no gaps, no overlaps. Settlement closes the open segment at
-   every settle boundary and at every activity transition; day rollover splits at the boundary.
+1. For each local day, the day's recorded segments form an ordered chain covering exactly
+   `[dayStart, lastSettleWall]` (the settled portion of the day) — no gaps, no overlaps.
+   Settlement appends/merges spans at every settle boundary and at every activity transition;
+   day rollover closes the day at the boundary. After a boundary re-anchor (time-zone change)
+   the chain may start before the new `dayStart` (the transitory day keeps its record) and a
+   lead-in untracked span is inserted when the anchor moves earlier.
 2. The segment log is the **source of truth for the actual day**: daily totals, the timeline
    and insights derive from it (`consumed(id) == Σ len(segments of id)` is asserted; the
    existing `consumedMs` map remains as a derived cache for the budget arithmetic so the
@@ -258,9 +261,11 @@ Invariants (enforced in `RoutineEngine`, asserted by new tests):
    validation, then recompute the cache. Overlaps and out-of-day ranges are rejected whole.
 4. Days recorded before the upgrade have no segments; their `DailyRecord` totals remain
    authoritative and are labelled "totals only" in History/Timeline.
-5. Segment files live at `filesDir/segments/<yyyy-MM-dd>.json` (retention-configurable), so
-   history retention settings (30/90/365/forever) prune files without touching live state.
-   Export/import round-trips them (Phase 5).
+5. Phase 1 storage decision (differs from an earlier draft note): segments live in the single
+   atomic `filesDir/tracker/state.json` payload (schema 3), alongside `consumedMs` and history —
+   one write per state change, one backup, one quarantine area. Per-day segment files are a
+   possible later optimization if payloads grow; retention (30/90/365/forever) prunes the
+   history rows in place. Export/import round-trips the whole payload (Phase 5).
 
 ### Partial first day (first launch starts tracking immediately)
 
@@ -356,6 +361,34 @@ Emulator screenshots (`docs/screenshots/`) require an emulator; none can run in 
 (no KVM, no system images reachable). CI's KVM-gated emulator job is kept working for the new UI
 so screenshots may come from CI where hardware is available; otherwise they are reported
 "not run".
+
+---
+
+## Phase status
+
+**Phase 1 — reliability foundation: done.** Delivered, each with tests in `tools/tests/`:
+
+- `WidgetHeaderModel` + `WidgetHeaderModelTest` (widget header regression, reproduce-first fix).
+- Atomic persistence: `core.Json`, `core.PayloadStore` (temp+rename, rolling backup,
+  quarantine + user notice) — `PayloadStoreTest`; all persistence off the main thread with
+  `goAsync()` receivers and writes on state change only (problem 8/10).
+- Schema 3 + migration framework: `RoutineCodec` (v1.2 prefs and schema-2 payloads migrate
+  losslessly; corrupt payloads never decode) — `CodecMigrationTest`.
+- Segment log: contiguous chain, `consumed == Σ attributed`, overlap-validated
+  edit/split/delete/back-fill, `archiveTask` — `SegmentLogTest` (§c).
+- Settings block (day mode Strict/Flexible, configured day start, first activity, retention
+  30/90/365/forever) — `RoutineEngineTest` (207 assertions; behaviour changes †5 and †10).
+- DST and time correctness: 23h/25h days in America/New_York and Europe/London, budget
+  fallbacks follow the day length, mid-day zone changes keep the day — `DstTest` (problem 9).
+- Alarm policy: wake-ups only at real boundaries + 15-minute safety refresh; battery
+  trade-off documented in README (problem 11).
+- Widget preview rows wired; over-budget banner model; both test suites + `ci/apk-static-checks.sh`
+  green (the six pattern bugs are fixed).
+
+Remaining: Phase 2 design system; Phase 3 UI redesign (problems 3-escape-flow, 5, 7, 13, 21-23,
+27-28, 32, 34-37, 42-43, 45, 49-50, 52, 54-55 and the UI-side rows of the audit table);
+Phase 4 timeline/insights UI over the delivered segment log; Phase 5 widgets/export/notifications;
+Phase 6 hardening. The §a table is re-audited row-by-row at the end of each UI phase.
 
 ---
 

@@ -1,260 +1,468 @@
 package com.timeline24.tracker;
 
+import com.timeline24.tracker.core.Json;
 import com.timeline24.tracker.core.RoutineEngine;
 import com.timeline24.tracker.core.RoutineEngine.DailyRecord;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.DayTask;
 import com.timeline24.tracker.core.RoutineEngine.Preset;
 import com.timeline24.tracker.core.RoutineEngine.Schedule;
+import com.timeline24.tracker.core.RoutineEngine.Segment;
+import com.timeline24.tracker.core.RoutineEngine.Settings;
 import com.timeline24.tracker.core.RoutineEngine.State;
 import com.timeline24.tracker.core.RoutineEngine.Task;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import java.util.ArrayList;
-import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
-/** Small versioned JSON codec for the local, mirrored SharedPreferences record. */
-final class RoutineCodec {
-  private static final int SCHEMA = 2;
+/**
+ * Versioned JSON codec for the local tracker record, plus the schema-migration framework.
+ *
+ * <p>Schema history:
+ * <ul>
+ *   <li>v1.2 fixed-index SharedPreferences (no "payload" key) — migrated by
+ *       {@link #migrateLegacyV12}; fixtures in {@code tools/tests/CodecMigrationTest}.</li>
+ *   <li>Schema 2 — the v1.3 payload ({@code RoutineCodec} with {@code org.json}); decoded by
+ *       {@link #decode} and upgraded to schema 3 in memory.</li>
+ *   <li>Schema 3 — current: settings (day mode / day start / roles / retention), segment log,
+ *       archived tasks, per-task custom colour and icon key.</li>
+ * </ul>
+ *
+ * <p>Pure Java (built on {@link core.Json}) so the codec and its migrations are JVM-testable.
+ */
+public final class RoutineCodec {
+  static final int SCHEMA = 3;
+  static final int SCHEMA_MIN = 2;
 
   private RoutineCodec() {}
 
-  static String encode(Data data) {
-    try {
-      JSONObject root = new JSONObject();
-      root.put("schema", SCHEMA);
-      root.put("retiredMinutes", data.retiredMinutes);
-      root.put("schedule", scheduleToJson(data.schedule));
-      root.put("state", stateToJson(data.state));
-      JSONArray history = new JSONArray();
-      for (DailyRecord record : data.history) history.put(recordToJson(record));
-      root.put("history", history);
-      JSONArray presets = new JSONArray();
-      for (Preset preset : data.presets) {
-        JSONObject p = new JSONObject(); p.put("name", preset.name);
-        p.put("schedule", scheduleToJson(preset.schedule)); presets.put(p);
-      }
-      root.put("presets", presets);
-      return root.toString();
-    } catch (JSONException e) {
-      throw new IllegalStateException("Could not encode tracker state", e);
+  // ---------------------------------------------------------------- encoding
+
+  public static String encode(Data data) {
+    Map<String, Object> root = new java.util.LinkedHashMap<String, Object>();
+    root.put("schema", (long) SCHEMA);
+    root.put("retiredMinutes", (long) data.retiredMinutes);
+    root.put("settings", settingsToJson(data.settings));
+    root.put("schedule", scheduleToJson(data.schedule));
+    root.put("state", stateToJson(data.state));
+    List<Object> history = new ArrayList<Object>();
+    for (DailyRecord record : data.history) history.add(recordToJson(record));
+    root.put("history", history);
+    List<Object> presets = new ArrayList<Object>();
+    for (Preset preset : data.presets) {
+      Map<String, Object> p = new java.util.LinkedHashMap<String, Object>();
+      p.put("name", preset.name);
+      p.put("schedule", scheduleToJson(preset.schedule));
+      presets.add(p);
     }
+    root.put("presets", presets);
+    List<Object> archived = new ArrayList<Object>();
+    for (Task task : data.archived) archived.add(taskToJson(task));
+    root.put("archived", archived);
+    return Json.write(root);
   }
 
-  static Data decode(String encoded) {
+  // ---------------------------------------------------------------- decoding
+
+  /** Decodes schema 2 or 3; returns null for anything undecodable (never throws). */
+  public static Data decode(String encoded) {
     if (encoded == null || encoded.length() == 0) return null;
     try {
-      JSONObject root = new JSONObject(encoded);
-      if (root.optInt("schema", 0) != SCHEMA) return null;
+      Map<String, Object> root = Json.parseObject(encoded);
+      int schema = Json.asInt(root.get("schema"), 0);
+      if (schema < SCHEMA_MIN || schema > SCHEMA) return null;
       Data data = new Data();
-      data.schedule = scheduleFromJson(root.getJSONObject("schedule"));
-      data.state = stateFromJson(root.getJSONObject("state"));
-      data.retiredMinutes = Math.max(0, root.optInt("retiredMinutes", 0));
-      JSONArray history = root.optJSONArray("history");
+      data.schedule = scheduleFromJson(map(root.get("schedule")));
+      data.state = stateFromJson(map(root.get("state")));
+      data.retiredMinutes = Math.max(0, Json.asInt(root.get("retiredMinutes"), 0));
+      // Schema 2 has no settings block: defaults reproduce v1.3 semantics.
+      Map<String, Object> settings = map(root.get("settings"));
+      data.settings = settings == null ? new Settings() : settingsFromJson(settings);
+      List<Object> history = list(root.get("history"));
       if (history != null) {
-        for (int i = 0; i < history.length(); i++) {
-          JSONObject value = history.optJSONObject(i);
-          if (value != null) data.history.add(recordFromJson(value));
+        for (Object value : history) {
+          Map<String, Object> item = map(value);
+          if (item != null) data.history.add(recordFromJson(item));
         }
       }
-      JSONArray presets = root.optJSONArray("presets");
+      List<Object> presets = list(root.get("presets"));
       if (presets != null) {
-        for (int i = 0; i < presets.length(); i++) {
-          JSONObject value = presets.optJSONObject(i);
-          if (value == null) continue;
-          Preset p = new Preset(); p.name = value.optString("name", "");
-          JSONObject schedule = value.optJSONObject("schedule");
+        for (Object value : presets) {
+          Map<String, Object> item = map(value);
+          if (item == null) continue;
+          Preset p = new Preset();
+          p.name = Json.asString(item.get("name"), "");
+          Map<String, Object> schedule = map(item.get("schedule"));
           if (schedule != null && p.name.length() > 0) {
-            p.schedule = scheduleFromJson(schedule); data.presets.add(p);
+            p.schedule = scheduleFromJson(schedule);
+            data.presets.add(p);
           }
+        }
+      }
+      List<Object> archived = list(root.get("archived"));
+      if (archived != null) {
+        for (Object value : archived) {
+          Map<String, Object> item = map(value);
+          if (item != null) data.archived.add(taskFromJson(item));
         }
       }
       if (!RoutineEngine.validSchedule(data)) return null;
       if (data.state.nextMidnight <= 0L) return null;
       return data;
-    } catch (Exception e) {
+    } catch (Throwable t) {
       return null;
     }
   }
 
-  private static JSONObject scheduleToJson(Schedule schedule) throws JSONException {
-    JSONObject out = new JSONObject();
-    out.put("otherId", schedule.otherId);
-    JSONArray tasks = new JSONArray();
-    for (Task task : schedule.tasks) {
-      JSONObject t = new JSONObject();
-      t.put("id", task.id); t.put("name", task.name); t.put("icon", task.icon);
-      t.put("duration", task.durationMinutes); t.put("interval", task.intervalMinutes);
-      t.put("automaticTransitions", task.automaticTransitions);
-      JSONArray parts = new JSONArray();
-      if (task.partsMinutes != null) for (int part : task.partsMinutes) parts.put(part);
-      t.put("parts", parts); tasks.put(t);
+  /** True when {@link #decode} would accept the payload (PayloadStore decoder hook). */
+  public static boolean accepts(String payload) {
+    return decode(payload) != null;
+  }
+
+  // ---------------------------------------------------------------- migrations
+
+  /**
+   * One-time migration from the fixed-index v1.2 SharedPreferences record. Returns null when
+   * the map is not a v1.2 record. Keeps all elapsed time and anchors, as v1.3 did.
+   */
+  public static Data migrateLegacyV12(Map<String, Object> prefs) {
+    if (prefs == null || prefs.containsKey("payload")
+        || Json.asInt(prefs.get("v"), 0) != 1) return null;
+    try {
+      long now = System.currentTimeMillis();
+      java.util.TimeZone tz = java.util.TimeZone.getDefault();
+      Data data = new Data();
+      data.schedule = RoutineEngine.defaultSchedule();
+      State state = new State();
+      int phase = Json.asInt(prefs.get("phase"), 0);
+      if (phase == 1) state.phase = RoutineEngine.Phase.TRACKING;
+      else if (phase == 2) state.phase = RoutineEngine.Phase.USER_LEFT;
+      else state.phase = RoutineEngine.Phase.WAITING;
+      String[] ids = { "walk", "study", "eat", "sleep", RoutineEngine.OTHER_ID };
+      int oldActive = Json.asInt(prefs.get("active"), -1);
+      state.activeId = oldActive >= 0 && oldActive < ids.length ? ids[oldActive] : null;
+      state.dayStart = Json.asLong(prefs.get("dayStart"), 0L);
+      state.nextMidnight = Json.asLong(prefs.get("nextMidnight"),
+          RoutineEngine.nextMidnight(now, tz));
+      state.lastSettleWall = Json.asLong(prefs.get("lastWall"), now);
+      state.lastSettleElapsed = Json.asLong(prefs.get("lastElapsed"), 0L);
+      state.unresolvedUserLeft = state.phase == RoutineEngine.Phase.USER_LEFT;
+      for (int i = 0; i < ids.length; i++) {
+        long consumed = Math.max(0L, Json.asLong(prefs.get("c" + i), 0L));
+        state.consumedMs.put(ids[i], consumed);
+        state.splitPartIndex.put(ids[i], 0);
+      }
+      if (state.dayStart > 0L) {
+        for (Task task : data.schedule.tasks) {
+          DayTask snapshot = new DayTask();
+          snapshot.id = task.id; snapshot.name = task.name; snapshot.icon = task.icon;
+          snapshot.plannedMinutes = task.durationMinutes;
+          state.dayTasks.add(snapshot);
+        }
+      }
+      data.state = state;
+      RoutineEngine.updateTodayRecord(data, tz);
+      return data;
+    } catch (Throwable t) {
+      return null;
     }
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  private static Map<String, Object> settingsToJson(Settings settings) {
+    Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+    out.put("dayMode", (long) settings.dayMode);
+    out.put("dayStartMinutes", (long) settings.dayStartMinutes);
+    out.put("firstActivityId", settings.firstActivityId);
+    out.put("retentionDays", (long) settings.retentionDays);
+    return out;
+  }
+
+  private static Settings settingsFromJson(Map<String, Object> in) {
+    Settings s = new Settings();
+    int mode = Json.asInt(in.get("dayMode"), RoutineEngine.MODE_STRICT_BUDGET);
+    s.dayMode = mode == RoutineEngine.MODE_FLEXIBLE_LOG
+        ? RoutineEngine.MODE_FLEXIBLE_LOG : RoutineEngine.MODE_STRICT_BUDGET;
+    s.dayStartMinutes = Math.max(0, Math.min(1439, Json.asInt(in.get("dayStartMinutes"), 0)));
+    Object first = in.get("firstActivityId");
+    s.firstActivityId = first == null ? null : Json.asString(first, null);
+    int retention = Json.asInt(in.get("retentionDays"), 30);
+    s.retentionDays = retention == 0 ? 0 : retention == 90 ? 90 : retention == 365 ? 365 : 30;
+    return s;
+  }
+
+  // ---------------------------------------------------------------- schedule
+
+  private static Map<String, Object> scheduleToJson(Schedule schedule) {
+    Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+    out.put("otherId", schedule.otherId);
+    List<Object> tasks = new ArrayList<Object>();
+    for (Task task : schedule.tasks) tasks.add(taskToJson(task));
     out.put("tasks", tasks);
     return out;
   }
 
-  private static Schedule scheduleFromJson(JSONObject in) throws JSONException {
+  private static Map<String, Object> taskToJson(Task task) {
+    Map<String, Object> t = new java.util.LinkedHashMap<String, Object>();
+    t.put("id", task.id);
+    t.put("name", task.name);
+    t.put("icon", (long) task.icon);
+    t.put("iconKey", task.iconKey);
+    t.put("color", (long) task.color);
+    t.put("duration", (long) task.durationMinutes);
+    t.put("interval", (long) task.intervalMinutes);
+    t.put("automaticTransitions", task.automaticTransitions);
+    List<Object> parts = new ArrayList<Object>();
+    if (task.partsMinutes != null) for (int part : task.partsMinutes) parts.add((long) part);
+    t.put("parts", parts);
+    return t;
+  }
+
+  private static Schedule scheduleFromJson(Map<String, Object> in) {
     Schedule schedule = new Schedule();
-    schedule.otherId = in.optString("otherId", RoutineEngine.OTHER_ID);
-    JSONArray tasks = in.optJSONArray("tasks");
-    if (tasks == null) throw new JSONException("Missing tasks");
-    for (int i = 0; i < tasks.length(); i++) {
-      JSONObject value = tasks.optJSONObject(i);
-      if (value == null) continue;
-      String id = value.optString("id", "");
-      String name = value.optString("name", "");
-      int duration = value.optInt("duration", 1);
-      Task task = new Task(id, name, value.optInt("icon", 4), duration);
-      task.intervalMinutes = value.optInt("interval", 0);
-      task.automaticTransitions = value.optBoolean("automaticTransitions", false);
-      JSONArray parts = value.optJSONArray("parts");
-      if (parts != null && parts.length() > 0) {
-        task.partsMinutes = new int[parts.length()];
-        for (int j = 0; j < parts.length(); j++) task.partsMinutes[j] = parts.optInt(j, 1);
-      }
-      schedule.tasks.add(task);
+    schedule.otherId = Json.asString(in.get("otherId"), RoutineEngine.OTHER_ID);
+    List<Object> tasks = list(in.get("tasks"));
+    if (tasks == null) throw new Json.JsonException("Missing tasks");
+    for (Object value : tasks) {
+      Map<String, Object> item = map(value);
+      if (item == null) continue;
+      schedule.tasks.add(taskFromJson(item));
     }
     return schedule;
   }
 
-  private static JSONObject stateToJson(State state) throws JSONException {
-    JSONObject out = new JSONObject();
-    out.put("phase", state.phase.ordinal());
-    putNullable(out, "activeId", state.activeId);
-    out.put("dayStart", state.dayStart); out.put("nextMidnight", state.nextMidnight);
-    out.put("lastSettleWall", state.lastSettleWall); out.put("lastSettleElapsed", state.lastSettleElapsed);
+  private static Task taskFromJson(Map<String, Object> in) {
+    String id = Json.asString(in.get("id"), "");
+    String name = Json.asString(in.get("name"), "");
+    int duration = Json.asInt(in.get("duration"), 1);
+    Task task = new Task(id, name, Json.asInt(in.get("icon"), 4), duration);
+    Object iconKey = in.get("iconKey");
+    task.iconKey = iconKey == null ? null : Json.asString(iconKey, null);
+    task.color = Json.asInt(in.get("color"), 0);
+    task.intervalMinutes = Json.asInt(in.get("interval"), 0);
+    task.automaticTransitions = Json.asBoolean(in.get("automaticTransitions"), false);
+    List<Object> parts = list(in.get("parts"));
+    if (parts != null && parts.size() > 0) {
+      task.partsMinutes = new int[parts.size()];
+      for (int j = 0; j < parts.size(); j++) task.partsMinutes[j] = Json.asInt(parts.get(j), 1);
+    }
+    return task;
+  }
+
+  // ---------------------------------------------------------------- state
+
+  private static Map<String, Object> stateToJson(State state) {
+    Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+    out.put("phase", (long) state.phase.ordinal());
+    out.put("activeId", state.activeId);
+    out.put("dayStart", state.dayStart);
+    out.put("nextMidnight", state.nextMidnight);
+    out.put("lastSettleWall", state.lastSettleWall);
+    out.put("lastSettleElapsed", state.lastSettleElapsed);
     out.put("completedAt", state.completedAt);
-    out.put("splitResumeTaskId", state.splitResumeTaskId == null ? JSONObject.NULL : state.splitResumeTaskId);
-    out.put("splitResumePart", state.splitResumePart);
+    out.put("splitResumeTaskId", state.splitResumeTaskId);
+    out.put("splitResumePart", (long) state.splitResumePart);
     out.put("splitBreakRemainingMs", state.splitBreakRemainingMs);
     out.put("splitBreakElapsedMs", state.splitBreakElapsedMs);
-    out.put("lastInterruptedTaskId", state.lastInterruptedTaskId == null ? JSONObject.NULL : state.lastInterruptedTaskId);
+    out.put("lastInterruptedTaskId", state.lastInterruptedTaskId);
     out.put("lastInterruptedRemainingMs", state.lastInterruptedRemainingMs);
     out.put("unresolvedUserLeft", state.unresolvedUserLeft);
     out.put("dayFinalized", state.dayFinalized);
-    out.put("recoveredMinutes", state.recoveredMinutes);
+    out.put("recoveredMinutes", (long) state.recoveredMinutes);
+    out.put("dayLengthAdjustmentMs", state.dayLengthAdjustmentMs);
     out.put("consumedMs", longMap(state.consumedMs));
     out.put("splitPartIndex", intMap(state.splitPartIndex));
     out.put("splitBreaksConsumedMs", longMap(state.splitBreaksConsumedMs));
+    out.put("segments", segmentsToJson(state.segments));
     out.put("dayTasks", dayTasksToJson(state.dayTasks));
-    JSONArray adjustments = new JSONArray();
-    for (String adjustment : state.adjustments) adjustments.put(adjustment);
+    List<Object> adjustments = new ArrayList<Object>();
+    for (String adjustment : state.adjustments) adjustments.add(adjustment);
     out.put("adjustments", adjustments);
     return out;
   }
 
-  private static State stateFromJson(JSONObject in) throws JSONException {
+  private static State stateFromJson(Map<String, Object> in) {
     State state = new State();
-    int phase = in.optInt("phase", RoutineEngine.Phase.WAITING.ordinal());
+    int phase = Json.asInt(in.get("phase"), RoutineEngine.Phase.WAITING.ordinal());
     RoutineEngine.Phase[] phases = RoutineEngine.Phase.values();
     state.phase = phase >= 0 && phase < phases.length ? phases[phase] : RoutineEngine.Phase.WAITING;
-    state.activeId = nullableString(in, "activeId");
-    state.dayStart = in.optLong("dayStart", 0L); state.nextMidnight = in.optLong("nextMidnight", 0L);
-    state.lastSettleWall = in.optLong("lastSettleWall", 0L);
-    state.lastSettleElapsed = in.optLong("lastSettleElapsed", 0L);
-    state.completedAt = in.optLong("completedAt", 0L);
-    state.splitResumeTaskId = nullableString(in, "splitResumeTaskId");
-    state.splitResumePart = in.optInt("splitResumePart", -1);
-    state.splitBreakRemainingMs = Math.max(0L, in.optLong("splitBreakRemainingMs", 0L));
-    state.splitBreakElapsedMs = Math.max(0L, in.optLong("splitBreakElapsedMs", 0L));
-    state.lastInterruptedTaskId = nullableString(in, "lastInterruptedTaskId");
-    state.lastInterruptedRemainingMs = Math.max(0L, in.optLong("lastInterruptedRemainingMs", 0L));
-    state.unresolvedUserLeft = in.optBoolean("unresolvedUserLeft", false);
-    state.dayFinalized = in.optBoolean("dayFinalized", false);
-    state.recoveredMinutes = Math.max(0, in.optInt("recoveredMinutes", 0));
-    readLongMap(in.optJSONObject("consumedMs"), state.consumedMs);
-    readIntMap(in.optJSONObject("splitPartIndex"), state.splitPartIndex);
-    readLongMap(in.optJSONObject("splitBreaksConsumedMs"), state.splitBreaksConsumedMs);
-    JSONArray tasks = in.optJSONArray("dayTasks");
-    if (tasks != null) for (int i = 0; i < tasks.length(); i++) {
-      JSONObject value = tasks.optJSONObject(i); if (value != null) state.dayTasks.add(dayTaskFromJson(value));
+    state.activeId = stringOrNull(in.get("activeId"));
+    state.dayStart = Json.asLong(in.get("dayStart"), 0L);
+    state.nextMidnight = Json.asLong(in.get("nextMidnight"), 0L);
+    state.lastSettleWall = Json.asLong(in.get("lastSettleWall"), 0L);
+    state.lastSettleElapsed = Json.asLong(in.get("lastSettleElapsed"), 0L);
+    state.completedAt = Json.asLong(in.get("completedAt"), 0L);
+    state.splitResumeTaskId = stringOrNull(in.get("splitResumeTaskId"));
+    state.splitResumePart = Json.asInt(in.get("splitResumePart"), -1);
+    state.splitBreakRemainingMs = Math.max(0L, Json.asLong(in.get("splitBreakRemainingMs"), 0L));
+    state.splitBreakElapsedMs = Math.max(0L, Json.asLong(in.get("splitBreakElapsedMs"), 0L));
+    state.lastInterruptedTaskId = stringOrNull(in.get("lastInterruptedTaskId"));
+    state.lastInterruptedRemainingMs =
+        Math.max(0L, Json.asLong(in.get("lastInterruptedRemainingMs"), 0L));
+    state.unresolvedUserLeft = Json.asBoolean(in.get("unresolvedUserLeft"), false);
+    state.dayFinalized = Json.asBoolean(in.get("dayFinalized"), false);
+    state.recoveredMinutes = Math.max(0, Json.asInt(in.get("recoveredMinutes"), 0));
+    state.dayLengthAdjustmentMs = Json.asLong(in.get("dayLengthAdjustmentMs"), 0L);
+    readLongMap(map(in.get("consumedMs")), state.consumedMs);
+    readIntMap(map(in.get("splitPartIndex")), state.splitPartIndex);
+    readLongMap(map(in.get("splitBreaksConsumedMs")), state.splitBreaksConsumedMs);
+    readSegments(list(in.get("segments")), state.segments);
+    List<Object> tasks = list(in.get("dayTasks"));
+    if (tasks != null) {
+      for (Object value : tasks) {
+        Map<String, Object> item = map(value);
+        if (item != null) state.dayTasks.add(dayTaskFromJson(item));
+      }
     }
-    JSONArray adjustments = in.optJSONArray("adjustments");
-    if (adjustments != null) for (int i = 0; i < adjustments.length(); i++) {
-      String value = adjustments.optString(i, ""); if (value.length() > 0) state.adjustments.add(value);
+    List<Object> adjustments = list(in.get("adjustments"));
+    if (adjustments != null) {
+      for (Object value : adjustments) {
+        String text = Json.asString(value, "");
+        if (text.length() > 0) state.adjustments.add(text);
+      }
     }
     return state;
   }
 
-  private static JSONObject recordToJson(DailyRecord record) throws JSONException {
-    JSONObject out = new JSONObject();
-    out.put("dayStart", record.dayStart); out.put("completionPercent", record.completionPercent);
-    out.put("recoveryMinutes", record.recoveryMinutes); out.put("qualifying", record.qualifying);
-    out.put("userLeft", record.userLeft); out.put("finalized", record.finalized);
+  // ---------------------------------------------------------------- history
+
+  private static Map<String, Object> recordToJson(DailyRecord record) {
+    Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+    out.put("dayStart", record.dayStart);
+    out.put("completionPercent", (long) record.completionPercent);
+    out.put("recoveryMinutes", (long) record.recoveryMinutes);
+    out.put("qualifying", record.qualifying);
+    out.put("userLeft", record.userLeft);
+    out.put("finalized", record.finalized);
+    out.put("segments", segmentsToJson(record.segments));
     out.put("tasks", dayTasksToJson(record.tasks));
-    JSONArray adjustments = new JSONArray();
-    for (String adjustment : record.adjustments) adjustments.put(adjustment);
+    List<Object> adjustments = new ArrayList<Object>();
+    for (String adjustment : record.adjustments) adjustments.add(adjustment);
     out.put("adjustments", adjustments);
     return out;
   }
 
-  private static DailyRecord recordFromJson(JSONObject in) throws JSONException {
+  private static DailyRecord recordFromJson(Map<String, Object> in) {
     DailyRecord record = new DailyRecord();
-    record.dayStart = in.optLong("dayStart", 0L);
-    record.completionPercent = Math.max(0, Math.min(100, in.optInt("completionPercent", 0)));
-    record.recoveryMinutes = Math.max(0, in.optInt("recoveryMinutes", 0));
-    record.qualifying = in.optBoolean("qualifying", false);
-    record.userLeft = in.optBoolean("userLeft", false);
-    record.finalized = in.optBoolean("finalized", false);
-    JSONArray tasks = in.optJSONArray("tasks");
-    if (tasks != null) for (int i = 0; i < tasks.length(); i++) {
-      JSONObject value = tasks.optJSONObject(i); if (value != null) record.tasks.add(dayTaskFromJson(value));
+    record.dayStart = Json.asLong(in.get("dayStart"), 0L);
+    record.completionPercent =
+        Math.max(0, Math.min(100, Json.asInt(in.get("completionPercent"), 0)));
+    record.recoveryMinutes = Math.max(0, Json.asInt(in.get("recoveryMinutes"), 0));
+    record.qualifying = Json.asBoolean(in.get("qualifying"), false);
+    record.userLeft = Json.asBoolean(in.get("userLeft"), false);
+    record.finalized = Json.asBoolean(in.get("finalized"), false);
+    readSegments(list(in.get("segments")), record.segments);
+    List<Object> tasks = list(in.get("dayTasks") == null ? in.get("tasks") : in.get("dayTasks"));
+    if (tasks != null) {
+      for (Object value : tasks) {
+        Map<String, Object> item = map(value);
+        if (item != null) record.tasks.add(dayTaskFromJson(item));
+      }
     }
-    JSONArray adjustments = in.optJSONArray("adjustments");
-    if (adjustments != null) for (int i = 0; i < adjustments.length(); i++) {
-      String value = adjustments.optString(i, ""); if (value.length() > 0) record.adjustments.add(value);
+    List<Object> adjustments = list(in.get("adjustments"));
+    if (adjustments != null) {
+      for (Object value : adjustments) {
+        String text = Json.asString(value, "");
+        if (text.length() > 0) record.adjustments.add(text);
+      }
     }
     return record;
   }
 
-  private static JSONArray dayTasksToJson(ArrayList<DayTask> tasks) throws JSONException {
-    JSONArray out = new JSONArray();
-    for (DayTask task : tasks) {
-      JSONObject t = new JSONObject(); t.put("id", task.id); t.put("name", task.name);
-      t.put("icon", task.icon); t.put("plannedMinutes", task.plannedMinutes);
-      t.put("actualMs", task.actualMs); t.put("interrupted", task.interrupted); out.put(t);
+  // ---------------------------------------------------------------- segments
+
+  /** Compact form: {@code [activityId|null, startMs, endMs]} per entry. */
+  private static List<Object> segmentsToJson(List<Segment> segments) {
+    List<Object> out = new ArrayList<Object>();
+    for (Segment segment : segments) {
+      List<Object> item = new ArrayList<Object>();
+      item.add(segment.activityId);
+      item.add(segment.startMs);
+      item.add(segment.endMs);
+      out.add(item);
     }
     return out;
   }
 
-  private static DayTask dayTaskFromJson(JSONObject in) {
-    DayTask task = new DayTask(); task.id = in.optString("id", "");
-    task.name = in.optString("name", ""); task.icon = in.optInt("icon", 4);
-    task.plannedMinutes = Math.max(0, in.optInt("plannedMinutes", 0));
-    task.actualMs = Math.max(0L, in.optLong("actualMs", 0L));
-    task.interrupted = in.optBoolean("interrupted", false); return task;
+  private static void readSegments(List<Object> in, List<Segment> out) {
+    if (in == null) return;
+    for (Object value : in) {
+      List<Object> item = list(value);
+      if (item == null || item.size() < 3) continue;
+      String activityId = stringOrNull(item.get(0));
+      long startMs = Json.asLong(item.get(1), 0L);
+      long endMs = Json.asLong(item.get(2), 0L);
+      if (endMs > startMs) out.add(new Segment(activityId, startMs, endMs));
+    }
   }
 
-  private static JSONObject longMap(Map<String, Long> map) throws JSONException {
-    JSONObject out = new JSONObject(); for (Map.Entry<String, Long> entry : map.entrySet()) out.put(entry.getKey(), entry.getValue()); return out;
+  // ---------------------------------------------------------------- helpers
+
+  private static List<Object> dayTasksToJson(List<DayTask> tasks) {
+    List<Object> out = new ArrayList<Object>();
+    for (DayTask task : tasks) {
+      Map<String, Object> t = new java.util.LinkedHashMap<String, Object>();
+      t.put("id", task.id);
+      t.put("name", task.name);
+      t.put("icon", (long) task.icon);
+      t.put("plannedMinutes", (long) task.plannedMinutes);
+      t.put("actualMs", task.actualMs);
+      t.put("interrupted", task.interrupted);
+      out.add(t);
+    }
+    return out;
   }
 
-  private static JSONObject intMap(Map<String, Integer> map) throws JSONException {
-    JSONObject out = new JSONObject(); for (Map.Entry<String, Integer> entry : map.entrySet()) out.put(entry.getKey(), entry.getValue()); return out;
+  private static DayTask dayTaskFromJson(Map<String, Object> in) {
+    DayTask task = new DayTask();
+    task.id = Json.asString(in.get("id"), "");
+    task.name = Json.asString(in.get("name"), "");
+    task.icon = Json.asInt(in.get("icon"), 4);
+    task.plannedMinutes = Math.max(0, Json.asInt(in.get("plannedMinutes"), 0));
+    task.actualMs = Math.max(0L, Json.asLong(in.get("actualMs"), 0L));
+    task.interrupted = Json.asBoolean(in.get("interrupted"), false);
+    return task;
   }
 
-  private static void readLongMap(JSONObject json, Map<String, Long> out) {
+  private static Map<String, Object> longMap(Map<String, Long> map) {
+    Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+    for (Map.Entry<String, Long> entry : map.entrySet()) out.put(entry.getKey(), entry.getValue());
+    return out;
+  }
+
+  private static Map<String, Object> intMap(Map<String, Integer> map) {
+    Map<String, Object> out = new java.util.LinkedHashMap<String, Object>();
+    for (Map.Entry<String, Integer> entry : map.entrySet()) out.put(entry.getKey(), entry.getValue());
+    return out;
+  }
+
+  private static void readLongMap(Map<String, Object> json, Map<String, Long> out) {
     if (json == null) return;
-    Iterator<String> keys = json.keys();
-    while (keys.hasNext()) { String key = keys.next(); out.put(key, Math.max(0L, json.optLong(key, 0L))); }
+    for (Map.Entry<String, Object> entry : json.entrySet()) {
+      out.put(entry.getKey(), Math.max(0L, Json.asLong(entry.getValue(), 0L)));
+    }
   }
 
-  private static void readIntMap(JSONObject json, Map<String, Integer> out) {
+  private static void readIntMap(Map<String, Object> json, Map<String, Integer> out) {
     if (json == null) return;
-    Iterator<String> keys = json.keys();
-    while (keys.hasNext()) { String key = keys.next(); out.put(key, json.optInt(key, 0)); }
+    for (Map.Entry<String, Object> entry : json.entrySet()) {
+      out.put(entry.getKey(), Json.asInt(entry.getValue(), 0));
+    }
   }
 
-  private static void putNullable(JSONObject out, String key, String value) throws JSONException {
-    out.put(key, value == null ? JSONObject.NULL : value);
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> map(Object value) {
+    return value instanceof Map ? (Map<String, Object>) value : null;
   }
 
-  private static String nullableString(JSONObject in, String key) {
-    return in.isNull(key) ? null : in.optString(key, null);
+  @SuppressWarnings("unchecked")
+  private static List<Object> list(Object value) {
+    return value instanceof List ? (List<Object>) value : null;
+  }
+
+  private static String stringOrNull(Object value) {
+    return value instanceof String ? (String) value : null;
   }
 }

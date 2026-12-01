@@ -6,17 +6,20 @@ import android.content.Intent;
 
 /** Routes widget collection taps to the single persisted tracker state. */
 public class TapReceiver extends BroadcastReceiver {
-  @Override public void onReceive(Context context, Intent intent) {
-    if (Tracker.ACTION_REFRESH.equals(intent.getAction())) {
-      Tracker.syncAndRender(context, false);
-      return;
-    }
+  @Override
+  public void onReceive(final Context context, Intent intent) {
+    final PendingResult pending = goAsync();
+    Tracker.Listener done = new Tracker.Listener() {
+      @Override public void onData(Tracker.SyncOutcome outcome) { pending.finish(); }
+    };
+    String action = intent.getAction();
     String id = intent.getStringExtra("task_id");
-    if (id == null) {
-      int oldIndex = intent.getIntExtra("id", -1);
-      if (oldIndex >= 0) Tracker.onSelect(context, oldIndex);
+    if (Tracker.ACTION_REFRESH.equals(action)) {
+      Tracker.syncAndRender(context, false, done);
+    } else if (id != null) {
+      Tracker.onSelect(context, id, done);
     } else {
-      Tracker.onSelect(context, id);
+      Tracker.onSelect(context, intent.getIntExtra("id", -1), done);
     }
   }
 }

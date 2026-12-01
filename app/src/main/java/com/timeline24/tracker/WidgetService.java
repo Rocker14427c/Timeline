@@ -135,13 +135,17 @@ public class WidgetService extends RemoteViewsService {
     private Data data;
     RowFactory(Context context) { this.context = context; }
 
-    @Override public void onCreate() { data = Tracker.load(context); }
-    @Override public void onDataSetChanged() { Tracker.syncQuiet(context); data = Tracker.load(context); }
+    @Override public void onCreate() { data = Tracker.awaitData(context); }
+    @Override public void onDataSetChanged() {
+      // Runs on the launcher's binder thread (never main): blocking I/O is allowed here.
+      Tracker.syncBlocking(context);
+      data = Tracker.awaitData(context);
+    }
     @Override public void onDestroy() { }
     @Override public int getCount() { return data == null ? 0 : data.schedule.tasks.size(); }
 
     @Override public RemoteViews getViewAt(int position) {
-      if (data == null) data = Tracker.load(context);
+      if (data == null) data = Tracker.awaitData(context);
       if (data == null) data = RoutineEngine.freshData(System.currentTimeMillis(), java.util.TimeZone.getDefault());
       if (position < 0 || position >= data.schedule.tasks.size()) return null;
       return buildRow(context, data, data.schedule.tasks.get(position));

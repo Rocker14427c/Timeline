@@ -46,7 +46,7 @@ SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
 echo "$BADGE" | grep -q "name='com.timeline24.tracker'" && ok "package name" || bad "package name"
 echo "$BADGE" | grep -q "sdkVersion:'26'" && ok "minSdk 26" || bad "minSdk 26"
 echo "$BADGE" | grep -q "targetSdkVersion:'34'" && ok "targetSdk 34" || bad "targetSdk 34"
-echo "$BADGE" | grep -qE "versionCode:'[0-9]+'" && ok "versionCode present" || bad "versionCode present"
+echo "$BADGE" | grep -qE "versionCode='[0-9]+'" && ok "versionCode present" || bad "versionCode present"
 
 # Launchable activity
 echo "$BADGE" | grep -q "launchable-activity" \
@@ -54,15 +54,15 @@ echo "$BADGE" | grep -q "launchable-activity" \
   && ok "launcher activity" || bad "launcher activity"
 
 # Permissions: boot receiver allowed, INTERNET forbidden, exact alarms removed entirely
-echo "$BADGE" | grep -q "uses-permission:'android.permission.RECEIVE_BOOT_COMPLETED'" \
+echo "$BADGE" | grep -q "uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'" \
   && ok "BOOT_COMPLETED permission" || bad "BOOT_COMPLETED permission"
-if echo "$BADGE" | grep -q "uses-permission:'android.permission.INTERNET'"; then
+if echo "$BADGE" | grep -q "uses-permission: name='android.permission.INTERNET'"; then
   bad "must NOT request INTERNET"
 else
   ok "no INTERNET permission (fully offline)"
 fi
 for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
-  if echo "$BADGE" | grep -q "uses-permission:'android.permission.$p'"; then
+  if echo "$BADGE" | grep -q "uses-permission: name='android.permission.$p'"; then
     bad "alarm permission $p must NOT be requested (alarm feature removed)"
   else
     ok "no $p permission (alarm feature removed)"
@@ -70,13 +70,13 @@ for p in SCHEDULE_EXACT_ALARM USE_EXACT_ALARM; do
 done
 
 # Widget provider, list service and system-event receiver registered in the manifest
-echo "$MAN" | grep -q "com.timeline24.tracker.MainWidgetProvider" \
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.MainWidgetProvider" \
   && ok "widget provider registered" || bad "widget provider registered"
-echo "$MAN" | grep -q "com.timeline24.tracker.WidgetService" \
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.WidgetService" \
   && ok "list RemoteViewsService registered" || bad "list RemoteViewsService registered"
 echo "$MAN" | grep -q "android.permission.BIND_REMOTEVIEWS" \
   && ok "service guarded by BIND_REMOTEVIEWS" || bad "service guarded by BIND_REMOTEVIEWS"
-echo "$MAN" | grep -q "com.timeline24.tracker.SystemEventsReceiver" \
+echo "$MAN" | grep -qE "(\.timeline24\.tracker)?\.SystemEventsReceiver" \
   && ok "system events receiver registered" || bad "system events receiver registered"
 echo "$MAN" | grep -q "android.intent.action.DATE_CHANGED" \
   && ok "DATE_CHANGED (midnight safety net) declared" || bad "DATE_CHANGED declared"
@@ -112,19 +112,19 @@ echo "$RES" | grep -q "drawable/ic_refresh" && ok "drawable ic_refresh" || bad "
 if grep -Fq 'views.setOnClickPendingIntent(R.id.header_refresh, Tracker.refreshIntent(context));' \
     app/src/main/java/com/timeline24/tracker/WidgetRenderer.java \
     && grep -Fq 'setAction(ACTION_REFRESH)' app/src/main/java/com/timeline24/tracker/Tracker.java \
-    && grep -Fq 'Tracker.syncAndRender(context, false)' app/src/main/java/com/timeline24/tracker/TapReceiver.java; then
+    && grep -q 'Tracker.syncAndRender(context, false, done)' app/src/main/java/com/timeline24/tracker/TapReceiver.java; then
   ok "header refresh affordance is wired to an immediate tracker refresh"
 else
   bad "header refresh affordance must trigger an immediate tracker refresh"
 fi
 
 # Every application class landed in classes.dex
-for cls in Tracker Fmt RoutineCodec WidgetRenderer WidgetService MainWidgetProvider \
+for cls in Tracker RoutineCodec WidgetRenderer WidgetService MainWidgetProvider \
            TickReceiver TapReceiver SystemEventsReceiver MainActivity; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/$cls;" \
     && ok "class $cls in dex" || bad "class $cls missing from dex"
 done
-for cls in TrackerEngine RoutineEngine; do
+for cls in TrackerEngine RoutineEngine Fmt Json PayloadStore; do
   echo "$DEX" | grep -q "Lcom/timeline24/tracker/core/$cls;" \
     && ok "core class $cls in dex" || bad "core class $cls missing from dex"
 done

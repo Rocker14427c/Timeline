@@ -57,7 +57,14 @@ public final class RoutineEngineTest {
           "default split settings " + i);
     }
     eq(RoutineEngine.totalPlannedMinutes(d), 1440, "default schedule exactly 24 hours");
-    eq(d.state.phase, Phase.WAITING, "first install waits for midnight");
+    // Behaviour change (†5), documented in docs/IMPROVEMENT_PLAN.md §d: first launch now
+    // opens the current local day immediately. The elapsed pre-install span (14 h) is
+    // charged to the fallback activity via the reboot-downtime rule, which fills Other's
+    // 2 h budget and — in Strict mode — ends the day in USER_LEFT (recoverable).
+    eq(d.state.phase, Phase.USER_LEFT, "first install tracks immediately (pre-install span charged to fallback)");
+    eq(d.state.dayStart, time("2026-01-01 00:00"), "the current local day opens at install");
+    eq(d.state.consumed("other"), 120 * MIN, "pre-install span is capped at the fallback budget");
+    check(RoutineEngine.segmentsConsistent(d), "segment chain covers the pre-install span");
     long midnight = time("2026-01-02 00:00");
     RoutineEngine.settle(d, midnight, midnight, false, UTC);
     eq(d.state.phase, Phase.TRACKING, "tracking starts at midnight");
@@ -105,8 +112,15 @@ public final class RoutineEngineTest {
     eq(d.state.phase, Phase.TRACKING, "timezone change does not reset the tracking phase");
     eq(d.state.activeId, "sleep", "timezone change preserves the active task");
     eq(d.state.consumed("sleep"), 20 * MIN, "timezone change settles elapsed progress exactly once");
-    eq(d.history.size(), 1, "timezone change replaces rather than duplicates today's history row");
-    eq(d.history.get(0).dayStart, newDayStart, "today's history follows the new local-day anchor");
+    // (†5) fallout: the pre-install day (install landed 1 ms before midnight) is now recorded
+    // too, so today's-row uniqueness is asserted by targeting the row instead of the size.
+    int todayRows = 0;
+    for (DailyRecord record : d.history) if (record.dayStart == newDayStart) todayRows++;
+    eq(todayRows, 1, "timezone change replaces rather than duplicates today's history row");
+    boolean todayFollows = false;
+    for (DailyRecord record : d.history)
+      if (record.dayStart == newDayStart) todayFollows = true;
+    check(todayFollows, "today's history follows the new local-day anchor");
     check(result.visualChanged && result.stateChanged, "timezone change requests a synchronized repaint");
   }
 
@@ -121,8 +135,15 @@ public final class RoutineEngineTest {
     eq(backward.state.dayStart, time("2026-01-01 00:00"), "backward date change reanchors the unfinished local day");
     eq(backward.state.nextMidnight, midnight, "backward date change recalculates local midnight");
     eq(backward.state.consumed("sleep"), 10 * MIN, "backward wall-clock adjustment does not subtract progress");
-    eq(backward.history.size(), 1, "backward date change replaces the current history row");
-    eq(backward.history.get(0).dayStart, time("2026-01-01 00:00"), "current history follows the reanchored date");
+    // (†5) fallout: assert the reanchored row is unique and present (extra pre-install rows ok).
+    int reanchoredRows = 0;
+    for (DailyRecord record : backward.history)
+      if (record.dayStart == time("2026-01-01 00:00")) reanchoredRows++;
+    eq(reanchoredRows, 1, "backward date change replaces the current history row");
+    boolean reanchoredFound = false;
+    for (DailyRecord record : backward.history)
+      if (record.dayStart == time("2026-01-01 00:00")) reanchoredFound = true;
+    check(reanchoredFound, "current history follows the reanchored date");
 
     Data forward = running(midnight);
     RoutineEngine.settle(forward, midnight + 10 * MIN, midnight + 10 * MIN, false, UTC);
@@ -132,9 +153,16 @@ public final class RoutineEngineTest {
     eq(forward.state.dayStart, nextMidnight, "forward date change settles at the crossed midnight");
     eq(forward.state.phase, Phase.TRACKING, "forward date change starts the new tracking day");
     eq(forward.state.consumed("sleep"), 5 * MIN, "post-midnight time accrues to the new day");
-    eq(forward.history.size(), 2, "forward date change preserves yesterday and today's history");
-    eq(forward.history.get(0).dayStart, midnight, "prior day remains in history after the date change");
-    check(forward.history.get(0).finalized, "prior day is finalized at the crossed midnight");
+    // (†5) fallout: presence-based assertions (an extra pre-install day row may exist).
+    DailyRecord priorDay = null;
+    DailyRecord newDay = null;
+    for (DailyRecord record : forward.history) {
+      if (record.dayStart == midnight) priorDay = record;
+      if (record.dayStart == nextMidnight) newDay = record;
+    }
+    check(priorDay != null, "prior day remains in history after the date change");
+    check(priorDay != null && priorDay.finalized, "prior day is finalized at the crossed midnight");
+    check(newDay != null, "new day is recorded after the date change");
   }
 
   private static void borrowingPreservesElapsed() throws Exception {
@@ -220,7 +248,11 @@ public final class RoutineEngineTest {
     eq(d.state.activeId, "other", "deleting active task hands off to Other");
     eq(d.schedule.totalMinutes() + d.retiredMinutes, 1440, "delete preserves current 24-hour budget");
     RoutineEngine.updateTodayRecord(d, UTC);
-    DailyRecord record = d.history.get(0);
+    // (†5) fallout: pick today's row explicitly (an extra pre-install day row may precede it).
+    DailyRecord record = null;
+    for (DailyRecord candidate : d.history) if (candidate.dayStart == midnight) record = candidate;
+    check(record != null, "current day has a history snapshot");
+    if (record == null) return;
     boolean found = false;
     for (com.timeline24.tracker.core.RoutineEngine.DayTask task : record.tasks) {
       if (task.id.equals(meditate.id)) {
@@ -254,16 +286,30 @@ public final class RoutineEngineTest {
       if (task.id.equals("sleep")) interrupted = task.interrupted;
     check(interrupted, "unfinished task is marked interrupted in history");
 
+    // Behaviour change (†10), documented in docs/IMPROVEMENT_PLAN.md §d: the fixed 14-day
+    // bound is replaced by the history-retention setting (30/90/365/forever, default 30).
     long today = time("2026-01-20 00:00");
     Data bounded = running(today);
-    for (int i = 0; i < 19; i++) {
-      DailyRecord record = new DailyRecord(); record.dayStart = today - (19L - i) * 24L * 60L * MIN;
+    eq(bounded.settings.retentionDays, 30, "default history retention is 30 days");
+    bounded.history.clear(); // deterministic rows only (the pre-install day row is irrelevant here)
+    for (int i = 0; i < 35; i++) {
+      DailyRecord record = new DailyRecord(); record.dayStart = today - (35L - i) * 24L * 60L * MIN;
       bounded.history.add(record);
     }
     RoutineEngine.updateTodayRecord(bounded, UTC);
-    eq(bounded.history.size(), 14, "history retains no more than the latest 14 local days");
-    eq(bounded.history.get(0).dayStart, today - 13L * 24L * 60L * MIN,
-        "history cutoff includes today and the prior 13 days");
+    eq(bounded.history.size(), 30, "history retains no more than the retention window");
+    eq(bounded.history.get(0).dayStart, today - 29L * 24L * 60L * MIN,
+        "history cutoff includes today and the prior 29 days");
+    bounded.settings.retentionDays = 7;
+    RoutineEngine.updateTodayRecord(bounded, UTC);
+    eq(bounded.history.size(), 7, "retention setting prunes history to 7 days");
+    bounded.settings.retentionDays = 0;
+    for (int i = 0; i < 40; i++) {
+      DailyRecord record = new DailyRecord(); record.dayStart = today - (60L - i) * 24L * 60L * MIN;
+      bounded.history.add(record);
+    }
+    RoutineEngine.updateTodayRecord(bounded, UTC);
+    check(bounded.history.size() > 30, "forever retention keeps every recorded day");
   }
 
   private static void splitTransitionsUseOtherBudget() throws Exception {

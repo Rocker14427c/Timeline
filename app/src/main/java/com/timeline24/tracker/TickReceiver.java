@@ -5,12 +5,15 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Minute-aligned visual refresh, fired by the alarm we arm in {@link Tracker#schedule}.
+ * Minute/edge-aligned refresh, fired by the alarm armed in {@link Tracker#schedule}.
  * Guarded by a signature-level permission so other apps cannot wake us.
  */
 public class TickReceiver extends BroadcastReceiver {
   @Override
-  public void onReceive(Context context, Intent intent) {
-    Tracker.tick(context);
+  public void onReceive(final Context context, Intent intent) {
+    final PendingResult pending = goAsync();
+    Tracker.onBroadcast(context, "tick", new Runnable() {
+      @Override public void run() { pending.finish(); }
+    });
   }
 }
