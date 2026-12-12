@@ -26,6 +26,7 @@ import com.timeline24.tracker.ui.Ds;
 import com.timeline24.tracker.ui.HistoryScreen;
 import com.timeline24.tracker.ui.Host;
 import com.timeline24.tracker.ui.Lang;
+import com.timeline24.tracker.ui.LayoutCheck;
 import com.timeline24.tracker.ui.Notifier;
 import com.timeline24.tracker.ui.Onboarding;
 import com.timeline24.tracker.ui.Prefs;
@@ -102,12 +103,19 @@ public class MainActivity extends Activity implements Host {
     updateBackHandling();
     showOnboardingIfNeeded();
     maybeStartExportFromShortcut(getIntent());
+    maybeDumpHierarchy(getIntent());
   }
 
   @Override
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
+    // A hierarchy request must not move the user's screen: without this, an intent carrying only the
+    // dump extra would read as "no tab requested" and jump back to Today.
+    if (intent != null && intent.getBooleanExtra("dumpHierarchy", false)) {
+      maybeDumpHierarchy(intent);
+      return;
+    }
     int tab = tabFromIntent(intent);
     if (tab != selectedTab) selectTab(tab);
     maybeStartExportFromShortcut(intent);
@@ -213,6 +221,24 @@ public class MainActivity extends Activity implements Host {
     root.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.MATCH_PARENT));
     setContentView(root);
+  }
+
+  /**
+   * Undocumented: writes the current window's view tree to the app's own external files directory as
+   * a hierarchy dump. {@code uiautomator dump} cannot produce one for a screen that repaints every
+   * second, which is Today and the first-run tour above it, so the app writes its own tree. It needs
+   * no permission and no network, writes nothing unless the extra is present, and is what lets the
+   * layout gate cover the two screens that matter most on a first run.
+   */
+  private void maybeDumpHierarchy(Intent intent) {
+    if (intent == null || !intent.getBooleanExtra("dumpHierarchy", false)) return;
+    // After the screen has measured and laid out; a dump taken earlier records zero-size views.
+    root.postDelayed(new Runnable() {
+      @Override
+      public void run() {
+        LayoutCheck.dumpHierarchy(MainActivity.this);
+      }
+    }, 700L);
   }
 
   /**

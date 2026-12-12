@@ -43,6 +43,125 @@ public final class LayoutCheck {
   private LayoutCheck() {
   }
 
+  /**
+   * Writes the live view tree to the app's own external files directory as a hierarchy dump in the
+   * schema {@code uiautomator dump} produces, so the same rules can be run over it.
+   *
+   * <p>{@code uiautomator dump} waits for the window to go idle and refuses to write until it does,
+   * which never happens on a screen with a countdown that repaints once a second - Today, and the
+   * first-run tour above it. Those are exactly the screens that most need checking, so the app writes
+   * its own tree instead: same coordinates the user is looking at, no idle window required.
+   *
+   * <p>No permission is involved: {@code getExternalFilesDir} is the app's own directory. It is
+   * reached by an undocumented intent extra, and it writes nothing unless that extra is present.
+   *
+   * @return the absolute path written, or null when there is nowhere to write.
+   */
+  public static String dumpHierarchy(Activity activity) {
+    java.io.File directory = activity.getExternalFilesDir(null);
+    if (directory == null) return null;
+    java.io.File out = new java.io.File(directory, "hierarchy.xml");
+    StringBuilder xml = new StringBuilder();
+    xml.append("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>\n");
+    xml.append("<hierarchy rotation=\"0\">\n");
+    appendView(xml, activity.getWindow().getDecorView(), 1);
+    xml.append("</hierarchy>\n");
+    java.io.Writer writer = null;
+    try {
+      writer = new java.io.OutputStreamWriter(new java.io.FileOutputStream(out), "UTF-8");
+      writer.write(xml.toString());
+      writer.flush();
+      return out.getAbsolutePath();
+    } catch (Throwable failure) {
+      return null;
+    } finally {
+      if (writer != null) {
+        try {
+          writer.close();
+        } catch (Throwable ignored) {
+          // Nothing useful left to do.
+        }
+      }
+    }
+  }
+
+  private static void appendView(StringBuilder out, View view, int depth) {
+    if (view == null || view.getVisibility() != View.VISIBLE) return;
+    int[] origin = new int[2];
+    view.getLocationOnScreen(origin);
+    int left = origin[0];
+    int top = origin[1];
+    int right = left + view.getWidth();
+    int bottom = top + view.getHeight();
+    String text = "";
+    if (view instanceof TextView) {
+      CharSequence value = ((TextView) view).getText();
+      if (value != null) text = value.toString();
+    }
+    CharSequence description = view.getContentDescription();
+    StringBuilder indent = new StringBuilder();
+    for (int i = 0; i < depth; i++) indent.append("  ");
+    out.append(indent).append("<node")
+        .append(attribute("index", "0"))
+        .append(attribute("text", text))
+        .append(attribute("content-desc", description == null ? "" : description.toString()))
+        .append(attribute("resource-id", idName(view)))
+        .append(attribute("class", view.getClass().getName()))
+        .append(attribute("package", "com.timeline24.tracker"))
+        .append(attribute("checkable", view instanceof android.widget.Checkable
+            && ((android.widget.Checkable) view).isChecked()))
+        .append(attribute("checked", view instanceof android.widget.Checkable
+            && ((android.widget.Checkable) view).isChecked()))
+        .append(attribute("clickable", view.isClickable()))
+        .append(attribute("enabled", view.isEnabled()))
+        .append(attribute("focusable", view.isFocusable()))
+        .append(attribute("focused", view.isFocused()))
+        .append(attribute("scrollable", view instanceof ScrollView || view instanceof AbsListView))
+        .append(attribute("long-clickable", view.isLongClickable()))
+        .append(attribute("selected", view.isSelected()))
+        .append(attribute("bounds", "[" + left + "," + top + "][" + right + "," + bottom + "]"));
+    if (view instanceof ViewGroup && ((ViewGroup) view).getChildCount() > 0) {
+      out.append(">\n");
+      ViewGroup group = (ViewGroup) view;
+      for (int i = 0; i < group.getChildCount(); i++) {
+        appendView(out, group.getChildAt(i), depth + 1);
+      }
+      out.append(indent).append("</node>\n");
+    } else {
+      out.append(" />\n");
+    }
+  }
+
+  private static String attribute(String name, boolean value) {
+    return " " + name + "=\"" + value + "\"";
+  }
+
+  private static String attribute(String name, String value) {
+    StringBuilder out = new StringBuilder(" ").append(name).append("=\"");
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if (c == '&') out.append("&amp;");
+      else if (c == '<') out.append("&lt;");
+      else if (c == '>') out.append("&gt;");
+      else if (c == '"') out.append("&quot;");
+      else if (c == '\'') out.append("&apos;");
+      else if (c == '\n') out.append(" ");
+      else if (c == '\r' || c == '\t') continue;
+      else out.append(c);
+    }
+    return out.append("\"").toString();
+  }
+
+  private static String idName(View view) {
+    int id = view.getId();
+    if (id == View.NO_ID) return "";
+    try {
+      return view.getResources().getResourceEntryName(id);
+    } catch (Throwable ignored) {
+      return "";
+    }
+  }
+
   /** Audits the current screen and shows what it found. */
   public static void show(Activity activity) {
     View decor = activity.getWindow().getDecorView();

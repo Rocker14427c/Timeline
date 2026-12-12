@@ -24,6 +24,12 @@ PKG=com.timeline24.tracker
 ACTIVITY="$PKG/.MainActivity"
 OUT="${OUT:-dist/ui}"
 APK="${APK:-dist/24h-activity-tracker.apk}"
+DEVICE_DUMP=/sdcard/timeline-window.xml
+# The app's own external files directory: writable by the app with no permission, readable by adb.
+APP_DUMP="/sdcard/Android/data/$PKG/files/hierarchy.xml"
+PX_W=1080
+PX_H=2400
+DUMP_SOURCE=uiautomator
 
 # adb is not on PATH on every runner: the Linux image keeps it under the SDK, and a step that calls
 # a bare `adb` fails silently per call, which reads as "the app is not running" rather than "adb was
@@ -74,7 +80,11 @@ dev_set_epoch() { $ADB shell date "$(date -u -d "@$1" +%m%d%H%M%Y 2>/dev/null)" 
 apply_config() {  # $1=name $2=w $3=h $4=dpi $5=font $6=night
   local dir="$OUT/$1"
   mkdir -p "$dir"
-  $ADB shell wm size "$2x$3" > /dev/null 2>&1
+  # Kept for the scroll gestures, which have to be fractions of the real display: a swipe written
+  # for 1080x2400 starts off-screen on the 640x1136 configuration and does nothing.
+  PX_W="$2"
+  PX_H="$3"
+  $ADB shell wm size "$2x$3" > /dev/null 2>&1 < /dev/null
   $ADB shell wm density "$4" > /dev/null 2>&1
   $ADB shell settings put system font_scale "$5" > /dev/null 2>&1
   if [ "$6" = "yes" ]; then $ADB shell cmd uimode night yes > /dev/null 2>&1
@@ -102,28 +112,58 @@ launch() {  # $1 = tab index
 }
 
 # One screenshot plus one hierarchy dump, named for what is on screen.
-dump_hierarchy() {  # $1 = destination file
-  # Today repaints a countdown once a second, and `uiautomator dump` refuses to write until the
-  # window is idle, so a single attempt fails intermittently on exactly the screen that matters
-  # most. Retry, and keep the tool's own complaint for the report.
+# A dump that is not a dump. `uiautomator dump` leaves the previous file in place when it cannot
+# reach an idle window, and writes its complaint into the file when the bridge returns no root node,
+# so "the file is not empty" accepted both: one run reported a 60-byte hierarchy for three screens
+# and handed the settings tree to three others as though it were theirs.
+valid_dump() {  # $1 = file
+  [ -s "$1" ] || return 1
+  [ "$(wc -c < "$1")" -gt 200 ] || return 1
+  head -c 200 "$1" | grep -q '<?xml\|<hierarchy' || return 1
+  return 0
+}
+
+# The app writes its own view tree on request, in the same schema, for the screens whose window
+# never goes idle: Today repaints a countdown once a second and the first-run tour sits above it.
+app_dump() {  # $1 = destination file
+  $ADB shell rm -f "$APP_DUMP" > /dev/null 2>&1 < /dev/null
+  $ADB shell am start -n "$ACTIVITY" --ez dumpHierarchy true > /dev/null 2>&1 < /dev/null
   local attempt
-  for attempt in 1 2 3 4 5; do
-    if $ADB shell uiautomator dump /sdcard/timeline-window.xml > /dev/null 2>&1; then
-      $ADB exec-out cat /sdcard/timeline-window.xml > "$1" 2>/dev/null
-      if [ -s "$1" ]; then return 0; fi
+  for attempt in 1 2 3 4 5 6; do
+    sleep 1
+    $ADB exec-out cat "$APP_DUMP" > "$1" 2>/dev/null < /dev/null
+    if valid_dump "$1"; then return 0; fi
+  done
+  return 1
+}
+
+dump_hierarchy() {  # $1 = destination file
+  local attempt
+  DUMP_SOURCE=""
+  # Remove first: without this a failed dump pulls the previous screen's tree and the gate audits
+  # the wrong thing while reporting it as captured.
+  $ADB shell rm -f "$DEVICE_DUMP" > /dev/null 2>&1 < /dev/null
+  for attempt in 1 2 3 4; do
+    if $ADB shell uiautomator dump "$DEVICE_DUMP" > /dev/null 2>&1 < /dev/null; then
+      $ADB exec-out cat "$DEVICE_DUMP" > "$1" 2>/dev/null < /dev/null
+      if valid_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
     fi
     sleep 2
   done
-  $ADB shell uiautomator dump /sdcard/timeline-window.xml > "$1.err" 2>&1 || true
+  if app_dump "$1"; then DUMP_SOURCE="app"; return 0; fi
+  {
+    printf '%s\n' "uiautomator never reached an idle window and the app-side dump failed"
+    [ -s "$1" ] && head -c 300 "$1"
+  } > "$1.err" 2>&1
   return 1
 }
 
 capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
   local dir="$1" name="$2" kind="${3:-required}"
-  $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null
+  $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null < /dev/null
   if dump_hierarchy "$dir/$name.xml"; then
     CAPTURED=$((CAPTURED + 1))
-    note "  captured $name ($(wc -c < "$dir/$name.png") bytes png, $(wc -c < "$dir/$name.xml") bytes hierarchy)"
+    note "  captured $name ($(wc -c < "$dir/$name.png") bytes png, $(wc -c < "$dir/$name.xml") bytes hierarchy from $DUMP_SOURCE)"
     return 0
   fi
   if [ "$kind" = "required" ]; then
@@ -141,20 +181,32 @@ capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
 # Taps a node found by its label in the current hierarchy. Returns 1 when the label is not there,
 # which callers treat as "this sheet does not exist on this screen" rather than as a failure.
 tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name to search
-  local label="$1" dir="$2" dump="${3:-}" coords
-  if [ -z "$dump" ]; then
-    $ADB shell uiautomator dump /sdcard/timeline-find.xml > /dev/null 2>&1
-    $ADB exec-out cat /sdcard/timeline-find.xml > "$dir/.find.xml" 2>/dev/null
-    dump="$dir/.find.xml"
-  fi
-  coords=$(python3 "$FIND" "$dump" "$label" --clickable 2>/dev/null)
-  if [ -z "$coords" ]; then
-    coords=$(python3 "$FIND" "$dump" "$label" --clickable --contains 2>/dev/null)
-  fi
-  if [ -z "$coords" ]; then return 1; fi
-  $ADB shell input tap $coords > /dev/null 2>&1
-  sleep 2
-  return 0
+  local label="$1" dir="$2" dump="${3:-}" coords attempt fixed="${3:-}"
+  for attempt in 1 2 3 4 5; do
+    if [ -z "$dump" ]; then
+      $ADB shell rm -f /sdcard/timeline-find.xml > /dev/null 2>&1 < /dev/null
+      $ADB shell uiautomator dump /sdcard/timeline-find.xml > /dev/null 2>&1 < /dev/null
+      $ADB exec-out cat /sdcard/timeline-find.xml > "$dir/.find.xml" 2>/dev/null < /dev/null
+      dump="$dir/.find.xml"
+    fi
+    coords=$(python3 "$FIND" "$dump" "$label" --clickable 2>/dev/null)
+    if [ -z "$coords" ]; then
+      coords=$(python3 "$FIND" "$dump" "$label" --clickable --contains 2>/dev/null)
+    fi
+    if [ -n "$coords" ]; then
+      $ADB shell input tap $coords > /dev/null 2>&1 < /dev/null
+      sleep 2
+      return 0
+    fi
+    # A scroll view only lays out what is visible, so a row below the fold is not in the dump at all
+    # and reads as "not tappable". Scroll and look again. Four settings rows were skipped this way.
+    [ -n "$fixed" ] && break
+    $ADB shell input swipe $((PX_W / 2)) $((PX_H * 7 / 10)) $((PX_W / 2)) $((PX_H * 3 / 10)) 250 \
+      > /dev/null 2>&1 < /dev/null
+    sleep 1
+    dump=""
+  done
+  return 1
 }
 
 dismiss() { $ADB shell input keyevent 4 > /dev/null 2>&1; sleep 1; }
@@ -171,7 +223,9 @@ $ADB shell settings put global auto_time_zone 0 > /dev/null 2>&1 || true
 mkdir -p "$OUT"
 
 first=1
-while IFS='|' read -r name width height dpi font night; do
+# Read the matrix from descriptor 3: every adb call below inherits stdin, and adb shell reads it, so
+# a loop fed on stdin runs the first configuration and then finds the rest of the list consumed.
+while IFS='|' read -r name width height dpi font night <&3; do
   [ -n "$name" ] || continue
   dir="$OUT/$name"
   apply_config "$name" "$width" "$height" "$dpi" "$font" "$night"
@@ -246,7 +300,7 @@ while IFS='|' read -r name width height dpi font night; do
       dismiss
     fi
   fi
-done <<EOF
+done 3<<EOF
 $CONFIGS
 EOF
 
