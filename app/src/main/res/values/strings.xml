@@ -361,4 +361,13 @@
     <string name="help_summary">How the day, the budget and recovery work.</string>
     <string name="open_settings">Open settings</string>
     <string name="notification_permission_row">Optional. Alerts when a task fills, and one recap after the day closes.</string>
+    <!-- The hidden on-device layout audit, reached by a long press on About -->
+    <string name="layout_check_title">Layout check</string>
+    <string name="layout_check_header">Version %1$s (build %2$d)</string>
+    <string name="layout_check_display">Display %1$dx%2$dpx, %3$ddpi, font scale %4$.2f</string>
+    <string name="layout_check_bars">Status bar %1$dpx, navigation bar %2$dpx</string>
+    <string name="layout_check_no_bars">No system bar insets were reported, so the bar rule was not checked.</string>
+    <string name="layout_check_summary">%1$d clickable view(s) checked, %2$d finding(s).</string>
+    <string name="layout_check_clean">No violations: everything is on the display, clear of the bars, and at least 48dp in both dimensions.</string>
+    <string name="layout_check_more">%1$d more finding(s) are not shown.</string>
 </resources>

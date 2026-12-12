@@ -264,6 +264,17 @@ public final class SettingsScreen extends Screen {
     support.addView(ds.divider(c), Widgets.fill());
     versionValue = valueRow(support, R.drawable.ic_badge, s(R.string.about_title), null,
         s(R.string.version_line, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), null);
+    // Undocumented on purpose: a long press audits the screen that is showing against the same four
+    // rules CI runs over a hierarchy dump, so a layout problem can be reported from a real device in
+    // a real configuration. No permission, no network - it only reads views already on screen.
+    versionValue.line.setLongClickable(true);
+    versionValue.line.setOnLongClickListener(new View.OnLongClickListener() {
+      @Override
+      public boolean onLongClick(View view) {
+        LayoutCheck.show(activity());
+        return true;
+      }
+    });
     add(root, support);
   }
 

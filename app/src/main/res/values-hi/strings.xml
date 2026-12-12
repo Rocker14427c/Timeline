@@ -346,4 +346,13 @@
     <string name="help_summary">दिन, बजट और रिकवरी कैसे काम करते हैं।</string>
     <string name="open_settings">सेटिंग्स खोलें</string>
     <string name="notification_permission_row">वैकल्पिक। काम पूरा होने पर अलर्ट, और दिन खत्म होने के बाद एक सारांश।</string>
+    <!-- The hidden on-device layout audit, reached by a long press on About -->
+    <string name="layout_check_title">लेआउट जाँच</string>
+    <string name="layout_check_header">वर्जन %1$s (बिल्ड %2$d)</string>
+    <string name="layout_check_display">डिस्प्ले %1$dx%2$dpx, %3$ddpi, फ़ॉन्ट स्केल %4$.2f</string>
+    <string name="layout_check_bars">स्टेटस बार %1$dpx, नेविगेशन बार %2$dpx</string>
+    <string name="layout_check_no_bars">कोई सिस्टम बार इंसेट नहीं मिला, इसलिए बार नियम जाँचा नहीं गया।</string>
+    <string name="layout_check_summary">%1$d क्लिक योग्य व्यू जाँचे गए, %2$d परिणाम।</string>
+    <string name="layout_check_clean">कोई उल्लंघन नहीं: सब कुछ डिस्प्ले पर, बार से दूर, और दोनों दिशाओं में कम से कम 48dp है।</string>
+    <string name="layout_check_more">%1$d और परिणाम नहीं दिखाए गए।</string>
 </resources>

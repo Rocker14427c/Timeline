@@ -49,6 +49,39 @@ public final class ThemeManager {
    * Transparent system bars with correctly tinted icons. Content insets are applied by the
    * caller through {@link #applyInsets(View, Ds)} so nothing hides behind a bar.
    */
+  /**
+   * The system bar insets for the activity's window, in pixels: [status bar, navigation bar].
+   *
+   * <p>Edge to edge means the content view reaches under both bars, so anything anchored to the
+   * bottom of the window - a snackbar, a sheet, a pinned button row - has to add the navigation bar
+   * back itself or it lands where the system owns the touch. Reading the real inset is the only way
+   * to be right on both a gesture bar and three buttons; a constant guessed for one is wrong on the
+   * other. Returns zeros when the window cannot be read, which leaves the caller's own spacing in
+   * charge rather than inventing an inset.
+   */
+  public static int[] barInsets(Activity activity) {
+    int[] insets = new int[] { 0, 0 };
+    if (activity == null) return insets;
+    try {
+      Window window = activity.getWindow();
+      if (window == null) return insets;
+      View decor = window.getDecorView();
+      android.view.WindowInsets current = decor.getRootWindowInsets();
+      if (current != null) {
+        insets[0] = Math.max(0, current.getSystemWindowInsetTop());
+        insets[1] = Math.max(0, current.getSystemWindowInsetBottom());
+      }
+    } catch (Throwable ignored) {
+      // A window that is not attached yet has no insets to report.
+    }
+    return insets;
+  }
+
+  /** The navigation bar's height in pixels for this window, or 0 when it cannot be read. */
+  public static int navigationInset(Activity activity) {
+    return barInsets(activity)[1];
+  }
+
   public static void edgeToEdge(Activity activity) {
     Window window = activity.getWindow();
     window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);

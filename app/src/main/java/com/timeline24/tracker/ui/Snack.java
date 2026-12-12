@@ -81,7 +81,11 @@ public final class Snack {
     int margin = ds.dp(Ds.S4);
     params.leftMargin = margin;
     params.rightMargin = margin;
-    params.bottomMargin = ds.dp(64 + 12);
+    // The host is the window's content view, which under edge to edge reaches the bottom of the
+    // display, so the bar has to clear the navigation bar itself and then the tab bar above it. A
+    // fixed 76dp only happened to work with a gesture bar: with three buttons the snack sat under
+    // the nav bar, where the system owns the touch, and its Undo action could not be tapped.
+    params.bottomMargin = ThemeManager.navigationInset(activity) + ds.dp(64 + 12);
     bar.setLayoutParams(params);
     bar.setContentDescription(message);
 
