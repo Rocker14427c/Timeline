@@ -26,6 +26,7 @@ public final class RoutineEngineTest {
 
   public static void main(String[] args) throws Exception {
     defaultsAndMidnight();
+    firstDayStartsAtInstall();
     timestampAndRebootSettlement();
     timezoneChangeReanchorsWithoutResettingProgress();
     clockChangeReanchorsMidnightAndHistory();
@@ -77,6 +78,63 @@ public final class RoutineEngineTest {
     eq(d.state.phase, Phase.TRACKING, "tracking starts at midnight");
     eq(d.state.activeId, "sleep", "Sleep starts first");
     eq(d.state.consumed("sleep"), 0L, "Sleep starts from zero");
+  }
+
+  /**
+   * A first install has to be usable at once: somebody who installs at two in the afternoon must not
+   * look at an app that does nothing until midnight. The wait itself is asserted above and stays for
+   * every other path, so what is covered here is the explicit first-day request and its refusals.
+   */
+  private static void firstDayStartsAtInstall() throws Exception {
+    long install = time("2026-01-01 14:00");
+    Data d = RoutineEngine.freshData(install, UTC);
+    eq(d.state.phase, Phase.WAITING, "freshData still waits, so no other path changes");
+
+    Operation op = RoutineEngine.beginFirstDay(d, install, install, UTC);
+    check(op.ok, "the first day begins on a fresh install: " + op.message);
+    eq(d.state.phase, Phase.TRACKING, "a first install tracks immediately");
+    eq(d.state.activeId, "sleep", "the first day starts with Sleep, like any other day");
+    eq(d.state.dayStart, install, "the first day starts at the install moment");
+    eq(d.state.nextMidnight, time("2026-01-02 00:00"), "and still ends at the coming midnight");
+    eq(RoutineEngine.totalPlannedMinutes(d), 1440, "the budget is still exactly 24 hours");
+    eq(d.state.consumed("sleep"), 0L, "no time is invented for the part of the day already gone");
+    eq(d.state.consumed("other"), 0L, "the elapsed hours are not charged to Other");
+    eq(d.history.size(), 1, "today is recorded");
+
+    RoutineEngine.settle(d, install + 50 * MIN, install + 50 * MIN, false, UTC);
+    eq(d.state.consumed("sleep"), 50 * MIN, "the first day accrues from timestamps");
+
+    Operation again = RoutineEngine.beginFirstDay(d, install + 60 * MIN, install + 60 * MIN, UTC);
+    check(!again.ok, "the first day cannot begin twice");
+    eq(d.state.consumed("sleep"), 50 * MIN, "a refused restart leaves progress untouched");
+    eq(d.state.dayStart, install, "and leaves the day start untouched");
+
+    long midnight = time("2026-01-02 00:00");
+    RoutineEngine.settle(d, midnight, midnight, false, UTC);
+    eq(d.state.dayStart, midnight, "the next day starts at the boundary, not 24 hours later");
+    eq(d.state.phase, Phase.TRACKING, "and is a full tracked day");
+    eq(d.state.activeId, "sleep", "starting with Sleep again");
+    eq(d.state.consumed("sleep"), 0L, "the new day begins from zero");
+
+    check(!RoutineEngine.beginFirstDay(running(midnight), midnight + MIN, midnight + MIN, UTC).ok,
+        "a day already being tracked is left alone");
+    Data withHistory = RoutineEngine.freshData(install, UTC);
+    withHistory.history.add(new DailyRecord());
+    check(!RoutineEngine.beginFirstDay(withHistory, install, install, UTC).ok,
+        "a state carrying history is left alone");
+    Data withRetired = RoutineEngine.freshData(install, UTC);
+    withRetired.retiredMinutes = 30;
+    check(!RoutineEngine.beginFirstDay(withRetired, install, install, UTC).ok,
+        "a state carrying retired minutes is left alone");
+    Data withProgress = RoutineEngine.freshData(install, UTC);
+    withProgress.state.consumedMs.put("sleep", 5 * MIN);
+    check(!RoutineEngine.beginFirstDay(withProgress, install, install, UTC).ok,
+        "a state that already tracked time is left alone");
+    check(!RoutineEngine.beginFirstDay(null, install, install, UTC).ok, "null data is refused");
+    check(!RoutineEngine.beginFirstDay(RoutineEngine.freshData(install, UTC), install, install, null).ok,
+        "a missing time zone is refused");
+    check(!RoutineEngine.beginFirstDay(RoutineEngine.freshData(install, UTC), 0L, 0L, UTC).ok,
+        "an invalid clock is refused");
   }
 
   private static void timestampAndRebootSettlement() throws Exception {

@@ -326,6 +326,46 @@ public final class RoutineEngine {
     if (now >= today && now - today <= 2L * MINUTE_MS) startDay(d, today, tz);
   }
 
+  /**
+   * Begins tracking at once on a genuine first install, instead of waiting for the next boundary.
+   *
+   * <p>{@link #freshInstall} leaves a new install in {@link Phase#WAITING} until the day boundary,
+   * which is the right behaviour for a replacement install or a restore, and is asserted by the
+   * engine tests, so it is not changed here. But for somebody opening the app for the first time at
+   * two in the afternoon it means an app that appears to do nothing for ten hours. The app therefore
+   * asks for the first day explicitly, once.
+   *
+   * <p>The day starts at the install moment and still ends at the coming boundary, because
+   * {@code startDay} derives {@code nextMidnight} from the value it is given. So the 1,440-minute
+   * budget, the midnight rollover and the Sleep-first order are all untouched: the first day is
+   * simply shorter, exactly like a day on which the user installs late.
+   *
+   * <p>The elapsed part of the day is deliberately charged to nothing. Routing it through the
+   * downtime rule would pour hours into Other, whose shipped budget is two, and the first thing a
+   * new user would see is an unresolved day they did nothing to cause.
+   *
+   * <p>Refuses anything that is not a pristine fresh install, so a second call, a mirror rescue or a
+   * legacy migration can never restart a day that already has progress or history.
+   */
+  public static Operation beginFirstDay(Data d, long now, long elapsed, TimeZone tz) {
+    if (d == null) return Operation.error("Tracker data is unavailable.");
+    if (tz == null) return Operation.error("A time zone is required.");
+    if (now <= 0L) return Operation.error("A valid current time is required.");
+    if (!validSchedule(d)) return Operation.error("The schedule is not valid.");
+    State s = d.state;
+    if (s == null || s.phase != Phase.WAITING || s.dayStart != 0L)
+      return Operation.error("The first day can only begin before any day has been tracked.");
+    if (!d.history.isEmpty() || d.retiredMinutes != 0 || !d.presets.isEmpty())
+      return Operation.error("The first day can only begin on a fresh install.");
+    for (Task task : d.schedule.tasks) {
+      if (s.consumed(task.id) > 0L)
+        return Operation.error("The first day can only begin before any time is tracked.");
+    }
+    startDay(d, now, tz);
+    settle(d, now, elapsed, false, tz);
+    return Operation.ok("Your first day has started and ends at the next day boundary.");
+  }
+
   public static long nextMidnight(long now, TimeZone tz) {
     Calendar c = Calendar.getInstance(tz);
     c.setTimeInMillis(now);

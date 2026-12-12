@@ -92,7 +92,15 @@ public final class Tracker {
       // One-time migration from the fixed-index v1.2 state. Keep all elapsed time and anchors.
       data = migrateLegacy(primary);
       if (data == null) data = migrateLegacy(mirror);
-      if (data == null) data = RoutineEngine.freshData(System.currentTimeMillis(), TimeZone.getDefault());
+      if (data == null) {
+        // Nothing to migrate either: this is a first install, so the first day starts now rather
+        // than at the next boundary. Only this path asks for it - a migrated or rescued state keeps
+        // whatever day it already had.
+        long now = System.currentTimeMillis();
+        TimeZone tz = TimeZone.getDefault();
+        data = RoutineEngine.freshData(now, tz);
+        RoutineEngine.beginFirstDay(data, now, SystemClock.elapsedRealtime(), tz);
+      }
       persistLocked(context, data);
     }
     return data;

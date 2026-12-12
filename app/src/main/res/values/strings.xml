@@ -257,7 +257,7 @@
     <string name="ob1_title">Your whole day, one budget</string>
     <string name="ob1_body">24 hours, 1,440 minutes. Every task you care about holds a slice of that budget — and the total always stays exactly 24 hours.</string>
     <string name="ob2_title">Starts at midnight, switches any time</string>
-    <string name="ob2_body">Tracking begins at your day boundary with Sleep. Tap any task to switch; nothing is reset and no elapsed time is lost. Shift workers can move the boundary later in Settings.</string>
+    <string name="ob2_body">Each day starts at midnight with Sleep. Your first day starts now. Tap any task to switch: nothing resets and no time is lost. Shift workers can move the boundary in Settings.</string>
     <string name="ob3_title">Make it yours</string>
     <string name="ob3_body">Rename tasks, pick an icon and colour, split a task into parts with breaks, reorder, save presets or start from a template. Edits only ever move time that has not elapsed yet.</string>
     <string name="ob4_title">Private by design</string>

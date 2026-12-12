@@ -80,12 +80,26 @@ launch() {  # $1 = tab index
 }
 
 # One screenshot plus one hierarchy dump, named for what is on screen.
+dump_hierarchy() {  # $1 = destination file
+  # Today repaints a countdown once a second, and `uiautomator dump` refuses to write until the
+  # window is idle, so a single attempt fails intermittently on exactly the screen that matters
+  # most. Retry, and keep the tool's own complaint for the report.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if $ADB shell uiautomator dump /sdcard/timeline-window.xml > /dev/null 2>&1; then
+      $ADB exec-out cat /sdcard/timeline-window.xml > "$1" 2>/dev/null
+      if [ -s "$1" ]; then return 0; fi
+    fi
+    sleep 2
+  done
+  $ADB shell uiautomator dump /sdcard/timeline-window.xml > "$1.err" 2>&1 || true
+  return 1
+}
+
 capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
   local dir="$1" name="$2" kind="${3:-required}"
   $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null
-  $ADB shell uiautomator dump /sdcard/timeline-window.xml > /dev/null 2>&1
-  $ADB exec-out cat /sdcard/timeline-window.xml > "$dir/$name.xml" 2>/dev/null
-  if [ -s "$dir/$name.xml" ]; then
+  if dump_hierarchy "$dir/$name.xml"; then
     CAPTURED=$((CAPTURED + 1))
     note "  captured $name ($(wc -c < "$dir/$name.png") bytes png, $(wc -c < "$dir/$name.xml") bytes hierarchy)"
     return 0
@@ -93,8 +107,10 @@ capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
   if [ "$kind" = "required" ]; then
     REQUIRED=$((REQUIRED + 1))
     MISSED="$MISSED $dir/$name"
+    printf '::error title=ui capture::required capture failed: %s in %s\n' "$name" "$dir"
     warn "required capture failed: $name in $dir"
   else
+    printf '::warning title=ui capture::optional capture failed: %s in %s\n' "$name" "$dir"
     warn "optional capture failed: $name in $dir"
   fi
   return 1

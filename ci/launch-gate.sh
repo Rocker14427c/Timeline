@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# The assertion v1.3.5 needed and never had: install the APK, start the activity, visit every
+# destination so each screen's build() actually runs, and fail if anything crashed or if the
+# activity is not the thing holding focus.
+#
+# A view attached to two parents throws while the screen is being inflated, which kills the
+# activity in onCreate before a single frame is drawn. No compiler and no static check can see that;
+# a booted device can, in about twenty seconds.
+#
+# Requires a booted emulator (ci/emulator-boot.sh) and dist/24h-activity-tracker.apk.
+# Environment: OUT (default dist/screenshots), APK, ADB.
+set -uo pipefail
+
+PKG=com.timeline24.tracker
+ACTIVITY="$PKG/.MainActivity"
+OUT="${OUT:-dist/screenshots}"
+APK="${APK:-dist/24h-activity-tracker.apk}"
+ADB="${ADB:-adb}"
+mkdir -p "$OUT"
+
+# Report through check-run annotations as well as the log: the job log itself is not readable from
+# the environment this project is authored in, and an annotation is.
+report() { printf '::error title=launch gate::%s\n' "$1"; printf '%s\n' "$1" >&2; }
+
+[ -f "$APK" ] || { report "no APK at $APK"; exit 1; }
+$ADB wait-for-device
+$ADB install -r "$APK" 2>&1 | tail -2
+# API 33+ gates notifications behind a runtime permission; grant it so a system dialog cannot sit
+# in front of the taps the later steps perform. Declining is supported in the product, this is only
+# so the harness sees the app rather than the dialog.
+$ADB shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1 || true
+
+$ADB logcat -c > /dev/null 2>&1 || true
+$ADB shell am start -n "$ACTIVITY" > /dev/null 2>&1
+sleep 8
+$ADB exec-out screencap -p > "$OUT/00-first-launch.png" 2>/dev/null
+focus=$($ADB shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 | tr -d '\r')
+printf 'focus: %s\n' "$focus"
+
+# Every destination, so each screen builds and binds at least once. The tab extra is a string on
+# purpose: launcher shortcuts hand it over that way and MainActivity accepts both typings.
+for tab in 0 1 2 3; do
+  $ADB shell am start -n "$ACTIVITY" --es tab "$tab" > /dev/null 2>&1
+  sleep 4
+  $ADB exec-out screencap -p > "$OUT/00-tab$tab.png" 2>/dev/null
+done
+
+$ADB logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
+$ADB logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+
+failed=0
+if [ -s "$OUT/crash-buffer.txt" ]; then
+  report "the crash buffer is not empty:"
+  while IFS= read -r line; do
+    printf '::error title=crash::%s\n' "${line//%/%25}"
+  done < <(head -60 "$OUT/crash-buffer.txt")
+  failed=1
+fi
+case "$focus" in
+  *"$PKG"*) printf 'ok: %s holds focus\n' "$PKG" ;;
+  *) report "the activity does not hold focus: $focus"; failed=1 ;;
+esac
+# The process must still be alive: a crash after the first frame leaves focus on something else,
+# and an ANR leaves it on the app while doing nothing.
+if ! $ADB shell pidof "$PKG" > /dev/null 2>&1; then
+  report "the process $PKG is not running after the tour of every tab"
+  failed=1
+fi
+[ "$failed" = "0" ] || exit 1
+printf 'launch gate passed: no crash, activity in focus, process alive\n'
+exit 0

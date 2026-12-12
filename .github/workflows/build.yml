@@ -191,15 +191,30 @@ jobs:
           print("ui-find self-test passed: Theme -> 540 1875 (the row, not the label)")
           PY
 
+      - name: Launch gate (no crash while inflating the UI)
+        if: steps.boot.outputs.booted == 'yes'
+        timeout-minutes: 12
+        run: bash ci/launch-gate.sh
+
       - name: Capture the UI (screenshots and hierarchy dumps)
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 25
-        run: bash ci/ui-capture.sh
+        run: |
+          mkdir -p dist/ci-logs
+          # Tee: the job log cannot be read back from where this project is authored, so the
+          # capture's own account of what it reached has to land on disk to be committed.
+          bash ci/ui-capture.sh 2>&1 | tee dist/ci-logs/capture.txt
+          exit "${PIPESTATUS[0]}"
 
       - name: Layout gate
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 5
-        run: python3 tools/ui-gate.py dist/ui --report dist/ui/layout-gate.md
+        run: |
+          mkdir -p dist/ci-logs
+          python3 tools/ui-gate.py dist/ui --report dist/ci-logs/layout-gate.md
+          rc=$?
+          cp -f dist/ci-logs/layout-gate.md dist/ui/layout-gate.md 2>/dev/null || true
+          exit $rc
 
       - name: End-to-end verification (emulator)
         if: steps.boot.outputs.booted == 'yes'
@@ -210,16 +225,26 @@ jobs:
 
       - name: Commit diagnostics on failure
         if: failure()
+        timeout-minutes: 6
         run: |
           set +e
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
+          # This job rebuilt the APK over the tracked artifact, and a rebase refuses to run on a
+          # dirty tree - which is why an earlier failure here reported success and committed
+          # nothing at all.
+          git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
           mkdir -p dist/ci-logs
           [ -f emulator.log ] && cp emulator.log dist/ci-logs/
           [ -f dist/boot.txt ] && cp dist/boot.txt dist/ci-logs/
+          # Device-side evidence when a device was there: the crash buffer and the tail of logcat
+          # say whether the app ran at all, which no host-side log can.
+          for f in dist/screenshots/crash-buffer.txt dist/screenshots/logcat.txt; do
+            [ -f "$f" ] && cp "$f" "dist/ci-logs/$(basename "$f")"
+          done
           # Text evidence only. Screenshots and hierarchy dumps are workflow artifacts: the brief
           # keeps binaries and bulk captures out of the branch.
-          find dist/ui -maxdepth 2 -name 'layout-gate.md' -o -maxdepth 2 -name 'meta.json' 2>/dev/null \
+          find dist/ui -maxdepth 2 \( -name 'layout-gate.md' -o -name 'meta.json' -o -name '*.err' \) 2>/dev/null \
             | while read -r f; do cp "$f" "dist/ci-logs/$(echo "$f" | tr '/' '_')"; done
           git add -f dist/ci-logs
           if git diff --cached --quiet; then
@@ -228,11 +253,10 @@ jobs:
           fi
           git commit -m "[skip ci] ci diagnostics for branch debugging"
           ok=0
-          for i in 1 2 3 4 5; do
-            if git pull --rebase origin "$GITHUB_REF_NAME"; then
-              if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then ok=1; break; fi
-            fi
-            sleep 5
+          for i in 1 2 3 4 5 6 7 8; do
+            if git -c rebase.autoStash=true pull --rebase origin "$GITHUB_REF_NAME" &&
+                git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then ok=1; break; fi
+            sleep 8
           done
           if [ "$ok" != "1" ]; then echo "diagnostics push failed after retries"; fi
           exit 0
@@ -363,12 +387,22 @@ jobs:
       - name: Capture the UI (screenshots and hierarchy dumps)
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 25
-        run: bash ci/ui-capture.sh
+        run: |
+          mkdir -p dist/screenshots
+          bash ci/ui-capture.sh 2>&1 | tee dist/screenshots/capture.txt
+          exit "${PIPESTATUS[0]}"
 
       - name: Layout gate
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 5
-        run: python3 tools/ui-gate.py dist/ui --report dist/ui/layout-gate.md
+        run: |
+          mkdir -p dist/screenshots
+          python3 tools/ui-gate.py dist/ui --report dist/screenshots/layout-gate.md
+          rc=$?
+          # The report also sits beside the dumps in the artifact; the committed copy under
+          # dist/screenshots is the one this project can actually read back.
+          cp -f dist/screenshots/layout-gate.md dist/ui/layout-gate.md 2>/dev/null || true
+          exit $rc
 
       - name: End-to-end verification (emulator)
         if: steps.boot.outputs.booted == 'yes'
@@ -405,6 +439,7 @@ jobs:
           git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
           mkdir -p dist/ci-logs
           cp -f dist/screenshots/*.txt dist/ci-logs/ 2>/dev/null
+          cp -f dist/screenshots/layout-gate.md dist/ci-logs/ 2>/dev/null
           cp -f dist/screenshots/emulator.log dist/ci-logs/ 2>/dev/null
           [ -f emulator.log ] && cp -f emulator.log dist/ci-logs/emulator.log
           git add -f dist/ci-logs
