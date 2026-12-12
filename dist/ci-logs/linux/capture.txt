@@ -1,0 +1,48 @@
+Success
+Install command complete in 1205 ms
+config 411x914-f1.0-dark: 1080x2400px @420dpi font=1.0 night=yes
+  captured onboarding-1 (69590 bytes png, 51288 bytes hierarchy from app)
+WARN could not reach onboarding page 2
+WARN could not reach onboarding page 3
+WARN could not reach onboarding page 4
+WARN the tour did not finish on a Get started tap
+  captured today-fresh (69511 bytes png, 51288 bytes hierarchy from app)
+  captured today (69454 bytes png, 51288 bytes hierarchy from app)
+  captured customize (70017 bytes png, 35027 bytes hierarchy from uiautomator)
+  captured history (70017 bytes png, 29433 bytes hierarchy from uiautomator)
+  captured settings (70017 bytes png, 37124 bytes hierarchy from uiautomator)
+  captured today-live (69321 bytes png, 51286 bytes hierarchy from app)
+  captured picker-theme (69321 bytes png, 37124 bytes hierarchy from uiautomator)
+WARN settings row not tappable: Accent colour
+WARN settings row not tappable: Time format
+WARN settings row not tappable: Week starts on
+WARN settings row not tappable: Day starts at
+  captured sheet-new-task (69311 bytes png, 35027 bytes hierarchy from uiautomator)
+  captured sheet-new-task-scrolled (69311 bytes png, 35027 bytes hierarchy from uiautomator)
+config 411x914-f1.0-light: 1080x2400px @420dpi font=1.0 night=no
+  captured onboarding-1 (69778 bytes png, 51286 bytes hierarchy from app)
+WARN could not reach onboarding page 2
+WARN could not reach onboarding page 3
+WARN could not reach onboarding page 4
+WARN the tour did not finish on a Get started tap
+  captured today-fresh (70179 bytes png, 51286 bytes hierarchy from app)
+  captured today (70179 bytes png, 51286 bytes hierarchy from app)
+  captured customize (70179 bytes png, 35027 bytes hierarchy from uiautomator)
+  captured history (70179 bytes png, 29433 bytes hierarchy from uiautomator)
+  captured settings (70179 bytes png, 37124 bytes hierarchy from uiautomator)
+config 360x640-f2.0-dark: 1080x1920px @480dpi font=2.0 night=yes
+  captured onboarding-1 (139039 bytes png, 51346 bytes hierarchy from app)
+WARN could not reach onboarding page 2
+WARN could not reach onboarding page 3
+WARN could not reach onboarding page 4
+WARN the tour did not finish on a Get started tap
+  captured today-fresh (136586 bytes png, 51346 bytes hierarchy from app)
+  captured today (136532 bytes png, 51346 bytes hierarchy from app)
+  captured customize (136532 bytes png, 21106 bytes hierarchy from uiautomator)
+  captured history (137212 bytes png, 18056 bytes hierarchy from uiautomator)
+  captured settings (137212 bytes png, 18359 bytes hierarchy from uiautomator)
+config 320x568-f2.0-light: 640x1136px @320dpi font=2.0 night=no
+  captured onboarding-1 (71152 bytes png, 51218 bytes hierarchy from app)
+WARN could not reach onboarding page 2
+WARN could not reach onboarding page 3
+WARN could not reach onboarding page 4
