@@ -60,11 +60,19 @@ public final class ThemeManager {
    * charge rather than inventing an inset.
    */
   public static int[] barInsets(Activity activity) {
+    return barInsetsOf(activity == null ? null : activity.getWindow());
+  }
+
+  /**
+   * {@code {status bar top, navigation bar bottom}} in pixels for any window, or zeros when they
+   * cannot be read. A dialog is its own window and is not necessarily laid out the same way as the
+   * activity that opened it, so anything anchored to a window's bottom edge has to ask that window
+   * rather than assume the activity's answer applies.
+   */
+  public static int[] barInsetsOf(Window window) {
     int[] insets = new int[] { 0, 0 };
-    if (activity == null) return insets;
+    if (window == null) return insets;
     try {
-      Window window = activity.getWindow();
-      if (window == null) return insets;
       View decor = window.getDecorView();
       android.view.WindowInsets current = decor.getRootWindowInsets();
       if (current != null) {
@@ -80,6 +88,11 @@ public final class ThemeManager {
   /** The navigation bar's height in pixels for this window, or 0 when it cannot be read. */
   public static int navigationInset(Activity activity) {
     return barInsets(activity)[1];
+  }
+
+  /** The same, for a window that is not the activity's - a dialog, say. */
+  public static int navigationInsetOf(Window window) {
+    return barInsetsOf(window)[1];
   }
 
   public static void edgeToEdge(Activity activity) {

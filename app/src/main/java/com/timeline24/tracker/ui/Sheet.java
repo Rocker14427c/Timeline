@@ -3,6 +3,7 @@ package com.timeline24.tracker.ui;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -36,6 +37,29 @@ public final class Sheet {
 
   private Sheet() {}
 
+  /**
+   * The sheets that are open, innermost last. A dialog is its own window, so its view tree is not a
+   * child of the activity's: anything that needs the tree the user is actually looking at has to
+   * start here. This is what lets the on-device layout audit cover a picker or a form sheet instead
+   * of silently auditing the screen behind the dim.
+   */
+  private static final java.util.ArrayDeque<Dialog> OPEN = new java.util.ArrayDeque<Dialog>();
+
+  /**
+   * The topmost open sheet's decor view, or null when no sheet is open. Stale entries are dropped on
+   * the way through, so a sheet dismissed by a path that missed the listener cannot wedge this.
+   */
+  static View topDecor() {
+    while (!OPEN.isEmpty()) {
+      Dialog dialog = OPEN.peekLast();
+      Window window = dialog == null ? null : dialog.getWindow();
+      View decor = window == null ? null : window.getDecorView();
+      if (decor != null && decor.isAttachedToWindow() && dialog.isShowing()) return decor;
+      OPEN.pollLast();
+    }
+    return null;
+  }
+
   public static Dialog show(Activity activity, CharSequence title, View content) {
     return build(activity, title, content, null, null, null, null);
   }
@@ -60,6 +84,17 @@ public final class Sheet {
     LinearLayout root = new LinearLayout(activity);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setBackground(sheetSurface(ds));
+    // The sheet is anchored to the bottom of an edge-to-edge window, so without clearance its last
+    // row sits where the system owns the touch: the action buttons land under the navigation bar.
+    // The surface still runs to the display edge, which is what a bottom sheet should look like,
+    // while everything tappable stays above the bar. This is the activity's answer, used to size the
+    // body before the sheet exists; once the dialog is shown it is replaced by the dialog's own
+    // inset, because a dialog window is not necessarily laid out like the window that opened it.
+    final int navInset = ThemeManager.navigationInset(activity);
+    final LinearLayout sheetRoot = root;
+    root.setPadding(0, 0, 0, navInset);
+
+    final boolean hasActions = positiveLabel != null || negativeLabel != null;
 
     // Grab handle.
     View handle = new View(activity);
@@ -96,8 +131,19 @@ public final class Sheet {
     root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT));
 
-    // Body: scrollable, height-capped so long forms stay reachable.
-    int maxBody = (int) (activity.getResources().getDisplayMetrics().heightPixels * 0.72f);
+    // Body: scrollable, height-capped so long forms stay reachable. The cap used to be a flat 0.72
+    // of the display, which ignored the sheet's own chrome: at 568dp tall with the font scale at 2.0
+    // the handle, a two-line title, the action row and the navigation bar together exceed the 0.28
+    // that was left over, and the whole sheet ran off the display. Chrome is measured with the same
+    // font scale the text is drawn at, and the body takes whatever is actually left.
+    int displayHeight = activity.getResources().getDisplayMetrics().heightPixels;
+    float fontScale = activity.getResources().getConfiguration().fontScale;
+    if (fontScale < 1f) fontScale = 1f;
+    int chrome = (int) (ds.dp(56) * fontScale) + ds.dp(Ds.S2) * 2 + navInset
+        + (hasActions ? (int) (ds.dp(52) * fontScale) + ds.dp(Ds.S2) : 0);
+    int maxBody = Math.min((int) (displayHeight * 0.72f),
+        displayHeight - chrome - ds.dp(Ds.S4));
+    if (maxBody < ds.dp(120)) maxBody = ds.dp(120);
     MaxHeightScroll scroll = new MaxHeightScroll(activity, maxBody);
     scroll.setFillViewport(false);
     scroll.setVerticalScrollBarEnabled(false);
@@ -158,6 +204,29 @@ public final class Sheet {
     }
     dialog.setCanceledOnTouchOutside(true);
     dialog.show();
+    final Dialog opened = dialog;
+    OPEN.addLast(dialog);
+    dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+      @Override
+      public void onDismiss(DialogInterface source) {
+        OPEN.remove(opened);
+      }
+    });
+    final Window shown = dialog.getWindow();
+    if (shown != null) {
+      // After the first layout, so the dialog reports the insets it actually has. Guessing from the
+      // activity would leave the buttons either under the bar or a bar's height short of it.
+      sheetRoot.post(new Runnable() {
+        @Override
+        public void run() {
+          int own = ThemeManager.navigationInsetOf(shown);
+          if (own != sheetRoot.getPaddingBottom()) {
+            sheetRoot.setPadding(sheetRoot.getPaddingLeft(), sheetRoot.getPaddingTop(),
+                sheetRoot.getPaddingRight(), own);
+          }
+        }
+      });
+    }
     return dialog;
   }
 

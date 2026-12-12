@@ -64,7 +64,15 @@ public final class LayoutCheck {
     StringBuilder xml = new StringBuilder();
     xml.append("<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>\n");
     xml.append("<hierarchy rotation=\"0\">\n");
-    appendView(xml, activity.getWindow().getDecorView(), 1);
+    // A sheet is its own window and its tree is not under the activity's, so an open sheet has to be
+    // dumped in preference to the screen behind it - that screen is dimmed and unreachable while the
+    // sheet is up, and the sheet is what the user is looking at.
+    View root = Sheet.topDecor();
+    if (root == null) {
+      root = activity.getWindow().getDecorView();
+    }
+    if (root == null) return null;
+    appendView(xml, root, 1);
     xml.append("</hierarchy>\n");
     java.io.Writer writer = null;
     try {

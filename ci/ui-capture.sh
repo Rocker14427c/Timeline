@@ -27,6 +27,8 @@ APK="${APK:-dist/24h-activity-tracker.apk}"
 DEVICE_DUMP=/sdcard/timeline-window.xml
 # The app's own external files directory: writable by the app with no permission, readable by adb.
 APP_DUMP="/sdcard/Android/data/$PKG/files/hierarchy.xml"
+# The same file as root sees it, for images where `adb root` worked but /sdcard/Android/data did not.
+APP_DUMP_ROOT="/data/media/0/Android/data/$PKG/files/hierarchy.xml"
 PX_W=1080
 PX_H=2400
 DUMP_SOURCE=uiautomator
@@ -125,34 +127,55 @@ valid_dump() {  # $1 = file
 
 # The app writes its own view tree on request, in the same schema, for the screens whose window
 # never goes idle: Today repaints a countdown once a second and the first-run tour sits above it.
+# The file lands in the app's external files directory, which needs no permission to write but is
+# not readable by the shell user from API 30 onwards, so each of the three ways in is tried.
+read_app_dump() {  # $1 = destination file
+  $ADB exec-out cat "$APP_DUMP" > "$1" 2>/dev/null < /dev/null
+  valid_dump "$1" && return 0
+  $ADB exec-out cat "$APP_DUMP_ROOT" > "$1" 2>/dev/null < /dev/null
+  valid_dump "$1" && return 0
+  $ADB exec-out run-as "$PKG" cat files/hierarchy.xml > "$1" 2>/dev/null < /dev/null
+  valid_dump "$1" && return 0
+  return 1
+}
+
 app_dump() {  # $1 = destination file
   $ADB shell rm -f "$APP_DUMP" > /dev/null 2>&1 < /dev/null
   $ADB shell am start -n "$ACTIVITY" --ez dumpHierarchy true > /dev/null 2>&1 < /dev/null
   local attempt
   for attempt in 1 2 3 4 5 6; do
     sleep 1
-    $ADB exec-out cat "$APP_DUMP" > "$1" 2>/dev/null < /dev/null
-    if valid_dump "$1"; then return 0; fi
+    if read_app_dump "$1"; then return 0; fi
   done
   return 1
+}
+
+uiautomator_dump() {  # $1 = destination file
+  $ADB shell rm -f "$DEVICE_DUMP" > /dev/null 2>&1 < /dev/null
+  $ADB shell uiautomator dump "$DEVICE_DUMP" > /dev/null 2>&1 < /dev/null || return 1
+  $ADB exec-out cat "$DEVICE_DUMP" > "$1" 2>/dev/null < /dev/null
+  valid_dump "$1" || return 1
+  return 0
 }
 
 dump_hierarchy() {  # $1 = destination file
   local attempt
   DUMP_SOURCE=""
-  # Remove first: without this a failed dump pulls the previous screen's tree and the gate audits
-  # the wrong thing while reporting it as captured.
-  $ADB shell rm -f "$DEVICE_DUMP" > /dev/null 2>&1 < /dev/null
-  for attempt in 1 2 3 4; do
-    if $ADB shell uiautomator dump "$DEVICE_DUMP" > /dev/null 2>&1 < /dev/null; then
-      $ADB exec-out cat "$DEVICE_DUMP" > "$1" 2>/dev/null < /dev/null
-      if valid_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
-    fi
-    sleep 2
-  done
+  # One uiautomator attempt, then the app's own dump, then uiautomator again. Most screens are idle
+  # and the first attempt wins; a screen with a countdown never goes idle, and burning four attempts
+  # on it first costs ten seconds on every one of the screens that matter most.
+  if uiautomator_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
   if app_dump "$1"; then DUMP_SOURCE="app"; return 0; fi
+  for attempt in 1 2 3; do
+    sleep 2
+    if uiautomator_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
+  done
+  # A dump that is not a dump. `uiautomator dump` leaves the previous file in place when it cannot
+  # reach an idle window and writes its complaint into the file when the bridge returns no root node,
+  # so an emptiness test alone accepted both: one run reported a 60-byte hierarchy for three screens
+  # and handed the settings tree to three others as though it were theirs.
   {
-    printf '%s\n' "uiautomator never reached an idle window and the app-side dump failed"
+    printf '%s\n' "no dump: uiautomator never reached an idle window and the app-side dump failed"
     [ -s "$1" ] && head -c 300 "$1"
   } > "$1.err" 2>&1
   return 1
