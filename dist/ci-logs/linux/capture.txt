@@ -1,0 +1,24 @@
+Success
+Install command complete in 1078 ms
+config 411x914-f1.0-dark: 1080x2400px @420dpi font=1.0 night=yes
+  captured onboarding-1 (70083 bytes png, 60 bytes hierarchy)
+WARN could not reach onboarding page 2
+WARN could not reach onboarding page 3
+WARN could not reach onboarding page 4
+WARN the tour did not finish on a Get started tap
+  captured today-fresh (69916 bytes png, 60 bytes hierarchy)
+  captured today (70274 bytes png, 60 bytes hierarchy)
+  captured customize (70274 bytes png, 35027 bytes hierarchy)
+  captured history (70274 bytes png, 29433 bytes hierarchy)
+  captured settings (70274 bytes png, 37124 bytes hierarchy)
+  captured today-live (69321 bytes png, 37124 bytes hierarchy)
+  captured picker-theme (69321 bytes png, 37124 bytes hierarchy)
+WARN settings row not tappable: Accent colour
+WARN settings row not tappable: Time format
+WARN settings row not tappable: Week starts on
+WARN settings row not tappable: Day starts at
+  captured sheet-new-task (69352 bytes png, 35027 bytes hierarchy)
+  captured sheet-new-task-scrolled (69352 bytes png, 35027 bytes hierarchy)
+
+captured 10 screen(s); required failures: 0
+ui capture complete: dist/ui
