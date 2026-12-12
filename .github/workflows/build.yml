@@ -160,14 +160,46 @@ jobs:
           BOOT_TIMEOUT: "720"
         run: |
           set +e
-          bash ci/emulator-boot.sh
-          code=$?
+          mkdir -p dist
+          # Tee, because the job log itself is not readable from the authoring environment; the
+          # copy on disk is what the diagnostics step can commit.
+          bash ci/emulator-boot.sh 2>&1 | tee dist/boot.txt
+          code=${PIPESTATUS[0]}
           case "$code" in
             0) echo "booted=yes" >> "$GITHUB_OUTPUT" ;;
             2) echo "booted=no" >> "$GITHUB_OUTPUT"
                printf '::notice title=device phase::This runner cannot virtualise, so the emulator phase is skipped. The static checks and the JVM suites above still ran.\n' ;;
             *) echo "booted=no" >> "$GITHUB_OUTPUT"; exit "$code" ;;
           esac
+
+      - name: Layout gate self-test (needs no device)
+        run: |
+          # Proves the rules fire on the layouts that actually shipped: the first-run screen whose
+          # button row sat below the display, and a settings row squeezed by a long trailing value.
+          python3 tools/ui-gate.py --self-test
+          python3 - <<'PY'
+          import subprocess, sys
+          # The finder has to return a tappable centre, or every tap in the capture is a guess.
+          dump = "/tmp/ui-find-selftest.xml"
+          open(dump, "w").write(
+              "<hierarchy><node class='android.widget.LinearLayout' bounds='[48,1800][1032,1950]' "
+              "clickable='true'><node class='android.widget.TextView' text='Theme' "
+              "bounds='[96,1840][400,1910]' clickable='false'/></node></hierarchy>")
+          out = subprocess.run([sys.executable, "tools/ui-find.py", dump, "Theme", "--clickable"],
+                               capture_output=True, text=True)
+          assert out.stdout.strip() == "540 1875", out
+          print("ui-find self-test passed: Theme -> 540 1875 (the row, not the label)")
+          PY
+
+      - name: Capture the UI (screenshots and hierarchy dumps)
+        if: steps.boot.outputs.booted == 'yes'
+        timeout-minutes: 25
+        run: bash ci/ui-capture.sh
+
+      - name: Layout gate
+        if: steps.boot.outputs.booted == 'yes'
+        timeout-minutes: 5
+        run: python3 tools/ui-gate.py dist/ui --report dist/ui/layout-gate.md
 
       - name: End-to-end verification (emulator)
         if: steps.boot.outputs.booted == 'yes'
@@ -184,6 +216,11 @@ jobs:
           git config user.email "arena@localhost"
           mkdir -p dist/ci-logs
           [ -f emulator.log ] && cp emulator.log dist/ci-logs/
+          [ -f dist/boot.txt ] && cp dist/boot.txt dist/ci-logs/
+          # Text evidence only. Screenshots and hierarchy dumps are workflow artifacts: the brief
+          # keeps binaries and bulk captures out of the branch.
+          find dist/ui -maxdepth 2 -name 'layout-gate.md' -o -maxdepth 2 -name 'meta.json' 2>/dev/null \
+            | while read -r f; do cp "$f" "dist/ci-logs/$(echo "$f" | tr '/' '_')"; done
           git add -f dist/ci-logs
           if git diff --cached --quiet; then
             echo "no diagnostics to commit"
@@ -200,12 +237,15 @@ jobs:
           if [ "$ok" != "1" ]; then echo "diagnostics push failed after retries"; fi
           exit 0
 
-      - name: Upload screenshots artifact
+      - name: Upload UI evidence (screenshots, dumps, gate report)
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: widget-screenshots
-          path: dist/screenshots/*.png
+          name: ui-evidence-linux
+          path: |
+            dist/ui/**
+            dist/screenshots/*.png
           if-no-files-found: ignore
   # Real-device verification. The ubuntu lane above gates on /dev/kvm, which GitHub's Linux
   # runners do not expose, so its emulator phase has never executed and the 1.3.5 launch crash
@@ -320,6 +360,16 @@ jobs:
             *) echo "FAIL: MainActivity does not hold focus"; exit 1 ;;
           esac
 
+      - name: Capture the UI (screenshots and hierarchy dumps)
+        if: steps.boot.outputs.booted == 'yes'
+        timeout-minutes: 25
+        run: bash ci/ui-capture.sh
+
+      - name: Layout gate
+        if: steps.boot.outputs.booted == 'yes'
+        timeout-minutes: 5
+        run: python3 tools/ui-gate.py dist/ui --report dist/ui/layout-gate.md
+
       - name: End-to-end verification (emulator)
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 25
@@ -377,5 +427,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: emulator-macos-evidence
-          path: dist/screenshots/*
+          path: |
+            dist/screenshots/*
+            dist/ui/**
           if-no-files-found: ignore

@@ -173,12 +173,26 @@ log "config.ini: hw.cpu.arch=$(sed -n 's/^hw.cpu.arch=//p' "$ANDROID_AVD_HOME/$A
 
 # ---------------------------------------------------------------- boot
 EMU_PID=""
+
+# Cosmetic options only - nothing here changes what is booted, only how quietly. The emulator
+# churns its option set between versions: 37.x removed -no-updates and aborts the whole launch with
+# "unknown option", which is how the first run of this script failed on both lanes. So an option the
+# binary rejects is dropped and the boot retried, rather than failing a lane over a flag.
+EMU_OPTS=(-no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -no-updates)
+
 start_emulator() {  # $1 = gpu mode
-  nohup "$EMULATOR" -avd "$AVD_NAME" \
-    -no-window -gpu "$1" -noaudio -no-boot-anim -no-snapshot \
-    -no-metrics -no-updates -accel on > "$EMULATOR_LOG" 2>&1 &
+  nohup "$EMULATOR" -avd "$AVD_NAME" -gpu "$1" -accel on "${EMU_OPTS[@]}" \
+    > "$EMULATOR_LOG" 2>&1 &
   EMU_PID=$!
-  log "emulator pid $EMU_PID (gpu $1)"
+  log "emulator pid $EMU_PID (gpu $1, opts: ${EMU_OPTS[*]})"
+}
+
+drop_option() {  # $1 = option to forget
+  local kept=() opt
+  for opt in "${EMU_OPTS[@]}"; do
+    [ "$opt" = "$1" ] || kept+=("$opt")
+  done
+  EMU_OPTS=("${kept[@]}")
 }
 
 wait_for_boot() {  # $1 = seconds
@@ -200,13 +214,39 @@ wait_for_boot() {  # $1 = seconds
   return 1
 }
 
-start_emulator swiftshader_indirect
-if ! wait_for_boot "$BOOT_TIMEOUT"; then
+stop_emulator() {
+  if [ -n "$EMU_PID" ] && kill -0 "$EMU_PID" 2>/dev/null; then
+    kill "$EMU_PID" 2>/dev/null
+    sleep 5
+    kill -9 "$EMU_PID" 2>/dev/null
+  fi
+  "$ADB" -s emulator-5554 emu kill > /dev/null 2>&1 || true
+}
+
+# Retry on a rejected option (fast: the binary exits at once) and then on the gpu mode (slow).
+attempt_boot() {  # $1 = gpu mode
+  local tries=0 unknown
+  while [ "$tries" -lt 6 ]; do
+    start_emulator "$1"
+    if wait_for_boot "$BOOT_TIMEOUT"; then return 0; fi
+    unknown=$(sed -n 's/^unknown option: \(.*\)$/\1/p' "$EMULATOR_LOG" | head -1 | tr -d '\r')
+    if [ -n "$unknown" ]; then
+      log "the emulator rejected $unknown; dropping it and retrying"
+      drop_option "$unknown"
+      tries=$((tries + 1))
+      stop_emulator
+      continue
+    fi
+    return 1
+  done
+  log "gave up after $tries rejected options"
+  return 1
+}
+
+if ! attempt_boot swiftshader_indirect; then
   log "retrying with -gpu host"
-  [ -n "$EMU_PID" ] && kill "$EMU_PID" 2>/dev/null
-  sleep 5
-  start_emulator host
-  wait_for_boot "$BOOT_TIMEOUT" || { log "FAILED: the emulator did not boot"; "$ADB" devices >&2; exit 1; }
+  stop_emulator
+  attempt_boot host || { log "FAILED: the emulator did not boot"; "$ADB" devices >&2; exit 1; }
 fi
 
 "$ADB" wait-for-device

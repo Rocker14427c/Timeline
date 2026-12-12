@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+# Captures the real UI: a screenshot plus the uiautomator hierarchy for every screen and overlay,
+# across a matrix of device configurations. tools/ui-gate.py then applies the layout rules to the
+# dumps, and the screenshots are published as a workflow artifact so a human can look at the result
+# instead of trusting a green tick.
+#
+# This exists because the app shipped a first-run screen whose primary button was below the bottom
+# of the display: the build was clean, the static gates were clean, and nothing had ever looked at
+# the rendered UI.
+#
+# Requires a booted emulator (ci/emulator-boot.sh) and dist/24h-activity-tracker.apk.
+#
+# Environment:
+#   OUT        capture directory                  (default dist/ui)
+#   APK        signed APK to install              (default dist/24h-activity-tracker.apk)
+#   CONFIGS    override the configuration matrix  (newline separated name|w|h|dpi|font|night)
+#
+# Exit status: 0 when every required screen was captured, 1 otherwise. Optional sheets are
+# best-effort: a picker that will not open is reported, not fatal, because the four destinations and
+# the first-run tour are what must never be missing.
+set -uo pipefail
+
+PKG=com.timeline24.tracker
+ACTIVITY="$PKG/.MainActivity"
+OUT="${OUT:-dist/ui}"
+APK="${APK:-dist/24h-activity-tracker.apk}"
+ADB="${ADB:-adb}"
+FIND="$(dirname "$0")/../tools/ui-find.py"
+REQUIRED=0
+CAPTURED=0
+MISSED=""
+
+# name|width px|height px|density dpi|font scale|night mode
+# 1080x2400 @420dpi is 411x914dp, 1080x1920 @480dpi is 360x640dp, 640x1136 @320dpi is 320x568dp -
+# the last being the smallest the acceptance criteria demand the tour survive, at the largest font.
+CONFIGS="${CONFIGS:-411x914-f1.0-dark|1080|2400|420|1.0|yes
+411x914-f1.0-light|1080|2400|420|1.0|no
+360x640-f2.0-dark|1080|1920|480|2.0|yes
+320x568-f2.0-light|640|1136|320|2.0|no}"
+
+note() { printf '%s\n' "$*"; }
+warn() { printf 'WARN %s\n' "$*" >&2; }
+
+# ---------------------------------------------------------------- device helpers
+shell_trim() { tr -d '\r'; }
+
+dev_epoch() { $ADB shell date +%s 2>/dev/null | shell_trim; }
+
+# GNU date on the Linux lane, coreutils on the macOS lane (its install step puts gnubin on PATH).
+dev_set_epoch() { $ADB shell date "$(date -u -d "@$1" +%m%d%H%M%Y 2>/dev/null)" > /dev/null 2>&1; }
+
+apply_config() {  # $1=name $2=w $3=h $4=dpi $5=font $6=night
+  local dir="$OUT/$1"
+  mkdir -p "$dir"
+  $ADB shell wm size "$2x$3" > /dev/null 2>&1
+  $ADB shell wm density "$4" > /dev/null 2>&1
+  $ADB shell settings put system font_scale "$5" > /dev/null 2>&1
+  if [ "$6" = "yes" ]; then $ADB shell cmd uimode night yes > /dev/null 2>&1
+  else $ADB shell cmd uimode night no > /dev/null 2>&1; fi
+  sleep 2
+  # The gate needs the display geometry and the system bar frames; the dump is the authority for
+  # both, and it is kept next to the screenshots so a report can be re-derived later.
+  $ADB shell dumpsys window displays > "$dir/window.txt" 2>&1
+  cat > "$dir/meta.json" <<EOF
+{
+  "name": "$1",
+  "px": [$2, $3],
+  "dpi": $4,
+  "fontScale": $5,
+  "night": $([ "$6" = "yes" ] && echo true || echo false),
+  "requestedDp": [$(python3 -c "print(int(round($2 / ($4 / 160.0))))"), $(python3 -c "print(int(round($3 / ($4 / 160.0))))")]
+}
+EOF
+  note "config $1: ${2}x${3}px @${4}dpi font=$5 night=$6"
+}
+
+launch() {  # $1 = tab index
+  $ADB shell am start -n "$ACTIVITY" --es tab "$1" > /dev/null 2>&1
+  sleep 3
+}
+
+# One screenshot plus one hierarchy dump, named for what is on screen.
+capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
+  local dir="$1" name="$2" kind="${3:-required}"
+  $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null
+  $ADB shell uiautomator dump /sdcard/timeline-window.xml > /dev/null 2>&1
+  $ADB exec-out cat /sdcard/timeline-window.xml > "$dir/$name.xml" 2>/dev/null
+  if [ -s "$dir/$name.xml" ]; then
+    CAPTURED=$((CAPTURED + 1))
+    note "  captured $name ($(wc -c < "$dir/$name.png") bytes png, $(wc -c < "$dir/$name.xml") bytes hierarchy)"
+    return 0
+  fi
+  if [ "$kind" = "required" ]; then
+    REQUIRED=$((REQUIRED + 1))
+    MISSED="$MISSED $dir/$name"
+    warn "required capture failed: $name in $dir"
+  else
+    warn "optional capture failed: $name in $dir"
+  fi
+  return 1
+}
+
+# Taps a node found by its label in the current hierarchy. Returns 1 when the label is not there,
+# which callers treat as "this sheet does not exist on this screen" rather than as a failure.
+tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name to search
+  local label="$1" dir="$2" dump="${3:-}" coords
+  if [ -z "$dump" ]; then
+    $ADB shell uiautomator dump /sdcard/timeline-find.xml > /dev/null 2>&1
+    $ADB exec-out cat /sdcard/timeline-find.xml > "$dir/.find.xml" 2>/dev/null
+    dump="$dir/.find.xml"
+  fi
+  coords=$(python3 "$FIND" "$dump" "$label" --clickable 2>/dev/null)
+  if [ -z "$coords" ]; then
+    coords=$(python3 "$FIND" "$dump" "$label" --clickable --contains 2>/dev/null)
+  fi
+  if [ -z "$coords" ]; then return 1; fi
+  $ADB shell input tap $coords > /dev/null 2>&1
+  sleep 2
+  return 0
+}
+
+dismiss() { $ADB shell input keyevent 4 > /dev/null 2>&1; sleep 1; }
+
+# ---------------------------------------------------------------- run
+[ -f "$APK" ] || { warn "no APK at $APK"; exit 1; }
+$ADB wait-for-device
+$ADB root > /dev/null 2>&1 || true
+sleep 2
+$ADB wait-for-device
+$ADB install -r "$APK" 2>&1 | tail -2
+$ADB shell settings put global auto_time 0 > /dev/null 2>&1 || true
+$ADB shell settings put global auto_time_zone 0 > /dev/null 2>&1 || true
+mkdir -p "$OUT"
+
+first=1
+while IFS='|' read -r name width height dpi font night; do
+  [ -n "$name" ] || continue
+  dir="$OUT/$name"
+  apply_config "$name" "$width" "$height" "$dpi" "$font" "$night"
+
+  # A fresh install shows the first-run tour, so every configuration captures it: the tour is the
+  # screen that has to work at the smallest size and the largest font, and it is the one that broke.
+  $ADB shell pm clear "$PKG" > /dev/null 2>&1
+  launch 0
+  capture "$dir" "onboarding-1" required
+  for page in 2 3 4; do
+    if tap_text "Next" "$dir"; then capture "$dir" "onboarding-$page" required
+    else warn "could not reach onboarding page $page"; fi
+  done
+  if tap_text "Get started" "$dir"; then
+    capture "$dir" "today-fresh" required
+  else
+    warn "the tour did not finish on a Get started tap"
+    capture "$dir" "today-fresh" required
+  fi
+
+  for tab in 0 1 2 3; do
+    case "$tab" in
+      0) screen="today" ;; 1) screen="customize" ;; 2) screen="history" ;; 3) screen="settings" ;;
+    esac
+    launch "$tab"
+    capture "$dir" "$screen" required
+  done
+
+  # One configuration also captures a live day and the sheets, to keep the matrix inside its time
+  # budget: these are the same views at every size, and the gate checks geometry, not pixels.
+  if [ "$first" = "1" ]; then
+    first=0
+
+    # Past midnight the engine settles a live day from timestamps, so Today shows its main state:
+    # an active task, a countdown and the task list, rather than the fresh-install waiting state.
+    now=$(dev_epoch)
+    if [ -n "$now" ]; then
+      dev_set_epoch "$(( (now / 86400 + 1) * 86400 + 3600 ))"
+      launch 0
+      capture "$dir" "today-live" required
+    fi
+
+    launch 3
+    for row in "Theme:picker-theme" "Accent colour:picker-accent" "Time format:picker-time-format" \
+        "Week starts on:picker-week-start" "Day starts at:sheet-day-boundary"; do
+      label="${row%%:*}"; screen="${row##*:}"
+      if tap_text "$label" "$dir"; then
+        capture "$dir" "$screen" optional
+        dismiss
+      else
+        warn "settings row not tappable: $label"
+      fi
+    done
+
+    launch 1
+    if tap_text "Add task" "$dir"; then
+      capture "$dir" "sheet-new-task" optional
+      capture "$dir" "sheet-new-task-scrolled" optional
+      dismiss
+    else
+      warn "Add task not tappable on Customize"
+    fi
+    # The first task row opens the editor; its icon and colour rows open the pickers.
+    if tap_text "Sleep" "$dir"; then
+      capture "$dir" "sheet-edit-task" optional
+      dismiss
+    fi
+
+    launch 0
+    if tap_text "More actions" "$dir" || tap_text "Task actions" "$dir"; then
+      capture "$dir" "sheet-row-actions" optional
+      dismiss
+    fi
+  fi
+done <<EOF
+$CONFIGS
+EOF
+
+$ADB shell wm size reset > /dev/null 2>&1
+$ADB shell wm density reset > /dev/null 2>&1
+$ADB shell settings put system font_scale 1.0 > /dev/null 2>&1
+rm -f "$OUT"/*/.find.xml
+
+note ""
+note "captured $CAPTURED screen(s); required failures: $REQUIRED"
+if [ "$REQUIRED" -ne 0 ]; then
+  note "missing:$MISSED"
+  exit 1
+fi
+note "ui capture complete: $OUT"
+exit 0
