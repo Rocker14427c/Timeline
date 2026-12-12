@@ -223,8 +223,11 @@ jobs:
         continue-on-error: true
         run: bash ci/emulator-script.sh
 
-      - name: Commit diagnostics on failure
-        if: failure()
+      # Committed whether the lane passed or failed: job logs and artifacts both live on hosts
+      # this environment cannot reach, so the branch is the only evidence channel that works.
+      # Text only - screenshots and hierarchy dumps stay in the artifact. [skip ci] stops a loop.
+      - name: Commit evidence and diagnostics
+        if: github.ref_type == 'branch'
         timeout-minutes: 6
         run: |
           set +e
@@ -251,7 +254,7 @@ jobs:
             echo "no diagnostics to commit"
             exit 0
           fi
-          git commit -m "[skip ci] ci diagnostics for branch debugging"
+          git commit -m "[skip ci] ui evidence and diagnostics"
           ok=0
           for i in 1 2 3 4 5 6 7 8; do
             if git -c rebase.autoStash=true pull --rebase origin "$GITHUB_REF_NAME" &&
@@ -427,8 +430,8 @@ jobs:
 
       # Job logs and artifacts both live on hosts the authoring environment cannot reach, so a
       # failed lane pushes its own evidence to the branch. [skip ci] keeps it from re-triggering.
-      - name: Commit diagnostics on failure
-        if: failure() && github.ref_type == 'branch'
+      - name: Commit evidence and diagnostics
+        if: github.ref_type == 'branch'
         timeout-minutes: 5
         run: |
           set +e
@@ -437,11 +440,15 @@ jobs:
           # This job built its own APK over the tracked artifact, and a rebase refuses to run on a
           # dirty tree - which is why an earlier attempt reported success without pushing anything.
           git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
-          mkdir -p dist/ci-logs
-          cp -f dist/screenshots/*.txt dist/ci-logs/ 2>/dev/null
-          cp -f dist/screenshots/layout-gate.md dist/ci-logs/ 2>/dev/null
-          cp -f dist/screenshots/emulator.log dist/ci-logs/ 2>/dev/null
-          [ -f emulator.log ] && cp -f emulator.log dist/ci-logs/emulator.log
+          # Under dist/ci-logs/macos: the Linux lane writes boot.txt, capture.txt, layout-gate.md,
+          # crash-buffer.txt and logcat.txt with those same names, and the Linux lane is the one
+          # that actually boots, so its evidence must not be overwritten by this one.
+          mkdir -p dist/ci-logs/macos
+          cp -f dist/screenshots/*.txt dist/ci-logs/macos/ 2>/dev/null
+          cp -f dist/screenshots/layout-gate.md dist/ci-logs/macos/ 2>/dev/null
+          cp -f dist/screenshots/emulator.log dist/ci-logs/macos/ 2>/dev/null
+          [ -f emulator.log ] && cp -f emulator.log dist/ci-logs/macos/emulator.log
+          [ -f dist/boot.txt ] && cp -f dist/boot.txt dist/ci-logs/macos/boot.txt
           git add -f dist/ci-logs
           if git diff --cached --quiet; then echo "no diagnostics to commit"; exit 0; fi
           git commit -m "[skip ci] macOS emulator lane diagnostics"
