@@ -243,6 +243,10 @@ $ADB wait-for-device
 $ADB install -r "$APK" 2>&1 | tail -2
 $ADB shell settings put global auto_time 0 > /dev/null 2>&1 || true
 $ADB shell settings put global auto_time_zone 0 > /dev/null 2>&1 || true
+# Start from nothing. build.sh no longer wipes dist/, and a dump left over from an earlier run would
+# be audited as though this run had produced it - the same mistake as a failed dump inheriting the
+# previous screen's tree.
+rm -rf "$OUT"
 mkdir -p "$OUT"
 
 first=1

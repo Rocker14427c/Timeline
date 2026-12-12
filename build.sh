@@ -33,7 +33,11 @@ fi
 echo "Using build-tools: $BT"
 echo "Using platform:    $PLAT"
 
-rm -rf build dist
+# Only this script's own output is removed. dist/ also holds tracked evidence - the CI lanes commit
+# their logs and gate reports there - and `rm -rf dist` deleted it on every build, so a run that
+# failed before producing evidence committed the deletion of the previous run's.
+rm -rf build
+rm -f dist/24h-activity-tracker.apk
 mkdir -p build/gen build/classes build/dex dist
 
 echo "==> aapt2 compile"

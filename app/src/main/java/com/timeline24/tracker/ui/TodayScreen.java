@@ -328,7 +328,7 @@ public final class TodayScreen extends Screen {
           android.appwidget.AppWidgetManager.getInstance(activity());
       android.content.ComponentName provider = new android.content.ComponentName(activity(),
           com.timeline24.tracker.MainWidgetProvider.class);
-      if (manager == null || !manager.isRequestPinAppWidgetSupported(provider)) return false;
+      if (manager == null || !manager.isRequestPinAppWidgetSupported()) return false;
       return manager.requestPinAppWidget(provider, null, null);
     } catch (Throwable ignored) {
       return false;

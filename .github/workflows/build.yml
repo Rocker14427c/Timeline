@@ -153,8 +153,29 @@ jobs:
 
       - name: Build signed APK (in-job)
         run: |
-          bash run-tests.sh
-          bash build.sh
+          set +e
+          mkdir -p dist/ci-logs/linux
+          bash run-tests.sh > "$RUNNER_TEMP/engine-tests.log" 2>&1
+          tests=$?
+          cat "$RUNNER_TEMP/engine-tests.log"
+          bash build.sh > dist/ci-logs/linux/build.log 2>&1
+          status=$?
+          cat dist/ci-logs/linux/build.log
+          # This lane resolves its own platform and build-tools, so it can reject code the build job
+          # accepted. The log is committed as evidence, but a commit is not a failure message: the
+          # tail goes out as annotations too, because those are the only part of a job log that can
+          # be read back from here.
+          if [ "$status" -ne 0 ]; then
+            python3 - dist/ci-logs/linux/build.log <<'PY'
+          import pathlib, sys
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-40:]
+          for line in lines:
+              message = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=APK build diagnostics (device lane)::{message}")
+          PY
+            exit "$status"
+          fi
+          exit "$tests"
 
       - name: Static APK verification (aapt2 / apksigner)
         run: |
@@ -276,6 +297,11 @@ jobs:
           # dirty tree - which is why an earlier failure here reported success and committed
           # nothing at all.
           git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
+          # Put back tracked evidence this run did not reproduce. build.sh used to `rm -rf dist`,
+          # which took the committed logs with it, so a lane that failed before producing evidence
+          # committed the deletion of the previous run's. Only deletions are restored: a file this
+          # run wrote must not be overwritten by last run's copy.
+          git ls-files -d -z -- dist/ci-logs | xargs -0 -r git checkout --
           mkdir -p dist/ci-logs/linux
           [ -f emulator.log ] && cp emulator.log dist/ci-logs/linux/
           [ -f dist/boot.txt ] && cp dist/boot.txt dist/ci-logs/linux/
@@ -371,8 +397,29 @@ jobs:
 
       - name: Build signed APK (in-job)
         run: |
-          bash run-tests.sh
-          bash build.sh
+          set +e
+          mkdir -p dist/ci-logs/macos
+          bash run-tests.sh > "$RUNNER_TEMP/engine-tests.log" 2>&1
+          tests=$?
+          cat "$RUNNER_TEMP/engine-tests.log"
+          bash build.sh > dist/ci-logs/macos/build.log 2>&1
+          status=$?
+          cat dist/ci-logs/macos/build.log
+          # This lane resolves its own platform and build-tools, so it can reject code the build job
+          # accepted. The log is committed as evidence, but a commit is not a failure message: the
+          # tail goes out as annotations too, because those are the only part of a job log that can
+          # be read back from here.
+          if [ "$status" -ne 0 ]; then
+            python3 - dist/ci-logs/macos/build.log <<'PY'
+          import pathlib, sys
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-40:]
+          for line in lines:
+              message = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=APK build diagnostics (device lane)::{message}")
+          PY
+            exit "$status"
+          fi
+          exit "$tests"
 
       - name: Boot emulator
         id: boot
@@ -481,6 +528,11 @@ jobs:
           # This job built its own APK over the tracked artifact, and a rebase refuses to run on a
           # dirty tree - which is why an earlier attempt reported success without pushing anything.
           git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
+          # Put back tracked evidence this run did not reproduce. build.sh used to `rm -rf dist`,
+          # which took the committed logs with it, so a lane that failed before producing evidence
+          # committed the deletion of the previous run's. Only deletions are restored: a file this
+          # run wrote must not be overwritten by last run's copy.
+          git ls-files -d -z -- dist/ci-logs | xargs -0 -r git checkout --
           # Under dist/ci-logs/macos: the Linux lane writes boot.txt, capture.txt, layout-gate.md,
           # crash-buffer.txt and logcat.txt with those same names, and the Linux lane is the one
           # that actually boots, so its evidence must not be overwritten by this one.
