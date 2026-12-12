@@ -337,4 +337,12 @@
     <string name="support_title">सहायता</string>
     <string name="language_title">भाषा</string>
     <string name="language_summary">Android का अनुसरण करती है। अंग्रेज़ी और हिंदी शामिल हैं।</string>
+    <!-- Settings rows and the in-app language override -->
+    <string name="language_system">सिस्टम डिफ़ॉल्ट</string>
+    <string name="time_format_summary">Android की क्षेत्रीय सेटिंग का पालन करता है।</string>
+    <string name="backup_never">अभी कोई बैकअप नहीं</string>
+    <string name="permission_blocked">अवरोधित</string>
+    <string name="privacy_summary">कोई इंटरनेट अनुमति नहीं, कोई एनालिटिक्स नहीं, कोई खाता नहीं।</string>
+    <string name="help_summary">दिन, बजट और रिकवरी कैसे काम करते हैं।</string>
+    <string name="open_settings">सेटिंग्स खोलें</string>
 </resources>

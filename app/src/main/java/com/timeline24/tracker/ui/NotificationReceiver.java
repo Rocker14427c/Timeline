@@ -29,7 +29,7 @@ public final class NotificationReceiver extends BroadcastReceiver {
         Tracker.syncQuiet(context);
       } else if (ACTION_SNOOZE_FIRE.equals(action)) {
         Tracker.syncQuiet(context);
-        Notifier.repostCurrent(context);
+        Notifier.repostCurrent(Lang.wrap(context));
       }
     } catch (Throwable ignored) {
       // A failed snooze must never surface as a crash from a broadcast.

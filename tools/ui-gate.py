@@ -463,17 +463,25 @@ def set_min_touch_dp(value):
     MIN_TOUCH_DP = value
 
 
+VALUE_OPTIONS = ("--report", "--min-touch-dp")
+
+
 def main(argv):
-    args = [a for a in argv[1:] if not a.startswith("--")]
     options = [a for a in argv[1:] if a.startswith("--")]
+    # Option *values* are not positional arguments: --report takes a path, and a report path that
+    # happens to be an existing directory would otherwise be mistaken for the capture directory.
+    values = set()
+    for index, option in enumerate(argv):
+        if option in VALUE_OPTIONS and index + 1 < len(argv):
+            values.add(index + 1)
+    args = [a for index, a in enumerate(argv)
+            if index > 0 and index not in values and not a.startswith("--")]
     if "--self-test" in options:
         return self_test()
     if not args:
         print(__doc__)
         return 2
-    # args also holds option values (--report <dir>); take the first path that exists.
     directory = next((a for a in args if os.path.isdir(a)), args[0])
-    # --report and --min-touch-dp take values, so parse them positionally.
     report_path = None
     for index, option in enumerate(argv):
         if option == "--report" and index + 1 < len(argv):
@@ -507,6 +515,19 @@ def main(argv):
         return 2
     for finding in findings:
         print("  %s: %s %s" % (finding.config, finding.screen, finding.message))
+    if "--annotations" in options:
+        # Check-run annotations are the one CI channel readable from where this project is authored:
+        # job logs and artifacts both live on hosts that refuse the connection.
+        for finding in findings[:40]:
+            text = "%s / %s / %s: %s" % (finding.config, finding.screen, finding.rule,
+                                         finding.message)
+            print("::error title=layout gate::%s" % text.replace("%", "%25"))
+        if len(findings) > 40:
+            print("::error title=layout gate::%d further violation(s) are in the report"
+                  % (len(findings) - 40))
+        if not findings:
+            print("::notice title=layout gate::%d dump(s) across %d configuration(s), "
+                  "no violations" % (dumps, len(configs)))
     if report_path:
         write_report(findings, dumps, report_path, len(configs))
         print("report written to %s" % report_path)

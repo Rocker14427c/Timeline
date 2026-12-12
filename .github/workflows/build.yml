@@ -221,7 +221,7 @@ jobs:
         timeout-minutes: 5
         run: |
           mkdir -p dist/ci-logs
-          python3 tools/ui-gate.py dist/ui --report dist/ci-logs/layout-gate.md
+          python3 tools/ui-gate.py dist/ui --report dist/ci-logs/layout-gate.md --annotations
           rc=$?
           cp -f dist/ci-logs/layout-gate.md dist/ui/layout-gate.md 2>/dev/null || true
           exit $rc
@@ -237,7 +237,10 @@ jobs:
       # this environment cannot reach, so the branch is the only evidence channel that works.
       # Text only - screenshots and hierarchy dumps stay in the artifact. [skip ci] stops a loop.
       - name: Commit evidence and diagnostics
-        if: github.ref_type == 'branch'
+        # always(): this is the step that has to run when something above failed, and a plain
+        # condition still implies success(), so the gate's findings were skipped exactly when they
+        # mattered.
+        if: always() && github.ref_type == 'branch'
         timeout-minutes: 6
         run: |
           set +e
@@ -410,7 +413,7 @@ jobs:
         timeout-minutes: 5
         run: |
           mkdir -p dist/screenshots
-          python3 tools/ui-gate.py dist/ui --report dist/screenshots/layout-gate.md
+          python3 tools/ui-gate.py dist/ui --report dist/screenshots/layout-gate.md --annotations
           rc=$?
           # The report also sits beside the dumps in the artifact; the committed copy under
           # dist/screenshots is the one this project can actually read back.
@@ -441,7 +444,7 @@ jobs:
       # Job logs and artifacts both live on hosts the authoring environment cannot reach, so a
       # failed lane pushes its own evidence to the branch. [skip ci] keeps it from re-triggering.
       - name: Commit evidence and diagnostics
-        if: github.ref_type == 'branch'
+        if: always() && github.ref_type == 'branch'
         timeout-minutes: 5
         run: |
           set +e

@@ -4,9 +4,13 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.content.res.ColorStateList;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.CompoundButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -18,14 +22,16 @@ import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.Operation;
 
 /**
- * Settings: appearance, time, notifications, widget, feedback, data and support.
+ * Settings: appearance, time and day, notifications, widget and tile, data and support.
  *
- * <p>Every row states its current value in the summary line, so nothing is hidden behind a tap,
- * and every change is written to {@link Prefs} (or, for the day boundary, through
- * {@link Tracker} so the engine re-anchors today) before the screen repaints.
+ * <p>A row is an icon, a title, an optional one- or two-line summary <em>under</em> the title, and
+ * a trailing slot that holds only a short current value plus a chevron. Every change is written to
+ * {@link Prefs} (or, for the day boundary, through {@link Tracker} so the engine re-anchors today)
+ * before the screen repaints, and every row that looks tappable is tappable.
  */
 public final class SettingsScreen extends Screen {
 
+  private Row languageValue;
   private Row themeValue;
   private Row accentValue;
   private Row formatValue;
@@ -52,7 +58,7 @@ public final class SettingsScreen extends Screen {
     // ------------------------------------------------------------ appearance
     add(root, section(s(R.string.appearance_title)));
     LinearLayout appearance = card();
-    themeValue = row(appearance, R.drawable.ic_theme, s(R.string.theme_title),
+    themeValue = valueRow(appearance, R.drawable.ic_theme, s(R.string.theme_title), null,
         themeLabel(Prefs.theme(c)), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
@@ -60,40 +66,60 @@ public final class SettingsScreen extends Screen {
           }
         });
     appearance.addView(ds().divider(activity()), Widgets.fill());
-    accentValue = row(appearance, R.drawable.ic_palette, s(R.string.accent_title),
-        s(R.string.accent_summary), new View.OnClickListener() {
+    accentValue = valueRow(appearance, R.drawable.ic_palette, s(R.string.accent_title),
+        s(R.string.accent_summary), accentLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             chooseAccent();
           }
         });
     appearance.addView(ds().divider(activity()), Widgets.fill());
-    row(appearance, R.drawable.ic_globe, s(R.string.language_title), s(R.string.language_summary),
-        null);
+    // Was a row with no listener at all: it looked like a setting, read "English and Hindi are
+    // bundled", and did nothing when tapped. The override now exists and is applied in
+    // MainActivity.attachBaseContext, so the whole catalogue switches.
+    languageValue = valueRow(appearance, R.drawable.ic_globe, s(R.string.language_title),
+        s(R.string.language_summary), languageLabel(), new View.OnClickListener() {
+          @Override
+          public void onClick(View view) {
+            chooseLanguage();
+          }
+        });
+    appearance.addView(ds.divider(c), Widgets.fill());
+    // Haptics is how the app feels, so it lives with appearance rather than in a section of its own
+    // holding a single switch.
+    appearance.addView(Widgets.switchRow(c, ds, s(R.string.haptics_title),
+        s(R.string.haptics_summary), Prefs.haptics(c),
+        new CompoundButton.OnCheckedChangeListener() {
+          @Override
+          public void onCheckedChanged(CompoundButton button, boolean checked) {
+            Prefs.setHaptics(activity(), checked);
+            if (checked) host.haptic(button);
+          }
+        }), Widgets.fill());
     add(root, appearance);
     addGap(root, Ds.S5);
 
     // ------------------------------------------------------------ time
     add(root, section(s(R.string.time_title)));
     LinearLayout time = card();
-    formatValue = row(time, R.drawable.ic_clock, s(R.string.time_format_title), formatLabel(),
-        new View.OnClickListener() {
+    formatValue = valueRow(time, R.drawable.ic_clock, s(R.string.time_format_title), null,
+        formatLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             chooseTimeFormat();
           }
         });
     time.addView(ds().divider(activity()), Widgets.fill());
-    weekValue = row(time, R.drawable.ic_calendar, s(R.string.week_start_title), weekLabel(),
-        new View.OnClickListener() {
+    weekValue = valueRow(time, R.drawable.ic_calendar, s(R.string.week_start_title), null,
+        weekLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             chooseWeekStart();
           }
         });
     time.addView(ds().divider(activity()), Widgets.fill());
-    boundaryValue = row(time, R.drawable.ic_moon, s(R.string.day_boundary_title),
-        boundaryLabel(), new View.OnClickListener() {
+    boundaryValue = valueRow(time, R.drawable.ic_moon, s(R.string.day_boundary_title),
+        null, boundaryLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             chooseDayBoundary();
@@ -129,8 +155,8 @@ public final class SettingsScreen extends Screen {
           }
         }), Widgets.fill());
     notifications.addView(ds.divider(c), Widgets.fill());
-    quietValue = row(notifications, R.drawable.ic_quiet, s(R.string.quiet_hours_title),
-        quietLabel(), new View.OnClickListener() {
+    quietValue = valueRow(notifications, R.drawable.ic_quiet, s(R.string.quiet_hours_title),
+        null, quietLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             showQuietHours();
@@ -142,8 +168,8 @@ public final class SettingsScreen extends Screen {
     // ------------------------------------------------------------ widget
     add(root, section(s(R.string.widget_title_settings)));
     LinearLayout widget = card();
-    widgetThemeValue = row(widget, R.drawable.ic_widgets, s(R.string.widget_theme_title),
-        widgetThemeLabel(), new View.OnClickListener() {
+    widgetThemeValue = valueRow(widget, R.drawable.ic_widgets, s(R.string.widget_theme_title),
+        null, widgetThemeLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             chooseWidgetTheme();
@@ -160,29 +186,10 @@ public final class SettingsScreen extends Screen {
           }
         }), Widgets.fill());
     widget.addView(ds.divider(c), Widgets.fill());
-    row(widget, R.drawable.ic_tune, s(R.string.tile_label), s(R.string.tile_switch_hint),
-        new View.OnClickListener() {
-          @Override
-          public void onClick(View view) {
-            showMessage(s(R.string.tile_switch_hint));
-          }
-        });
+    // Not a setting: an app cannot add its own quick-settings tile, so this row explains the one
+    // instead of pretending to be a control. Tapping it used to repeat its own hint as a toast.
+    row(widget, R.drawable.ic_tune, s(R.string.tile_label), s(R.string.tile_switch_hint), null);
     add(root, widget);
-    addGap(root, Ds.S5);
-
-    // ------------------------------------------------------------ feedback
-    add(root, section(s(R.string.haptics_title)));
-    LinearLayout feedback = card();
-    feedback.addView(Widgets.switchRow(c, ds, s(R.string.haptics_title),
-        s(R.string.haptics_summary), Prefs.haptics(c),
-        new CompoundButton.OnCheckedChangeListener() {
-          @Override
-          public void onCheckedChanged(CompoundButton button, boolean checked) {
-            Prefs.setHaptics(activity(), checked);
-            if (checked) host.haptic(button);
-          }
-        }), Widgets.fill());
-    add(root, feedback);
     addGap(root, Ds.S5);
 
     // ------------------------------------------------------------ data
@@ -222,24 +229,24 @@ public final class SettingsScreen extends Screen {
     // ------------------------------------------------------------ support
     add(root, section(s(R.string.support_title)));
     LinearLayout support = card();
-    batteryValue = row(support, R.drawable.ic_battery, s(R.string.battery_title),
-        s(R.string.battery_summary), new View.OnClickListener() {
+    batteryValue = valueRow(support, R.drawable.ic_battery, s(R.string.battery_title),
+        s(R.string.battery_summary), batteryLabel(), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             requestBatteryExemption();
           }
         });
     support.addView(ds.divider(c), Widgets.fill());
-    notificationRow = row(support, R.drawable.ic_bell,
+    notificationRow = valueRow(support, R.drawable.ic_bell,
         s(R.string.notification_permission_title), s(R.string.notification_permission_body),
-        new View.OnClickListener() {
+        s(R.string.permission_not_granted), new View.OnClickListener() {
           @Override
           public void onClick(View view) {
             requestNotificationPermission();
           }
         });
     support.addView(ds.divider(c), Widgets.fill());
-    row(support, R.drawable.ic_info, s(R.string.help_title), s(R.string.learn_more),
+    row(support, R.drawable.ic_info, s(R.string.help_title), s(R.string.help_summary),
         new View.OnClickListener() {
           @Override
           public void onClick(View view) {
@@ -247,7 +254,7 @@ public final class SettingsScreen extends Screen {
           }
         });
     support.addView(ds.divider(c), Widgets.fill());
-    row(support, R.drawable.ic_lock, s(R.string.privacy_title), s(R.string.privacy_body),
+    row(support, R.drawable.ic_lock, s(R.string.privacy_title), s(R.string.privacy_summary),
         new View.OnClickListener() {
           @Override
           public void onClick(View view) {
@@ -255,7 +262,7 @@ public final class SettingsScreen extends Screen {
           }
         });
     support.addView(ds.divider(c), Widgets.fill());
-    versionValue = row(support, R.drawable.ic_badge, s(R.string.about_title),
+    versionValue = valueRow(support, R.drawable.ic_badge, s(R.string.about_title), null,
         s(R.string.version_line, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), null);
     add(root, support);
   }
@@ -277,14 +284,15 @@ public final class SettingsScreen extends Screen {
         BuildConfig.VERSION_CODE));
     if (!Notifier.permissionGranted(c)) {
       notificationRow.line.setVisibility(View.VISIBLE);
-      notificationRow.value.setText(s(R.string.notification_permission_body));
+      notificationRow.value.setText(s(R.string.permission_not_granted));
     } else if (Prefs.notifications(c) && !Notifier.canPost(c)) {
       // Permission granted, but the user turned the app off in system settings.
       notificationRow.line.setVisibility(View.VISIBLE);
-      notificationRow.value.setText(s(R.string.notif_permission_denied));
+      notificationRow.value.setText(s(R.string.permission_blocked));
     } else {
       notificationRow.line.setVisibility(View.GONE);
     }
+    languageValue.value.setText(languageLabel());
   }
 
   // ------------------------------------------------------------------ rows
@@ -297,9 +305,10 @@ public final class SettingsScreen extends Screen {
     return Widgets.card(activity(), ds());
   }
 
-  /** A settings row plus its value view, so a row can be updated or hidden as a whole. */
+  /** A settings row plus its trailing value view, so a row can be updated or hidden as a whole. */
   private static final class Row {
     final LinearLayout line;
+    /** Null for a row that carries no short value; the summary lives inside {@code line}. */
     final TextView value;
 
     Row(LinearLayout line, TextView value) {
@@ -308,23 +317,73 @@ public final class SettingsScreen extends Screen {
     }
   }
 
+  /**
+   * A row that only explains itself. The prose goes under the title, where a reader looks for it,
+   * and the trailing slot holds nothing but a chevron.
+   */
   private Row row(LinearLayout parent, int iconRes, String title, String summary,
+      View.OnClickListener listener) {
+    return buildRow(parent, iconRes, title, summary, null, listener);
+  }
+
+  /**
+   * A row whose trailing slot holds a short current value - a theme name, a time, a date - which
+   * {@link #bind} keeps up to date.
+   *
+   * <p>Long prose must never be passed as {@code value}. v1.3.51 put every row's explanation in the
+   * trailing slot: the title column, which carries the weight, was squeezed to a sliver while the
+   * unweighted trailing text wrapped to three or four lines, so each row grew to several times its
+   * content and the setting's own name was the smallest thing on it.
+   */
+  private Row valueRow(LinearLayout parent, int iconRes, String title, String summary, String value,
+      View.OnClickListener listener) {
+    return buildRow(parent, iconRes, title, summary, value, listener);
+  }
+
+  private Row buildRow(LinearLayout parent, int iconRes, String title, String summary, String value,
       View.OnClickListener listener) {
     Activity c = activity();
     Ds ds = ds();
-    TextView value = ds.text(c, summary == null ? "" : summary, Ds.TEXT_LABEL, ds.textSecondary,
-        false);
-    LinearLayout line = Widgets.settingRow(c, ds, iconRes, title, null, value);
+    TextView valueView = null;
+    View trailing = null;
+    if (value != null) {
+      valueView = ds.text(c, value, Ds.TEXT_LABEL, ds.textSecondary, true);
+      trailing = valueView;
+    }
+    if (listener != null) {
+      ImageView chevron = new ImageView(c);
+      chevron.setImageResource(R.drawable.ic_chevron);
+      chevron.setImageTintList(ColorStateList.valueOf(ds.textMuted));
+      chevron.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+      // Decorative: the row itself carries the title and the value to TalkBack.
+      chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      if (trailing == null) {
+        trailing = chevron;
+      } else {
+        LinearLayout holder = new LinearLayout(c);
+        holder.setOrientation(LinearLayout.HORIZONTAL);
+        holder.setGravity(Gravity.CENTER_VERTICAL);
+        holder.addView(trailing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams chevronParams = new LinearLayout.LayoutParams(ds.dp(18),
+            ds.dp(18));
+        chevronParams.leftMargin = ds.dp(Ds.S2);
+        holder.addView(chevron, chevronParams);
+        trailing = holder;
+      }
+    }
+    LinearLayout line = Widgets.settingRow(c, ds, iconRes, title, summary, trailing);
     line.setMinimumHeight(ds.dp(56));
     if (listener != null) {
       line.setBackground(ds.touch(Ds.RADIUS_CHIP, 0));
       line.setClickable(true);
       line.setFocusable(true);
       line.setOnClickListener(listener);
-      line.setContentDescription(title + ", " + (summary == null ? "" : summary));
+      line.setContentDescription(summary == null || summary.length() == 0 ? title
+          : title + ", " + summary);
     }
     parent.addView(line, Widgets.fill());
-    return new Row(line, value);
+    return new Row(line, valueView);
   }
 
   private void showMessage(String message) {
@@ -341,6 +400,17 @@ public final class SettingsScreen extends Screen {
       case Prefs.THEME_DARK:
       default: return s(R.string.theme_dark);
     }
+  }
+
+  /**
+   * The language row shows each language in its own script on purpose: a user who cannot read the
+   * current one can still find theirs.
+   */
+  private String languageLabel() {
+    String code = Prefs.language(activity());
+    if ("en".equals(code)) return "English";
+    if ("hi".equals(code)) return "\u0939\u093f\u0928\u094d\u0926\u0940";
+    return s(R.string.language_system);
   }
 
   private String accentLabel() {
@@ -390,22 +460,25 @@ public final class SettingsScreen extends Screen {
 
   private String backupLabel() {
     long at = Prefs.lastBackupAt(activity());
-    if (at <= 0L) return s(R.string.export_summary);
+    // Short: this is the row's summary line. Where a backup goes and what it contains is the
+    // footnote at the bottom of the card, written once instead of repeated on every row.
+    if (at <= 0L) return s(R.string.backup_never);
     return TimeFmt.dateFull(activity(), at) + " · " + TimeFmt.clock(activity(), at);
   }
 
+  /** Short state for the row's trailing slot; the explanation is the row's summary line. */
   private String batteryLabel() {
-    if (Build.VERSION.SDK_INT < 23) return s(R.string.battery_manual);
+    if (Build.VERSION.SDK_INT < 23) return s(R.string.permission_not_granted);
     try {
       android.os.PowerManager power =
           (android.os.PowerManager) activity().getSystemService(Activity.POWER_SERVICE);
       if (power != null && power.isIgnoringBatteryOptimizations(activity().getPackageName())) {
-        return s(R.string.battery_granted);
+        return s(R.string.permission_granted);
       }
     } catch (Throwable ignored) {
-      // Fall through to the manual instructions.
+      // A platform without the query keeps offering the row.
     }
-    return s(R.string.battery_summary);
+    return s(R.string.permission_not_granted);
   }
 
   // ------------------------------------------------------------------ pickers
@@ -419,6 +492,28 @@ public final class SettingsScreen extends Screen {
           public void onPick(int value) {
             Prefs.setTheme(activity(), value);
             // A theme change has to re-resolve every colour, so the activity restarts itself.
+            activity().recreate();
+          }
+        });
+  }
+
+  private void chooseLanguage() {
+    final String[] codes = { Lang.SYSTEM, "en", "hi" };
+    String[] options = { s(R.string.language_system), "English",
+        "\u0939\u093f\u0928\u094d\u0926\u0940" };
+    String[] summaries = { s(R.string.language_summary), null, null };
+    String stored = Prefs.language(activity());
+    int current = 0;
+    for (int i = 0; i < codes.length; i++) {
+      if (codes[i].equals(stored)) current = i;
+    }
+    Pickers.choose(activity(), s(R.string.language_title), options, summaries, current,
+        new Pickers.IntListener() {
+          @Override
+          public void onPick(int value) {
+            Prefs.setLanguage(activity(), codes[value]);
+            // Every string on screen has to be re-resolved, so the activity restarts itself exactly
+            // as it already does for a theme change.
             activity().recreate();
           }
         });
@@ -440,7 +535,9 @@ public final class SettingsScreen extends Screen {
     int current = explicit == null ? 0 : (explicit.booleanValue() ? 2 : 1);
     String[] options = { s(R.string.theme_system), s(R.string.time_format_12),
         s(R.string.time_format_24) };
-    String[] summaries = { s(R.string.language_summary), null, null };
+    // Was language_summary, so the 12/24-hour picker explained that "English and Hindi are
+    // bundled" underneath its own System default option.
+    String[] summaries = { s(R.string.time_format_summary), null, null };
     Pickers.choose(activity(), s(R.string.time_format_title), options, summaries, current,
         new Pickers.IntListener() {
           @Override
@@ -595,10 +692,43 @@ public final class SettingsScreen extends Screen {
       host.showMessage(s(R.string.notifications_enabled_summary));
       return;
     }
-    if (Build.VERSION.SDK_INT >= 33) {
+    if (Build.VERSION.SDK_INT >= 33 && !Prefs.notificationAsked(c)) {
+      Prefs.setNotificationAsked(c);
       c.requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" },
           Notifier.PERMISSION_REQUEST);
-    } else {
+      return;
+    }
+    // Android shows the system dialog once or twice and then answers the request with an immediate
+    // denial, so asking again does literally nothing - which is how this row came to look broken.
+    // From here the only way in is the system's own notification settings.
+    showNotificationBlocked();
+  }
+
+  private void showNotificationBlocked() {
+    Sheet.show(activity(), s(R.string.notification_permission_title),
+        ds().text(activity(), s(R.string.notif_permission_denied), Ds.TEXT_LABEL,
+            ds().textSecondary, false),
+        s(R.string.open_settings), new Sheet.Action() {
+          @Override
+          public void run() {
+            openNotificationSettings();
+          }
+        }, s(R.string.cancel), null);
+  }
+
+  private void openNotificationSettings() {
+    Activity c = activity();
+    try {
+      c.startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+          .putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName()));
+      return;
+    } catch (Throwable ignored) {
+      // A trimmed platform: fall back to the app's own details page.
+    }
+    try {
+      c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+          Uri.parse("package:" + c.getPackageName())));
+    } catch (Throwable alsoIgnored) {
       host.showMessage(s(R.string.notif_permission_denied));
     }
   }

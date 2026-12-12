@@ -25,6 +25,7 @@ import com.timeline24.tracker.ui.CustomizeScreen;
 import com.timeline24.tracker.ui.Ds;
 import com.timeline24.tracker.ui.HistoryScreen;
 import com.timeline24.tracker.ui.Host;
+import com.timeline24.tracker.ui.Lang;
 import com.timeline24.tracker.ui.Notifier;
 import com.timeline24.tracker.ui.Onboarding;
 import com.timeline24.tracker.ui.Prefs;
@@ -74,6 +75,15 @@ public class MainActivity extends Activity implements Host {
   private boolean backRegistered;
 
   // ------------------------------------------------------------------ lifecycle
+
+  /**
+   * Wraps the base context in the chosen language before anything is inflated, so every screen,
+   * sheet, picker and notification label resolves from the same catalogue the user picked.
+   */
+  @Override
+  protected void attachBaseContext(android.content.Context newBase) {
+    super.attachBaseContext(Lang.wrap(newBase));
+  }
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {

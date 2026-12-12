@@ -352,4 +352,12 @@
     <string name="support_title">Support</string>
     <string name="language_title">Language</string>
     <string name="language_summary">Follows Android. English and Hindi are bundled.</string>
+    <!-- Settings rows and the in-app language override -->
+    <string name="language_system">System default</string>
+    <string name="time_format_summary">Follows Android\'s regional setting.</string>
+    <string name="backup_never">No backup yet</string>
+    <string name="permission_blocked">Blocked</string>
+    <string name="privacy_summary">No internet permission, no analytics, no accounts.</string>
+    <string name="help_summary">How the day, the budget and recovery work.</string>
+    <string name="open_settings">Open settings</string>
 </resources>

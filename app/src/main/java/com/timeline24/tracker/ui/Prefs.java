@@ -126,6 +126,19 @@ public final class Prefs {
     return c.getResources().getConfiguration().locale;
   }
 
+  /**
+   * The in-app language override: {@link Lang#SYSTEM}, {@code "en"} or {@code "hi"}. Stored as a tag
+   * rather than an index so a third bundled language later needs no migration.
+   */
+  public static String language(Context c) {
+    return prefs(c).getString("language", Lang.SYSTEM);
+  }
+
+  public static void setLanguage(Context c, String code) {
+    prefs(c).edit().putString("language",
+        code == null || code.length() == 0 ? Lang.SYSTEM : code).apply();
+  }
+
   public static TimeZone timeZone() {
     return TimeZone.getDefault();
   }

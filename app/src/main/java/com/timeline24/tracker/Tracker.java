@@ -14,6 +14,7 @@ import android.widget.RemoteViews;
 import com.timeline24.tracker.core.BackupCodec;
 import com.timeline24.tracker.core.Reports;
 import com.timeline24.tracker.core.RoutineEngine;
+import com.timeline24.tracker.ui.Lang;
 import com.timeline24.tracker.ui.Notifier;
 import com.timeline24.tracker.core.RoutineEngine.Data;
 import com.timeline24.tracker.core.RoutineEngine.Operation;
@@ -184,7 +185,7 @@ public final class Tracker {
       Result result = RoutineEngine.settle(data, now, elapsed, boot, TimeZone.getDefault());
       persistLocked(context, data);
       schedule(context, data, now);
-      Notifier.observe(context, data, result);
+      Notifier.observe(Lang.wrap(context), data, result);
       return new SyncOutcome(data.copy(), result, now);
     }
   }
@@ -215,7 +216,7 @@ public final class Tracker {
         if (boot) RoutineEngine.settle(data, now, elapsed, true, TimeZone.getDefault());
         Result selected = RoutineEngine.select(data, taskId, now, elapsed, TimeZone.getDefault());
         persistLocked(context, data); schedule(context, data, now); push(context, data);
-        Notifier.observe(context, data, selected);
+        Notifier.observe(Lang.wrap(context), data, selected);
       } catch (Throwable t) { Log.w(TAG, "task selection failed", t); }
     }
   }
@@ -266,7 +267,7 @@ public final class Tracker {
         Operation operation = change.apply(data, now, elapsed, tz);
         persistLocked(context, data); schedule(context, data, now); push(context, data);
         Result edited = new Result(); edited.visualChanged = true;
-        Notifier.observe(context, data, edited);
+        Notifier.observe(Lang.wrap(context), data, edited);
         return operation;
       } catch (Throwable t) {
         Log.w(TAG, "schedule edit failed", t);
@@ -491,7 +492,8 @@ public final class Tracker {
 
   public static void push(Context context, Data data) {
     try {
-      RemoteViews views = WidgetRenderer.build(context, data, false);
+      // The widget reads string resources, so it follows the in-app language too.
+      RemoteViews views = WidgetRenderer.build(Lang.wrap(context), data, false);
       AppWidgetManager manager = AppWidgetManager.getInstance(context);
       manager.updateAppWidget(new ComponentName(context, MainWidgetProvider.class), views);
       int[] ids = manager.getAppWidgetIds(new ComponentName(context, MainWidgetProvider.class));
