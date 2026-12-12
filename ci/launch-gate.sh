@@ -15,7 +15,29 @@ PKG=com.timeline24.tracker
 ACTIVITY="$PKG/.MainActivity"
 OUT="${OUT:-dist/screenshots}"
 APK="${APK:-dist/24h-activity-tracker.apk}"
-ADB="${ADB:-adb}"
+
+# adb is not on PATH on every runner: the Linux image keeps it under the SDK, and a step that calls
+# a bare `adb` fails silently per call, which reads as "the app is not running" rather than "adb was
+# never found". Resolve it once, and say so if it cannot be.
+resolve_adb() {
+  if [ -n "${ADB:-}" ]; then printf '%s' "$ADB"; return 0; fi
+  if command -v adb > /dev/null 2>&1; then command -v adb; return 0; fi
+  local root
+  for root in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" \
+      "${HOME:-}/Library/Android/sdk" /usr/local/lib/android/sdk "${HOME:-}/Android/Sdk"; do
+    if [ -n "$root" ] && [ -x "$root/platform-tools/adb" ]; then
+      printf '%s' "$root/platform-tools/adb"; return 0
+    fi
+  done
+  printf 'adb'
+}
+
+ADB="$(resolve_adb)"
+if ! command -v "$ADB" > /dev/null 2>&1 && [ ! -x "$ADB" ]; then
+  printf '::error title=launch gate::adb not found (tried PATH, ANDROID_HOME=%s)\n' "${ANDROID_HOME:-unset}"
+  echo "adb not found: refusing to report an app as dead when nothing was ever asked to run" >&2
+  exit 1
+fi
 mkdir -p "$OUT"
 
 # Report through check-run annotations as well as the log: the job log itself is not readable from

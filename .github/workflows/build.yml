@@ -150,6 +150,13 @@ jobs:
           ls -l /dev/kvm || echo "/dev/kvm still absent"
           # The emulator binary links against these even headless with -noaudio.
           sudo apt-get install -y --no-install-recommends libglu1-mesa libpulse0 > /dev/null || true
+          # The runner image does not put the SDK tools on PATH for later steps. ci/emulator-boot.sh
+          # calls adb by absolute path and so boots fine, which hid this from the launch gate and the
+          # capture: every adb call in them silently produced nothing, and the gate reported an app
+          # that was "not running" when it had never been asked to run.
+          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools" >> "$GITHUB_PATH"
+          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/emulator" >> "$GITHUB_PATH"
+          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
       - name: Boot emulator
         id: boot
@@ -194,7 +201,10 @@ jobs:
       - name: Launch gate (no crash while inflating the UI)
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 12
-        run: bash ci/launch-gate.sh
+        run: |
+          mkdir -p dist/ci-logs
+          bash ci/launch-gate.sh 2>&1 | tee dist/ci-logs/launch-gate.txt
+          exit "${PIPESTATUS[0]}"
 
       - name: Capture the UI (screenshots and hierarchy dumps)
         if: steps.boot.outputs.booted == 'yes'

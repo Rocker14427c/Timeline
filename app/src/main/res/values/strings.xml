@@ -262,6 +262,10 @@
     <string name="ob3_body">Rename tasks, pick an icon and colour, split a task into parts with breaks, reorder, save presets or start from a template. Edits only ever move time that has not elapsed yet.</string>
     <string name="ob4_title">Private by design</string>
     <string name="ob4_body">No internet permission, no analytics, no accounts. Your history stays on this device for 14 days, and you can export or import it yourself.</string>
+    <string name="ob5_title">Two optional permissions</string>
+    <string name="ob5_body">Neither is required. The tracker keeps exact time from timestamps either way, and both can be changed later in Settings.</string>
+    <string name="permission_granted">Granted</string>
+    <string name="permission_not_granted">Not granted</string>
     <string name="picker_title">Choose a starting point</string>
     <string name="picker_hint">Templates are ordinary schedules — change anything afterwards without losing time.</string>
     <string name="picker_custom">Start from the original</string>

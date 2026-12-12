@@ -55,6 +55,11 @@ public class MainActivity extends Activity implements Host {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Screen[] screens = new Screen[4];
 
+  /**
+   * Content view: holds the shell and, above it, the first-run tour. A FrameLayout rather than the
+   * shell itself so an overlay can cover the tab bar instead of being laid out underneath it.
+   */
+  private FrameLayout root;
   private LinearLayout shell;
   private FrameLayout screenHost;
   private BottomNav navigation;
@@ -108,6 +113,9 @@ public class MainActivity extends Activity implements Host {
   protected void onResume() {
     super.onResume();
     resumed = true;
+    // Both onboarding permissions are answered outside the app, so the cards have to be re-read
+    // when it comes back to the foreground.
+    if (onboarding != null) onboarding.refreshPermissions();
     refresh();
     handler.removeCallbacks(ticker);
     handler.post(ticker);
@@ -141,7 +149,10 @@ public class MainActivity extends Activity implements Host {
   @Override
   public void onBackPressed() {
     if (onboarding != null) {
-      onboarding.dismiss();
+      // Back steps through the tour; on the first page it leaves the activity without marking the
+      // tour seen, so it is still there on the next launch.
+      if (onboarding.back()) return;
+      super.onBackPressed();
       return;
     }
     if (selectedTab != 0) {
@@ -187,7 +198,11 @@ public class MainActivity extends Activity implements Host {
         return insets;
       }
     });
-    setContentView(shell);
+    root = new FrameLayout(this);
+    root.setBackgroundColor(ds.base);
+    root.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT));
+    setContentView(root);
   }
 
   /**
@@ -414,14 +429,21 @@ public class MainActivity extends Activity implements Host {
         dismissOnboardingView();
       }
     });
-    shell.addView(onboarding.view(), new LinearLayout.LayoutParams(
+    // Above the shell, never inside it: as a third child of the shell's vertical LinearLayout the
+    // tour was laid out below the tab bar, its buttons fell off the display and the screen host
+    // collapsed to zero height, which made a first run impossible to get past.
+    root.addView(onboarding.view(), new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    // The tour is modal. Hiding the shell from accessibility as well as from sight stops TalkBack
+    // from walking into controls that cannot be reached while the tour is up.
+    shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     updateBackHandling();
   }
 
   private void dismissOnboardingView() {
     if (onboarding != null) {
-      shell.removeView(onboarding.view());
+      root.removeView(onboarding.view());
+      shell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
       onboarding = null;
     }
     updateBackHandling();

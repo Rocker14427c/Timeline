@@ -90,8 +90,8 @@ public final class Widgets {
     TextView view = ds.text(c, label, Ds.TEXT_BODY_SMALL, ds.onAccent, true);
     view.setGravity(Gravity.CENTER);
     view.setBackground(ds.touch(Ds.RADIUS_BUTTON, ds.accent));
-    view.setMinHeight(ds.dp(44));
-    view.setMinimumHeight(ds.dp(44));
+    view.setMinHeight(ds.dp(48));
+    view.setMinimumHeight(ds.dp(48));
     int horizontal = ds.dp(Ds.S5);
     view.setPaddingRelative(horizontal, ds.dp(Ds.S3), horizontal, ds.dp(Ds.S3));
     view.setClickable(true);
@@ -103,8 +103,8 @@ public final class Widgets {
     TextView view = ds.text(c, label, Ds.TEXT_BODY_SMALL, color, true);
     view.setGravity(Gravity.CENTER);
     view.setBackground(ds.touch(Ds.RADIUS_BUTTON, Palette.withAlpha(color, ds.light ? 0x22 : 0x2E)));
-    view.setMinHeight(ds.dp(44));
-    view.setMinimumHeight(ds.dp(44));
+    view.setMinHeight(ds.dp(48));
+    view.setMinimumHeight(ds.dp(48));
     int horizontal = ds.dp(Ds.S4);
     view.setPaddingRelative(horizontal, ds.dp(Ds.S3), horizontal, ds.dp(Ds.S3));
     view.setClickable(true);
@@ -116,8 +116,8 @@ public final class Widgets {
     TextView view = ds.text(c, label, Ds.TEXT_BODY_SMALL, ds.textSecondary, true);
     view.setGravity(Gravity.CENTER);
     view.setBackground(ds.touch(Ds.RADIUS_BUTTON, 0));
-    view.setMinHeight(ds.dp(44));
-    view.setMinimumHeight(ds.dp(44));
+    view.setMinHeight(ds.dp(48));
+    view.setMinimumHeight(ds.dp(48));
     int horizontal = ds.dp(Ds.S4);
     view.setPaddingRelative(horizontal, ds.dp(Ds.S3), horizontal, ds.dp(Ds.S3));
     view.setClickable(true);
@@ -271,15 +271,43 @@ public final class Widgets {
       texts.addView(summaryView, fill());
     }
     layout.addView(texts, weight(1f));
-    Switch toggle = new Switch(c);
+    final Switch toggle = new Switch(c);
     toggle.setChecked(checked);
     toggle.setOnCheckedChangeListener(listener);
     toggle.setThumbTintList(ColorStateList.valueOf(checked ? ds.accent : ds.textMuted));
     toggle.setTrackTintList(ColorStateList.valueOf(checked
         ? Palette.withAlpha(ds.accent, 0x55) : ds.track));
-    toggle.setContentDescription(title);
+    // The switch is the indicator, the row is the target. A Switch measures about 52x32dp, which is
+    // under the 48dp minimum, and it is the only thing a thumb can hit if the row is inert; a row
+    // that takes the tap anywhere along its 56dp height is both easier to hit and what every other
+    // settings row in the app does.
+    toggle.setClickable(false);
+    toggle.setFocusable(false);
+    toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     layout.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
         ViewGroup.LayoutParams.WRAP_CONTENT));
+    layout.setClickable(true);
+    layout.setFocusable(true);
+    layout.setContentDescription(title);
+    layout.setOnClickListener(new View.OnClickListener() {
+      @Override
+      public void onClick(View view) {
+        // One path to the listener: the row flips the switch, the switch fires it.
+        toggle.setChecked(!toggle.isChecked());
+      }
+    });
+    // TalkBack gets the switch role and its state from the row, since the switch itself is now
+    // invisible to accessibility.
+    layout.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+      @Override
+      public void onInitializeAccessibilityNodeInfo(View host,
+          android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(host, info);
+        info.setClassName("android.widget.Switch");
+        info.setCheckable(true);
+        info.setChecked(toggle.isChecked());
+      }
+    });
     return layout;
   }
 

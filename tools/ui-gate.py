@@ -22,7 +22,9 @@ Rules (each one is a failure, not a warning):
                     This is the rule that catches an off-screen primary button.
   system-bar        a clickable node that overlaps the status bar or navigation bar frame. Edge to
                     edge drawing is fine; edge to edge *controls* are not, because the system owns
-                    that strip.
+                    that strip. A node spanning the whole display is a backdrop rather than a
+                    control and is exempt: a modal overlay has to cover the bars, and every control
+                    inside it is checked on its own pass.
   touch-target      a clickable node smaller than MIN_TOUCH_DP in either dimension. 48dp is the
                     platform's own minimum, and it is what makes a row usable with a thumb.
   zero-size         a clickable node with no area at all, which usually means it was laid out
@@ -151,9 +153,16 @@ def check_dump(meta, screen, xml_text):
                                     % (node.get("bounds"), width, height, ", ".join(outside))))
             continue
 
+        # A node covering the whole display is a backdrop, not a control: an edge-to-edge window or
+        # a modal overlay has to span the bars, and it swallows touches rather than acting on them.
+        # What matters is where the controls inside it land, and each of those is checked on its own
+        # pass through this loop. Without the exemption every correct overlay fails the rule for
+        # existing.
+        backdrop = left <= 0 and top <= 0 and right >= width and bottom >= height
+
         for name, bar in (("status bar", status), ("navigation bar", nav)):
             bar_h = bar[3] - bar[1] if bar[3] > bar[1] else 0
-            if bar_h <= 0:
+            if bar_h <= 0 or backdrop:
                 continue
             overlap_top = max(top, bar[1])
             overlap_bottom = min(bottom, bar[3])
@@ -378,8 +387,34 @@ FIXTURES["clean-screen"] = (
 # The settings fixture violates the touch-target rule through its Switch (44x20dp). The squeezed
 # title column and the tall row are typographic rather than geometric, so they are caught by the
 # static rule in tools/check-ui-layout.py instead: a long string resource in a trailing slot.
+# The fixed onboarding: a full-screen modal overlay that swallows touches has to span the system
+# bars, so the backdrop itself is exempt - but a control inside it that lands under the navigation
+# bar is still a finding. This fixture is what keeps that exemption from blinding the rule.
+FIXTURES["overlay-backdrop"] = (
+    {
+        "name": "411x914-f1.0-dark",
+        "px": [1080, 2340],
+        "dpi": 440,
+        "fontScale": 1.0,
+        "statusBar": [0, 0, 1080, 80],
+        "navBar": [0, 2274, 1080, 2340],
+    },
+    "onboarding",
+    """<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" bounds="[0,0][1080,2340]" clickable="true">
+    <node class="android.widget.ScrollView" bounds="[0,80][1080,1980]" clickable="false"/>
+    <node class="android.widget.TextView" text="Get started" bounds="[48,2000][1032,2180]"
+          clickable="true"/>
+    <node class="android.widget.TextView" text="Skip" bounds="[48,2200][1032,2332]"
+          clickable="true"/>
+  </node>
+</hierarchy>""",
+)
+
 EXPECTED = {
     "onboarding-offscreen": {"outside-display": 2, "system-bar": 1},
+    "overlay-backdrop": {"system-bar": 1},
     "settings-squeezed-row": {"touch-target": 1},
     "clean-screen": {},
 }
@@ -413,7 +448,13 @@ def self_test():
         for failure in failures:
             print("  - %s" % failure)
         return 1
-    print("\nself-test passed: the rules flag the shipped B1 and B2 layouts and pass a clean one")
+    # The backdrop exemption must not swallow a control that sits under the navigation bar.
+    meta, screen, xml_text = FIXTURES["overlay-backdrop"]
+    labels = [f.label({}) for f in check_dump(meta, screen, xml_text)]
+    if not any("Skip" in label for label in labels):
+        failures.append("the backdrop fixture did not flag the Skip button under the nav bar")
+    print("\nself-test passed: the rules flag the shipped B1 and B2 layouts, keep a full-screen "
+          "backdrop exempt without blinding the bar rule, and pass a clean screen")
     return 0
 
 
