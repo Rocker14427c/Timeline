@@ -193,10 +193,10 @@ jobs:
           BOOT_TIMEOUT: "720"
         run: |
           set +e
-          mkdir -p dist
+          mkdir -p dist/ci-logs/linux
           # Tee, because the job log itself is not readable from the authoring environment; the
           # copy on disk is what the diagnostics step can commit.
-          bash ci/emulator-boot.sh 2>&1 | tee dist/boot.txt
+          bash ci/emulator-boot.sh 2>&1 | tee dist/ci-logs/linux/boot.txt
           code=${PIPESTATUS[0]}
           case "$code" in
             0) echo "booted=yes" >> "$GITHUB_OUTPUT" ;;
@@ -228,28 +228,28 @@ jobs:
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 12
         run: |
-          mkdir -p dist/ci-logs
-          bash ci/launch-gate.sh 2>&1 | tee dist/ci-logs/launch-gate.txt
+          mkdir -p dist/ci-logs/linux
+          bash ci/launch-gate.sh 2>&1 | tee dist/ci-logs/linux/launch-gate.txt
           exit "${PIPESTATUS[0]}"
 
       - name: Capture the UI (screenshots and hierarchy dumps)
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 25
         run: |
-          mkdir -p dist/ci-logs
+          mkdir -p dist/ci-logs/linux
           # Tee: the job log cannot be read back from where this project is authored, so the
           # capture's own account of what it reached has to land on disk to be committed.
-          bash ci/ui-capture.sh 2>&1 | tee dist/ci-logs/capture.txt
+          bash ci/ui-capture.sh 2>&1 | tee dist/ci-logs/linux/capture.txt
           exit "${PIPESTATUS[0]}"
 
       - name: Layout gate
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 5
         run: |
-          mkdir -p dist/ci-logs
-          python3 tools/ui-gate.py dist/ui --report dist/ci-logs/layout-gate.md --annotations
+          mkdir -p dist/ci-logs/linux
+          python3 tools/ui-gate.py dist/ui --report dist/ci-logs/linux/layout-gate.md --annotations
           rc=$?
-          cp -f dist/ci-logs/layout-gate.md dist/ui/layout-gate.md 2>/dev/null || true
+          cp -f dist/ci-logs/linux/layout-gate.md dist/ui/layout-gate.md 2>/dev/null || true
           exit $rc
 
       - name: End-to-end verification (emulator)
@@ -276,24 +276,26 @@ jobs:
           # dirty tree - which is why an earlier failure here reported success and committed
           # nothing at all.
           git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
-          mkdir -p dist/ci-logs
-          [ -f emulator.log ] && cp emulator.log dist/ci-logs/
-          [ -f dist/boot.txt ] && cp dist/boot.txt dist/ci-logs/
+          mkdir -p dist/ci-logs/linux
+          [ -f emulator.log ] && cp emulator.log dist/ci-logs/linux/
+          [ -f dist/boot.txt ] && cp dist/boot.txt dist/ci-logs/linux/
           # Device-side evidence when a device was there: the crash buffer and the tail of logcat
           # say whether the app ran at all, which no host-side log can.
           for f in dist/screenshots/crash-buffer.txt dist/screenshots/logcat.txt; do
-            [ -f "$f" ] && cp "$f" "dist/ci-logs/$(basename "$f")"
+            [ -f "$f" ] && cp "$f" "dist/ci-logs/linux/$(basename "$f")"
           done
           # Text evidence only. Screenshots and hierarchy dumps are workflow artifacts: the brief
           # keeps binaries and bulk captures out of the branch.
           find dist/ui -maxdepth 2 \( -name 'layout-gate.md' -o -name 'meta.json' -o -name '*.err' \) 2>/dev/null \
-            | while read -r f; do cp "$f" "dist/ci-logs/$(echo "$f" | tr '/' '_')"; done
-          git add -f dist/ci-logs
+            | while read -r f; do cp "$f" "dist/ci-logs/linux/$(echo "$f" | tr '/' '_')"; done
+          # Only this lane's own directory: staging dist/ci-logs wholesale is how the macOS lane
+          # once committed the deletion of every file this lane had just pushed.
+          git add -f dist/ci-logs/linux
           if git diff --cached --quiet; then
             echo "no diagnostics to commit"
             exit 0
           fi
-          git commit -m "[skip ci] ui evidence and diagnostics"
+          git commit -m "[skip ci] linux ui evidence and diagnostics"
           ok=0
           for i in 1 2 3 4 5 6 7 8; do
             if git -c rebase.autoStash=true pull --rebase origin "$GITHUB_REF_NAME" &&
@@ -488,7 +490,8 @@ jobs:
           cp -f dist/screenshots/emulator.log dist/ci-logs/macos/ 2>/dev/null
           [ -f emulator.log ] && cp -f emulator.log dist/ci-logs/macos/emulator.log
           [ -f dist/boot.txt ] && cp -f dist/boot.txt dist/ci-logs/macos/boot.txt
-          git add -f dist/ci-logs
+          # Only this lane's own directory, for the same reason the Linux lane stages its own.
+          git add -f dist/ci-logs/macos
           if git diff --cached --quiet; then echo "no diagnostics to commit"; exit 0; fi
           git commit -m "[skip ci] macOS emulator lane diagnostics"
           for i in 1 2 3 4 5; do

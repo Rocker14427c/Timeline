@@ -111,7 +111,7 @@ public final class TodayScreen extends Screen {
     });
     LinearLayout noteRow = Widgets.row(c, ds);
     noteRow.addView(noteText, Widgets.weight(1f));
-    noteRow.addView(noteClose, new LinearLayout.LayoutParams(ds.dp(40), ds.dp(40)));
+    noteRow.addView(noteClose, new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
     recoveredNote.addView(noteRow, Widgets.fill());
     recoveredNote.setVisibility(View.GONE);
     LinearLayout.LayoutParams noteParams = Widgets.fill();
@@ -587,7 +587,7 @@ public final class TodayScreen extends Screen {
 
       final ImageView handle = Widgets.iconButton(c, ds, R.drawable.ic_drag, ds.textMuted,
           s(R.string.cd_drag_handle));
-      handle.setLayoutParams(new LinearLayout.LayoutParams(ds.dp(40), ds.dp(48)));
+      handle.setLayoutParams(new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
       row.root.addView(handle);
 
       row.iconHost = Widgets.iconCircle(c, ds, Icons.task(task.icon), Palette.colorOf(task), 40f);

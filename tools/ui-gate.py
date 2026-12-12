@@ -517,17 +517,31 @@ def main(argv):
         print("  %s: %s %s" % (finding.config, finding.screen, finding.message))
     if "--annotations" in options:
         # Check-run annotations are the one CI channel readable from where this project is authored:
-        # job logs and artifacts both live on hosts that refuse the connection.
-        for finding in findings[:40]:
-            text = "%s / %s / %s: %s" % (finding.config, finding.screen, finding.rule,
-                                         finding.message)
-            print("::error title=layout gate::%s" % text.replace("%", "%25"))
-        if len(findings) > 40:
-            print("::error title=layout gate::%d further violation(s) are in the report"
-                  % (len(findings) - 40))
+        # job logs and artifacts both live on hosts that refuse the connection. One annotation
+        # carries the whole report rather than one per finding, because the API returns at most ten
+        # per level - which silently hid every configuration after the first.
         if not findings:
-            print("::notice title=layout gate::%d dump(s) across %d configuration(s), "
-                  "no violations" % (dumps, len(configs)))
+            print("::notice title=layout gate::%d dump(s) across %d configuration(s), no violations"
+                  % (dumps, len(configs)))
+        else:
+            counts = {}
+            for finding in findings:
+                key = (finding.config, finding.screen, finding.rule)
+                counts[key] = counts.get(key, 0) + 1
+            lines = ["%d violation(s) across %d dump(s):" % (len(findings), dumps)]
+            for key in sorted(counts):
+                lines.append("  %s / %s / %s: %d" % (key[0], key[1], key[2], counts[key]))
+            lines.append("")
+            for finding in findings[:60]:
+                lines.append("%s %s %s: %s" % (finding.config, finding.screen, finding.rule,
+                                               finding.message))
+            if len(findings) > 60:
+                lines.append("... %d more in the report" % (len(findings) - 60))
+            text = "\n".join(lines)[:3800]
+            # %0A is the documented escape for a newline in a workflow command, so the annotation
+            # arrives as one readable block instead of being cut at the first line break.
+            print("::error title=layout gate::%s"
+                  % text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))
     if report_path:
         write_report(findings, dumps, report_path, len(configs))
         print("report written to %s" % report_path)

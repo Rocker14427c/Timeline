@@ -225,7 +225,7 @@ public final class CustomizeScreen extends Screen {
 
       ImageView handle = Widgets.iconButton(c, ds, R.drawable.ic_drag, ds.textMuted,
           s(R.string.cd_drag_handle));
-      row.addView(handle, new LinearLayout.LayoutParams(ds.dp(36), ds.dp(48)));
+      row.addView(handle, new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
 
       LinearLayout icon = Widgets.iconCircle(c, ds, Icons.task(task.icon), Palette.colorOf(task),
           38f);
@@ -241,20 +241,21 @@ public final class CustomizeScreen extends Screen {
           Widgets.fill());
       row.addView(texts, Widgets.weight(1f));
 
-      row.addView(arrow(task.id, R.drawable.ic_up, R.string.cd_move_up, -1, position == 0),
-          new LinearLayout.LayoutParams(ds.dp(40), ds.dp(48)));
-      row.addView(arrow(task.id, R.drawable.ic_down, R.string.cd_move_down, +1, last),
-          new LinearLayout.LayoutParams(ds.dp(40), ds.dp(48)));
-
+      // Two arrow buttons used to sit here as well, which made six controls on one row: at
+      // 320dp the fixed widths left the task's own name about 58dp, and every one of them was
+      // under the 48dp minimum because the layout params said so. Reordering keeps both of its
+      // paths - the drag handle for a thumb and Move up / Move down in this sheet for TalkBack -
+      // and the row is left with room for the thing it is actually about.
+      final boolean isFirst = position == 0;
       ImageView more = Widgets.iconButton(c, ds, R.drawable.ic_tune, ds.textSecondary,
           s(R.string.cd_more_actions, task.name));
       more.setOnClickListener(new View.OnClickListener() {
         @Override
         public void onClick(View view) {
-          showRowActions(task.id, isOther);
+          showRowActions(task.id, isOther, isFirst, last);
         }
       });
-      row.addView(more, new LinearLayout.LayoutParams(ds.dp(44), ds.dp(48)));
+      row.addView(more, new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
 
       row.setContentDescription(task.name + ", " + rowMeta(data, task, isOther));
       row.setOnClickListener(new View.OnClickListener() {
@@ -289,24 +290,6 @@ public final class CustomizeScreen extends Screen {
       out.append(" · ").append(s(R.string.available_minutes, available));
     }
     return out.toString();
-  }
-
-  private ImageView arrow(final String taskId, int iconRes, int labelRes, final int direction,
-      boolean disabled) {
-    ImageView view = Widgets.iconButton(activity(), ds(), iconRes, ds().textSecondary,
-        s(labelRes));
-    view.setEnabled(!disabled);
-    view.setAlpha(disabled ? 0.3f : 1f);
-    view.setOnClickListener(new View.OnClickListener() {
-      @Override
-      public void onClick(View view) {
-        host.haptic(view);
-        Operation operation = Tracker.reorderTask(activity(), taskId, direction);
-        host.showOperation(operation);
-        if (operation.ok) host.refresh();
-      }
-    });
-    return view;
   }
 
   private void move(String taskId, int from, int to) {
@@ -361,7 +344,7 @@ public final class CustomizeScreen extends Screen {
           showPresetRename(preset.name);
         }
       });
-      row.addView(rename, new LinearLayout.LayoutParams(ds.dp(44), ds.dp(44)));
+      row.addView(rename, new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
 
       ImageView delete = Widgets.iconButton(c, ds, R.drawable.ic_delete, ds.negative,
           s(R.string.delete) + " " + preset.name);
@@ -373,7 +356,7 @@ public final class CustomizeScreen extends Screen {
           if (operation.ok) host.refresh();
         }
       });
-      row.addView(delete, new LinearLayout.LayoutParams(ds.dp(44), ds.dp(44)));
+      row.addView(delete, new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
 
       presetHost.addView(row, Widgets.fill());
     }
@@ -795,7 +778,7 @@ public final class CustomizeScreen extends Screen {
             repaint();
           }
         });
-        line.addView(remove, new LinearLayout.LayoutParams(ds.dp(44), ds.dp(48)));
+        line.addView(remove, new LinearLayout.LayoutParams(ds.dp(48), ds.dp(48)));
         LinearLayout.LayoutParams lineParams = Widgets.fill();
         lineParams.bottomMargin = ds.dp(Ds.S2);
         host.addView(line, lineParams);
@@ -1023,11 +1006,25 @@ public final class CustomizeScreen extends Screen {
         }, s(R.string.cancel), null);
   }
 
-  private void showRowActions(final String taskId, final boolean isOther) {
+  /**
+   * The row's overflow sheet. Reordering is offered here as well as through the drag handle, and the
+   * direction that cannot apply - up on the first row, down on the last - is left out rather than
+   * shown disabled, so the sheet never offers something that will refuse.
+   */
+  private void showRowActions(final String taskId, final boolean isOther, boolean isFirst,
+      boolean isLast) {
     ArrayList<String> options = new ArrayList<String>();
     final ArrayList<Integer> actions = new ArrayList<Integer>();
     options.add(s(R.string.action_edit));
     actions.add(Integer.valueOf(1));
+    if (!isFirst) {
+      options.add(s(R.string.action_move_up));
+      actions.add(Integer.valueOf(5));
+    }
+    if (!isLast) {
+      options.add(s(R.string.action_move_down));
+      actions.add(Integer.valueOf(6));
+    }
     if (!isOther) {
       options.add(s(R.string.action_split));
       actions.add(Integer.valueOf(2));
@@ -1044,9 +1041,18 @@ public final class CustomizeScreen extends Screen {
             if (action == 1) showEditor(taskId);
             else if (action == 2) showSplitEditor(taskId);
             else if (action == 3) showDuplicate(taskId);
-            else showDelete(taskId);
+            else if (action == 4) showDelete(taskId);
+            else reorder(taskId, action == 5 ? -1 : 1);
           }
         });
+  }
+
+  /** One step of the same engine-mediated reorder the arrows used to perform. */
+  private void reorder(String taskId, int direction) {
+    host.haptic(null);
+    Operation operation = Tracker.reorderTask(activity(), taskId, direction);
+    host.showOperation(operation);
+    if (operation.ok) host.refresh();
   }
 
   // ------------------------------------------------------------------ presets

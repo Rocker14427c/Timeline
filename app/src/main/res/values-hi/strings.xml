@@ -86,6 +86,8 @@
     <string name="recover_unavailable">रिकवरी सिर्फ़ चल रहे अधूरे दिन में उपलब्ध है।</string>
     <string name="quick_actions">त्वरित विकल्प</string>
     <string name="action_switch">इस काम पर बदलें</string>
+    <string name="action_move_up">ऊपर ले जाएँ</string>
+    <string name="action_move_down">नीचे ले जाएँ</string>
     <string name="action_edit">बदलें</string>
     <string name="action_split">भाग करें</string>
     <string name="action_duplicate">नक़ल बनाएँ</string>

@@ -94,6 +94,8 @@
     <string name="recover_unavailable">Recovery is available only during an unfinished tracked day.</string>
     <string name="quick_actions">Quick actions</string>
     <string name="action_switch">Switch to this task</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
     <string name="action_edit">Edit</string>
     <string name="action_split">Split</string>
     <string name="action_duplicate">Duplicate</string>
