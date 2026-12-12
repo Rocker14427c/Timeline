@@ -23,6 +23,32 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # None of these need a device, a JDK or the network, so they run first and fail fast: the
+      # reference checkers catch a resource that does not exist in both catalogues, the gate's
+      # self-test proves the layout rules still recognise the shipped bugs, and the static layout
+      # rules catch the typographic half of a row bug that no hierarchy dump can show.
+      - name: Static checks (no device)
+        timeout-minutes: 6
+        run: |
+          set -e
+          python3 tools/check-api.py
+          python3 tools/check-ui-refs.py
+          python3 tools/ui-gate.py --self-test
+          python3 tools/check-ui-layout.py
+
+          # The rules are only meaningful if they still describe the bug, so run them over the
+          # shipped v1.3.51 tree as well and require the two results to differ. A missing baseline
+          # is reported rather than failed: it is history, not this commit.
+          baseline="$RUNNER_TEMP/baseline-v1.3.51"
+          if git fetch --depth 1 origin Usable-many-bugs-v1.3.51 2>/dev/null; then
+            mkdir -p "$baseline"
+            git archive FETCH_HEAD app/src/main | tar -x -C "$baseline"
+            python3 tools/check-ui-layout.py --against "$baseline" || \
+              printf '::error title=layout rules::the rules no longer flag the shipped v1.3.51 layout bugs, or the current tree has errors\n'
+          else
+            printf '::notice title=layout rules::the v1.3.51 baseline was not fetchable, so the rules were only run over this tree\n'
+          fi
+
       - name: Engine tests (pure JVM)
         run: bash run-tests.sh
 

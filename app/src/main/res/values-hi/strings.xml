@@ -319,7 +319,7 @@
     <string name="cd_drag_handle">क्रम बदलने के लिए खींचें</string>
     <string name="import_preview_title">यह बैकअप बहाल करें?</string>
     <string name="import_preview_body">संस्करण %1$s · निर्यात %2$s · %3$d दिन का इतिहास · समय क्षेत्र %4$s।</string>
-    <string name="import_warning">बहाल करने से वर्तमान कार्यक्रम, आज की प्रगति, प्रीसेट और इतिहास बदल जाएँगे। उन्हें रखना हो तो पहले बैकअप निर्यात करें।</string>
+    <string name="import_warning">रिस्टोर करने पर आपका शेड्यूल, आज की प्रगति, प्रीसेट और इतिहास बदल जाएँगे। पहले बैकअप निर्यात करें।</string>
     <string name="notif_permission_denied">इस ऐप के लिए सूचनाएँ बंद हैं। बदलाव की चेतावनी पाने के लिए Android सेटिंग्स में इन्हें चालू करें।</string>
     <string name="export_chooser_title">बैकअप इससे सहेजें</string>
     <string name="import_chooser_title">बैकअप चुनें</string>
@@ -345,4 +345,5 @@
     <string name="privacy_summary">कोई इंटरनेट अनुमति नहीं, कोई एनालिटिक्स नहीं, कोई खाता नहीं।</string>
     <string name="help_summary">दिन, बजट और रिकवरी कैसे काम करते हैं।</string>
     <string name="open_settings">सेटिंग्स खोलें</string>
+    <string name="notification_permission_row">वैकल्पिक। काम पूरा होने पर अलर्ट, और दिन खत्म होने के बाद एक सारांश।</string>
 </resources>

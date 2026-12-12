@@ -238,7 +238,7 @@ public final class SettingsScreen extends Screen {
         });
     support.addView(ds.divider(c), Widgets.fill());
     notificationRow = valueRow(support, R.drawable.ic_bell,
-        s(R.string.notification_permission_title), s(R.string.notification_permission_body),
+        s(R.string.notification_permission_title), s(R.string.notification_permission_row),
         s(R.string.permission_not_granted), new View.OnClickListener() {
           @Override
           public void onClick(View view) {

@@ -334,7 +334,7 @@
     <string name="cd_drag_handle">Drag to reorder</string>
     <string name="import_preview_title">Restore this backup?</string>
     <string name="import_preview_body">Version %1$s · exported %2$s · %3$d days of history · time zone %4$s.</string>
-    <string name="import_warning">Restoring replaces the current schedule, today\'s progress, presets and history. Export a backup first if you want to keep them.</string>
+    <string name="import_warning">Restoring replaces your schedule, today\'s progress, presets and history. Export a backup first.</string>
     <string name="notif_permission_denied">Notifications are blocked for this app. Enable them in Android settings to get transition alerts.</string>
     <string name="export_chooser_title">Save backup with</string>
     <string name="import_chooser_title">Choose a backup</string>
@@ -360,4 +360,5 @@
     <string name="privacy_summary">No internet permission, no analytics, no accounts.</string>
     <string name="help_summary">How the day, the budget and recovery work.</string>
     <string name="open_settings">Open settings</string>
+    <string name="notification_permission_row">Optional. Alerts when a task fills, and one recap after the day closes.</string>
 </resources>
