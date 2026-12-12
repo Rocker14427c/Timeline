@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher long-press shortcuts. Each one opens a specific destination through the same
+     singleTop activity, so state is never duplicated and the back stack stays predictable. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:shortcutId="today"
+        android:enabled="true"
+        android:icon="@drawable/ic_home"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.timeline24.tracker"
+            android:targetClass="com.timeline24.tracker.MainActivity">
+            <extra android:name="tab" android:value="0" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="customize"
+        android:enabled="true"
+        android:icon="@drawable/ic_tune"
+        android:shortcutShortLabel="@string/shortcut_customize_short"
+        android:shortcutLongLabel="@string/shortcut_customize_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.timeline24.tracker"
+            android:targetClass="com.timeline24.tracker.MainActivity">
+            <extra android:name="tab" android:value="1" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="history"
+        android:enabled="true"
+        android:icon="@drawable/ic_chart"
+        android:shortcutShortLabel="@string/shortcut_history_short"
+        android:shortcutLongLabel="@string/shortcut_history_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.timeline24.tracker"
+            android:targetClass="com.timeline24.tracker.MainActivity">
+            <extra android:name="tab" android:value="2" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="backup"
+        android:enabled="true"
+        android:icon="@drawable/ic_export"
+        android:shortcutShortLabel="@string/shortcut_backup_short"
+        android:shortcutLongLabel="@string/shortcut_backup_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.timeline24.tracker"
+            android:targetClass="com.timeline24.tracker.MainActivity">
+            <extra android:name="tab" android:value="3" />
+            <extra android:name="action" android:value="export" />
+        </intent>
+    </shortcut>
+</shortcuts>

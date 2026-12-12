@@ -1,11 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  App themes. Dark is the shipped default; Light and AMOLED are user-selectable and "System"
+  follows Configuration.uiMode at launch (resolved in ui/ThemeManager.java). The window
+  background matches the theme base so neither the splash nor onboarding ever flashes white.
+-->
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg_base</item>
-        <item name="android:statusBarColor">@color/bg_base</item>
-        <item name="android:navigationBarColor">@color/bg_base</item>
+        <item name="android:windowBackground">@color/dark_base</item>
+        <item name="android:statusBarColor">@color/dark_base</item>
+        <item name="android:navigationBarColor">@color/dark_base</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorAccent">@color/walk</item>
-        <item name="android:colorPrimary">@color/bg_base</item>
-        <item name="android:colorPrimaryDark">@color/bg_base</item>
+        <item name="android:colorPrimary">@color/dark_raised</item>
+        <item name="android:colorPrimaryDark">@color/dark_base</item>
+        <item name="android:colorControlHighlight">#22FFFFFF</item>
+        <item name="tsBase">@color/dark_base</item>
+        <item name="tsCard">@color/dark_card</item>
+        <item name="tsRaised">@color/dark_raised</item>
+        <item name="tsOutline">@color/dark_outline</item>
+        <item name="tsTrack">@color/dark_track</item>
+        <item name="tsTextPrimary">@color/dark_text_primary</item>
+        <item name="tsTextSecondary">@color/dark_text_secondary</item>
+        <item name="tsTextMuted">@color/dark_text_muted</item>
+        <item name="tsAccent">@color/walk</item>
+        <item name="tsOnAccent">@color/dark_base</item>
+        <item name="tsPositive">@color/positive</item>
+        <item name="tsNegative">@color/negative</item>
+        <item name="tsScrim">@color/scrim</item>
+        <item name="tsWidgetRow">@color/widget_dark_row</item>
+    </style>
+
+    <style name="AppTheme.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/light_base</item>
+        <item name="android:statusBarColor">@color/light_base</item>
+        <item name="android:navigationBarColor">@color/light_base</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/study</item>
+        <item name="android:colorPrimary">@color/light_raised</item>
+        <item name="android:colorPrimaryDark">@color/light_base</item>
+        <item name="android:colorControlHighlight">#14000000</item>
+        <item name="tsBase">@color/light_base</item>
+        <item name="tsCard">@color/light_card</item>
+        <item name="tsRaised">@color/light_raised</item>
+        <item name="tsOutline">@color/light_outline</item>
+        <item name="tsTrack">@color/light_track</item>
+        <item name="tsTextPrimary">@color/light_text_primary</item>
+        <item name="tsTextSecondary">@color/light_text_secondary</item>
+        <item name="tsTextMuted">@color/light_text_muted</item>
+        <item name="tsAccent">@color/study</item>
+        <item name="tsOnAccent">@color/light_card</item>
+        <item name="tsPositive">@color/positive</item>
+        <item name="tsNegative">@color/negative</item>
+        <item name="tsScrim">@color/scrim_light</item>
+        <item name="tsWidgetRow">@color/widget_light_row</item>
+    </style>
+
+    <style name="AppTheme.Amoled" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/amoled_base</item>
+        <item name="android:statusBarColor">@color/amoled_base</item>
+        <item name="android:navigationBarColor">@color/amoled_base</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">@color/walk</item>
+        <item name="android:colorPrimary">@color/amoled_raised</item>
+        <item name="android:colorPrimaryDark">@color/amoled_base</item>
+        <item name="android:colorControlHighlight">#26FFFFFF</item>
+        <item name="tsBase">@color/amoled_base</item>
+        <item name="tsCard">@color/amoled_card</item>
+        <item name="tsRaised">@color/amoled_raised</item>
+        <item name="tsOutline">@color/amoled_outline</item>
+        <item name="tsTrack">@color/amoled_track</item>
+        <item name="tsTextPrimary">@color/dark_text_primary</item>
+        <item name="tsTextSecondary">@color/dark_text_secondary</item>
+        <item name="tsTextMuted">@color/dark_text_muted</item>
+        <item name="tsAccent">@color/walk</item>
+        <item name="tsOnAccent">@color/amoled_base</item>
+        <item name="tsPositive">@color/positive</item>
+        <item name="tsNegative">@color/negative</item>
+        <item name="tsScrim">@color/scrim</item>
+        <item name="tsWidgetRow">@color/amoled_raised</item>
+    </style>
+
+    <!-- Bottom sheets: full-width, bottom-anchored, transparent window chrome. -->
+    <style name="SheetDialog" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/SheetAnimation</item>
+    </style>
+
+    <style name="SheetDialog.Light" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/SheetAnimation</item>
+    </style>
+
+    <style name="SheetAnimation" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
+    </style>
+
+    <!-- 200-300ms standard-decelerate transitions for tab content. -->
+    <style name="TabAnimation" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/tab_in</item>
+        <item name="android:windowExitAnimation">@anim/tab_out</item>
     </style>
 </resources>

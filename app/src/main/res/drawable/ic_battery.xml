@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Battery cell with a charge level. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.6 6.6h12.6a2.2 2.2 0 0 1 2.2 2.2v6.4a2.2 2.2 0 0 1 -2.2 2.2h-12.6a2.2 2.2 0 0 1 -2.2 -2.2v-6.4a2.2 2.2 0 0 1 2.2 -2.2ZM5.3 8.3h11.2a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1 -1.2 1.2h-11.2a1.2 1.2 0 0 1 -1.2 -1.2v-5a1.2 1.2 0 0 1 1.2 -1.2Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.9 9.1h5.4a1 1 0 0 1 1 1v3.8a1 1 0 0 1 -1 1h-5.4a1 1 0 0 1 -1 -1v-3.8a1 1 0 0 1 1 -1Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21.5 9.8h0a1.1 1.1 0 0 1 1.1 1.1v2.2a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.2a1.1 1.1 0 0 1 1.1 -1.1Z" />
+</vector>

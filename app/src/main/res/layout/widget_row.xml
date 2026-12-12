@@ -32,6 +32,7 @@
             android:clipToPadding="false">
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/glow"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
@@ -40,6 +41,7 @@
                 android:visibility="gone" />
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/icbg"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
@@ -47,6 +49,7 @@
                 android:background="@drawable/icbg_walk" />
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/ico"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
@@ -55,6 +58,7 @@
                 android:src="@drawable/ic_walk" />
 
             <ImageView
+                android:importantForAccessibility="no"
                 android:id="@+id/badge"
                 android:layout_width="12dp"
                 android:layout_height="12dp"
@@ -82,7 +86,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Walk"
-                    android:textSize="11dp"
+                    android:textSize="11sp"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
@@ -91,7 +95,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
                     android:text="@string/status_active"
-                    android:textSize="7dp"
+                    android:textSize="7sp"
                     android:letterSpacing="0.08"
                     android:paddingStart="4dp"
                     android:paddingEnd="4dp"
@@ -161,10 +165,10 @@
             <TextView
                 android:id="@+id/split_progress"
                 android:layout_width="match_parent"
-                android:layout_height="10dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="━━━━|━━━━|━━━━"
-                android:textSize="7dp"
+                android:textSize="7sp"
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
                 android:letterSpacing="0.02"
@@ -183,7 +187,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0m / 30m"
-                android:textSize="10dp"
+                android:textSize="10sp"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium" />
@@ -194,7 +198,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:text="30m remaining"
-                android:textSize="9dp"
+                android:textSize="9sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Music: note with stem. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M9 4l11-2v12.3a4 4 0 1 1-2-3.5V6.2l-9 1.6V17.3a4 4 0 1 1-2-3.5V4z" />
+</vector>

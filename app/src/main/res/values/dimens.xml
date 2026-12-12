@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4dp spacing grid, shape scale, touch targets and the type scale (always sp). -->
+<resources>
+    <!-- spacing -->
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">20dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="space_8">32dp</dimen>
+    <dimen name="space_10">40dp</dimen>
+    <dimen name="screen_margin">16dp</dimen>
+
+    <!-- shape -->
+    <dimen name="radius_card">18dp</dimen>
+    <dimen name="radius_hero">20dp</dimen>
+    <dimen name="radius_button">13dp</dimen>
+    <dimen name="radius_chip">10dp</dimen>
+    <dimen name="radius_sheet">24dp</dimen>
+    <dimen name="radius_bar">5dp</dimen>
+
+    <!-- targets -->
+    <dimen name="touch_min">48dp</dimen>
+    <dimen name="button_min_height">44dp</dimen>
+    <dimen name="nav_height">64dp</dimen>
+    <dimen name="row_min_height">64dp</dimen>
+
+    <!-- type scale (sp only: user font scaling must be respected) -->
+    <dimen name="text_display">28sp</dimen>
+    <dimen name="text_headline">22sp</dimen>
+    <dimen name="text_title">20sp</dimen>
+    <dimen name="text_subtitle">16sp</dimen>
+    <dimen name="text_body">15sp</dimen>
+    <dimen name="text_body_small">14sp</dimen>
+    <dimen name="text_label">12sp</dimen>
+    <dimen name="text_eyebrow">11sp</dimen>
+
+    <!-- components -->
+    <dimen name="icon_inline">18dp</dimen>
+    <dimen name="icon_task">22dp</dimen>
+    <dimen name="icon_circle">44dp</dimen>
+    <dimen name="icon_circle_small">34dp</dimen>
+    <dimen name="icon_grid_cell">56dp</dimen>
+    <dimen name="bar_height">8dp</dimen>
+    <dimen name="bar_height_thin">5dp</dimen>
+    <dimen name="ring_size">128dp</dimen>
+    <dimen name="ring_stroke">11dp</dimen>
+    <dimen name="donut_size">190dp</dimen>
+    <dimen name="chart_height">132dp</dimen>
+    <dimen name="swatch_size">40dp</dimen>
+    <dimen name="divider">1dp</dimen>
+    <dimen name="nav_pill_height">32dp</dimen>
+</resources>

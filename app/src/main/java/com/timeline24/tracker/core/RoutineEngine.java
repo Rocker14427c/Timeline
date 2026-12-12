@@ -26,21 +26,70 @@ public final class RoutineEngine {
   public static final int DAY_MINUTES = 1_440;
   public static final String OTHER_ID = "other";
   public static final String SLEEP_ID = "sleep";
+  // The five shipped icon families keep their indices (and their locked colours) so every
+  // persisted v1.2/v1.3 schedule still renders identically. New glyphs extend the set.
   public static final int ICON_WALK = 0;
   public static final int ICON_STUDY = 1;
   public static final int ICON_EAT = 2;
   public static final int ICON_SLEEP = 3;
   public static final int ICON_OTHER = 4;
+  public static final int ICON_WORK = 5;
+  public static final int ICON_EXERCISE = 6;
+  public static final int ICON_COMMUTE = 7;
+  public static final int ICON_FAMILY = 8;
+  public static final int ICON_SOCIAL = 9;
+  public static final int ICON_CHORES = 10;
+  public static final int ICON_CREATIVE = 11;
+  public static final int ICON_MEDIA = 12;
+  public static final int ICON_REST = 13;
+  public static final int ICON_RUN = 14;
+  public static final int ICON_MUSIC = 15;
+  public static final int ICON_PHONE = 16;
+  public static final int ICON_HEALTH = 17;
+  public static final int ICON_NATURE = 18;
+  public static final int ICON_COFFEE = 19;
+  public static final int ICON_SHOPPING = 20;
+  public static final int ICON_PRAYER = 21;
+  public static final int ICON_CODE = 22;
+  public static final int ICON_READ = 23;
+  public static final int ICON_GAME = 24;
+  public static final int ICON_PET = 25;
+  public static final int ICON_TRAVEL = 26;
+  public static final int ICON_HYGIENE = 27;
+  public static final int ICON_PLAN = 28;
+  public static final int ICON_LEARN = 29;
+  /** Highest valid {@code Task.icon} index. */
+  public static final int MAX_ICON = ICON_LEARN;
+  /** {@code Task.color} value meaning "use the icon family colour". */
+  public static final int COLOR_AUTO = 0;
+  /** Edit-argument sentinel: leave the stored colour alone. */
+  public static final int COLOR_KEEP = -1;
+  /** Highest valid {@code Task.color} palette index (see {@code Palette.SWATCHES}). */
+  public static final int MAX_COLOR = 16;
+  public static final int MAX_NOTE_CHARS = 500;
   public static final int MAX_TASKS = 16;
   public static final int MAX_SPLIT_PARTS = 12;
+
+  // Schedule templates. A template is an ordinary 1,440-minute schedule: applying one is the
+  // same atomic, elapsed-preserving operation as loading a user preset.
+  public static final String TEMPLATE_DEFAULT = "default";
+  public static final String TEMPLATE_STUDENT = "student";
+  public static final String TEMPLATE_SHIFT = "shift";
+  public static final String TEMPLATE_BALANCED = "balanced";
+  public static final String TEMPLATE_FOCUS = "focus";
+  public static final String TEMPLATE_WELLNESS = "wellness";
 
   public enum Phase { WAITING, TRACKING, USER_LEFT, COMPLETED }
 
   public static final class Task {
     public String id;
     public String name;
-    /** Selects one of the original five widget icon/color families. */
+    /** Icon glyph index; 0-4 are the five shipped families, up to {@link #MAX_ICON} total. */
     public int icon;
+    /** Palette index, or {@link #COLOR_AUTO} to use the icon family's colour. */
+    public int color = COLOR_AUTO;
+    /** Optional per-task note (max {@link #MAX_NOTE_CHARS} characters). May be null. */
+    public String notes;
     public int durationMinutes;
     /** Active minutes per part. A one-element array means the task is not split. */
     public int[] partsMinutes = new int[] { 1 };
@@ -62,6 +111,8 @@ public final class RoutineEngine {
           : partsMinutes.clone();
       t.intervalMinutes = intervalMinutes;
       t.automaticTransitions = automaticTransitions;
+      t.color = color;
+      t.notes = notes;
       return t;
     }
 
@@ -106,13 +157,15 @@ public final class RoutineEngine {
     public String id;
     public String name;
     public int icon;
+    public int color = COLOR_AUTO;
     public int plannedMinutes;
     public long actualMs;
     public boolean interrupted;
 
     public DayTask copy() {
       DayTask t = new DayTask();
-      t.id = id; t.name = name; t.icon = icon; t.plannedMinutes = plannedMinutes;
+      t.id = id; t.name = name; t.icon = icon; t.color = color;
+      t.plannedMinutes = plannedMinutes;
       t.actualMs = actualMs; t.interrupted = interrupted;
       return t;
     }
@@ -204,6 +257,12 @@ public final class RoutineEngine {
   public static final class Data {
     public Schedule schedule = defaultSchedule();
     public State state = new State();
+    /**
+     * Local hour (0-23) at which a tracking day starts. 0 is local midnight — the shipped,
+     * default behaviour. Shift workers can move the boundary; every re-anchoring path treats
+     * it exactly like a time-zone change (settle first, then move the boundary).
+     */
+    public int dayStartHour = 0;
     /** Last 14 local days, oldest first. The current day is updated in place. */
     public final ArrayList<DailyRecord> history = new ArrayList<DailyRecord>();
     public final ArrayList<Preset> presets = new ArrayList<Preset>();
@@ -212,7 +271,7 @@ public final class RoutineEngine {
 
     public Data copy() {
       Data d = new Data(); d.schedule = schedule.copy(); d.state = state.copy();
-      d.retiredMinutes = retiredMinutes;
+      d.retiredMinutes = retiredMinutes; d.dayStartHour = dayStartHour;
       for (DailyRecord r : history) d.history.add(r.copy());
       for (Preset p : presets) d.presets.add(p.copy());
       return d;
@@ -258,12 +317,12 @@ public final class RoutineEngine {
     d.state.phase = Phase.WAITING;
     d.state.activeId = null;
     d.state.dayStart = 0L;
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextDayStart(now, tz, d.dayStartHour);
     d.state.lastSettleWall = now;
     d.state.lastSettleElapsed = 0L;
-    // Treat the first couple of minutes after local midnight as the midnight launch window;
+    // Treat the first couple of minutes after the day boundary as the launch window;
     // ordinary mid-day installs still wait for the next day just as v1.2 did.
-    long today = startOfToday(now, tz);
+    long today = startOfDay(now, tz, d.dayStartHour);
     if (now >= today && now - today <= 2L * MINUTE_MS) startDay(d, today, tz);
   }
 
@@ -277,10 +336,37 @@ public final class RoutineEngine {
   }
 
   public static long startOfToday(long now, TimeZone tz) {
+    return startOfDay(now, tz, 0);
+  }
+
+  /** Clamps a day-start hour into 0-23. */
+  public static int normalizeHour(int hour) {
+    if (hour < 0 || hour > 23) return 0;
+    return hour;
+  }
+
+  /**
+   * The start of the tracking day containing {@code now} for a configurable day boundary.
+   * With {@code dayStartHour == 0} this is exactly local midnight, i.e. the shipped default.
+   */
+  public static long startOfDay(long now, TimeZone tz, int dayStartHour) {
     Calendar c = Calendar.getInstance(tz);
     c.setTimeInMillis(now);
-    c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0);
-    c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+    c.set(Calendar.HOUR_OF_DAY, normalizeHour(dayStartHour));
+    c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+    long start = c.getTimeInMillis();
+    if (start > now) {
+      c.add(Calendar.DAY_OF_YEAR, -1);
+      start = c.getTimeInMillis();
+    }
+    return start;
+  }
+
+  /** The next day boundary strictly after {@code now} (local midnight when hour is 0). */
+  public static long nextDayStart(long now, TimeZone tz, int dayStartHour) {
+    Calendar c = Calendar.getInstance(tz);
+    c.setTimeInMillis(startOfDay(now, tz, dayStartHour));
+    c.add(Calendar.DAY_OF_YEAR, 1);
     return c.getTimeInMillis();
   }
 
@@ -295,7 +381,7 @@ public final class RoutineEngine {
     Result r = new Result();
     if (d == null || d.schedule == null || d.state == null) return r;
     State s = d.state;
-    if (s.nextMidnight <= 0L) s.nextMidnight = nextMidnight(now, tz);
+    if (s.nextMidnight <= 0L) s.nextMidnight = nextDayStart(now, tz, d.dayStartHour);
     int guard = 0;
     while (now >= s.nextMidnight && guard++ < 48) {
       long midnight = s.nextMidnight;
@@ -329,10 +415,10 @@ public final class RoutineEngine {
     Result result = new Result();
     if (d == null || d.schedule == null || d.state == null) return result;
     long oldDayStart = d.state.dayStart;
-    long newDayStart = oldDayStart > 0L ? startOfToday(now, tz) : 0L;
+    long newDayStart = oldDayStart > 0L ? startOfDay(now, tz, d.dayStartHour) : 0L;
     // Replace the old-zone boundary before settle; otherwise crossing that absolute instant
     // during a zone change could spuriously reset the day and discard active progress.
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextDayStart(now, tz, d.dayStartHour);
     if (oldDayStart > 0L) d.state.dayStart = newDayStart;
     result = settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     if (oldDayStart > 0L && oldDayStart != newDayStart) {
@@ -351,9 +437,9 @@ public final class RoutineEngine {
     long oldDayStart = d.state.dayStart;
     result = settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     boolean crossedDay = d.state.dayStart != oldDayStart;
-    long currentDayStart = d.state.dayStart > 0L ? startOfToday(now, tz) : 0L;
+    long currentDayStart = d.state.dayStart > 0L ? startOfDay(now, tz, d.dayStartHour) : 0L;
     if (d.state.dayStart > 0L) d.state.dayStart = currentDayStart;
-    d.state.nextMidnight = nextMidnight(now, tz);
+    d.state.nextMidnight = nextDayStart(now, tz, d.dayStartHour);
     if (!crossedDay && oldDayStart > 0L && oldDayStart != currentDayStart) {
       for (int i = d.history.size() - 1; i >= 0; i--)
         if (d.history.get(i).dayStart == oldDayStart) d.history.remove(i);
@@ -379,7 +465,7 @@ public final class RoutineEngine {
     State s = d.state;
     s.phase = Phase.TRACKING;
     s.dayStart = midnight;
-    s.nextMidnight = nextMidnight(midnight, tz);
+    s.nextMidnight = nextDayStart(midnight, tz, d.dayStartHour);
     s.lastSettleWall = midnight;
     s.completedAt = 0L;
     s.activeId = null;
@@ -396,7 +482,8 @@ public final class RoutineEngine {
       s.consumedMs.put(task.id, 0L);
       s.splitPartIndex.put(task.id, 0);
       DayTask snap = new DayTask(); snap.id = task.id; snap.name = task.name;
-      snap.icon = task.icon; snap.plannedMinutes = task.durationMinutes;
+      snap.icon = task.icon; snap.color = task.color;
+      snap.plannedMinutes = task.durationMinutes;
       s.dayTasks.add(snap);
     }
     Task first = d.schedule.find(SLEEP_ID);
@@ -701,14 +788,31 @@ public final class RoutineEngine {
    * Changes a task duration, borrowing only from a task's future/unelapsed allocation.
    * Increasing uses Other by default; decreasing returns time to Other by default.
    */
+  /** v1.3-compatible edit: keeps the task's existing colour and note. */
   public static Operation editTask(Data d, String id, String newName, int icon,
       int newDurationMinutes, String counterpartyId, long now, long elapsed, TimeZone tz) {
+    return editTask(d, id, newName, icon, COLOR_KEEP, null, newDurationMinutes, counterpartyId,
+        now, elapsed, tz);
+  }
+
+  /**
+   * Edits name, glyph, accent colour, note and allocation in one atomic operation.
+   * {@code color == COLOR_KEEP} leaves the colour untouched; {@code notes == null} leaves the
+   * note untouched (an empty string clears it).
+   */
+  public static Operation editTask(Data d, String id, String newName, int icon, int color,
+      String notes, int newDurationMinutes, String counterpartyId, long now, long elapsed,
+      TimeZone tz) {
     settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     Task task = d.schedule.find(id);
     if (task == null) return Operation.error("That task is no longer in this schedule.");
     if (newDurationMinutes < 1 || newDurationMinutes > DAY_MINUTES)
       return Operation.error("Choose a duration from 1 minute to 24 hours.");
-    if (icon < 0 || icon > 4) return Operation.error("Choose one of the available task icons.");
+    if (icon < 0 || icon > MAX_ICON) return Operation.error("Choose one of the available task icons.");
+    if (color != COLOR_KEEP && (color < COLOR_AUTO || color > MAX_COLOR))
+      return Operation.error("Choose one of the available task colours.");
+    if (notes != null && notes.length() > MAX_NOTE_CHARS)
+      return Operation.error("Notes are limited to " + MAX_NOTE_CHARS + " characters.");
     if (newName == null || newName.trim().length() == 0)
       return Operation.error("A task needs a name.");
 
@@ -745,6 +849,8 @@ public final class RoutineEngine {
       candidateTarget.durationMinutes = targetProbe.durationMinutes;
       candidateTarget.partsMinutes = targetProbe.partsMinutes;
       candidateTarget.name = newName.trim(); candidateTarget.icon = icon;
+      candidateTarget.color = color == COLOR_KEEP ? task.color : color;
+      candidateTarget.notes = notes == null ? task.notes : trimNotes(notes);
       Task candidateCounterparty = candidate.schedule.find(counterparty.id);
       candidateCounterparty.durationMinutes = counterpartyProbe.durationMinutes;
       candidateCounterparty.partsMinutes = counterpartyProbe.partsMinutes;
@@ -764,17 +870,30 @@ public final class RoutineEngine {
       return Operation.error("This change would violate the 1,440-minute schedule.");
     }
     task.name = newName.trim(); task.icon = icon;
+    if (color != COLOR_KEEP) task.color = color;
+    if (notes != null) task.notes = trimNotes(notes);
     normalizeActiveAfterEdit(d);
     return Operation.ok(delta == 0 ? "Task updated." : "Time reallocated without changing elapsed progress.");
   }
 
+  /** v1.3-compatible add: the new task takes its icon family colour and carries no note. */
   public static Operation addTask(Data d, String name, int icon, int minutes,
       String donorId, long now, long elapsed, TimeZone tz) {
+    return addTask(d, name, icon, COLOR_AUTO, null, minutes, donorId, now, elapsed, tz);
+  }
+
+  /** Adds a task with an explicit accent colour and optional note, funded by {@code donorId}. */
+  public static Operation addTask(Data d, String name, int icon, int color, String notes,
+      int minutes, String donorId, long now, long elapsed, TimeZone tz) {
     settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     if (d.schedule.tasks.size() >= MAX_TASKS) return Operation.error("A schedule can contain up to " + MAX_TASKS + " tasks.");
     if (name == null || name.trim().length() == 0) return Operation.error("A task needs a name.");
-    if (icon < 0 || icon > 4) return Operation.error("Choose one of the available task icons.");
+    if (icon < 0 || icon > MAX_ICON) return Operation.error("Choose one of the available task icons.");
     if (minutes < 1 || minutes > DAY_MINUTES) return Operation.error("Choose a duration from 1 minute to 24 hours.");
+    if (color < COLOR_AUTO || color > MAX_COLOR)
+      return Operation.error("Choose one of the available task colours.");
+    if (notes != null && notes.length() > MAX_NOTE_CHARS)
+      return Operation.error("Notes are limited to " + MAX_NOTE_CHARS + " characters.");
     if (donorId == null || d.schedule.find(donorId) == null) donorId = d.schedule.otherId;
     Task donor = d.schedule.find(donorId);
     if (donor == null || donor.durationMinutes <= minutes || availableMinutes(d, donorId) < minutes)
@@ -783,6 +902,7 @@ public final class RoutineEngine {
     if (!resizeParts(donorProbe, -minutes, d.state.consumed(donor.id)))
       return Operation.error(donor.name + " cannot provide that time without changing its elapsed split part.");
     Task added = new Task("task-" + UUID.randomUUID().toString(), name.trim(), icon, minutes);
+    added.color = color; added.notes = trimNotes(notes);
     Data candidate = d.copy();
     Task candidateDonor = candidate.schedule.find(donor.id);
     candidateDonor.durationMinutes = donorProbe.durationMinutes;
@@ -797,21 +917,83 @@ public final class RoutineEngine {
     d.schedule.tasks.add(added);
     d.state.consumedMs.put(added.id, 0L); d.state.splitPartIndex.put(added.id, 0);
     DayTask snap = new DayTask(); snap.id = added.id; snap.name = added.name;
-    snap.icon = added.icon; snap.plannedMinutes = minutes; d.state.dayTasks.add(snap);
+    snap.icon = added.icon; snap.color = added.color;
+    snap.plannedMinutes = minutes; d.state.dayTasks.add(snap);
     adjustDayTask(d.state, donor.id, -minutes);
     addAdjustment(d.state, added.name + " +" + minutes + "m; " + donor.name + " -" + minutes + "m");
     normalizeActiveAfterEdit(d);
     return Operation.ok("Task added; " + minutes + " minutes borrowed from " + donor.name + ".");
   }
 
+  /**
+   * Duplicates a task with the source's own allocation, glyph, colour, note and split shape.
+   *
+   * <p>v1.3 silently copied a fixed 30 minutes from Other no matter what the source held, so
+   * duplicating Study (15h) produced a 30-minute task. The copy now carries the source's
+   * duration, funded by a donor (Other unless the caller picks one). When the donor cannot
+   * fund the whole amount nothing is changed and the message states the largest fundable
+   * amount, so the UI can offer exactly that choice.
+   */
   public static Operation duplicateTask(Data d, String sourceId, long now, long elapsed, TimeZone tz) {
+    return duplicateTask(d, sourceId, 0, null, now, elapsed, tz);
+  }
+
+  /** @param minutes copy size, or 0/negative to use the source task's full allocation. */
+  public static Operation duplicateTask(Data d, String sourceId, int minutes, String donorId,
+      long now, long elapsed, TimeZone tz) {
     settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
     Task source = d.schedule.find(sourceId);
     if (source == null) return Operation.error("That task no longer exists.");
-    int amount = Math.min(30, availableMinutes(d, d.schedule.otherId));
-    if (amount < 1) return Operation.error("Other has no unelapsed time available to duplicate this task.");
-    String name = source.name + " copy";
-    return addTask(d, name, source.icon, amount, d.schedule.otherId, now, elapsed, tz);
+    if (d.schedule.tasks.size() >= MAX_TASKS)
+      return Operation.error("A schedule can contain up to " + MAX_TASKS + " tasks.");
+    int wanted = minutes > 0 ? minutes : source.durationMinutes;
+    if (wanted < 1 || wanted > DAY_MINUTES)
+      return Operation.error("Choose a duration from 1 minute to 24 hours.");
+    String donor = donorId == null || d.schedule.find(donorId) == null || donorId.equals(sourceId)
+        ? d.schedule.otherId : donorId;
+    Task donorTask = d.schedule.find(donor);
+    if (donorTask == null) return Operation.error("Choose which task should provide the time.");
+    int available = availableMinutes(d, donor);
+    if (available < wanted) {
+      if (available < 1) return Operation.error(donorTask.name
+          + " has no unelapsed time available to duplicate this task.");
+      return Operation.error(donorTask.name + " can fund only " + available + " of the " + wanted
+          + " minutes in " + source.name + ". Choose a smaller copy or another donor.");
+    }
+    Operation operation = addTask(d, uniqueCopyName(d, source.name), source.icon, source.color,
+        source.notes, wanted, donor, now, elapsed, tz);
+    if (operation.ok && source.isSplit() && wanted == source.durationMinutes) {
+      Task copy = d.schedule.tasks.get(d.schedule.tasks.size() - 1);
+      copy.partsMinutes = source.partsMinutes.clone();
+      copy.intervalMinutes = source.intervalMinutes;
+      copy.automaticTransitions = source.automaticTransitions;
+      d.state.splitPartIndex.put(copy.id, 0);
+      if (!splitIntervalsFit(d)) {
+        // The copy keeps its allocation; only the Other-funded breaks do not fit right now.
+        copy.partsMinutes = new int[] { copy.durationMinutes };
+        copy.intervalMinutes = 0; copy.automaticTransitions = false;
+        addAdjustment(d.state, copy.name + " copied without split breaks");
+      }
+    }
+    return operation;
+  }
+
+  private static boolean hasTaskNamed(Data d, String name) {
+    for (Task task : d.schedule.tasks) if (task.name.equalsIgnoreCase(name)) return true;
+    return false;
+  }
+
+  private static String uniqueCopyName(Data d, String base) {
+    String candidate = base + " copy";
+    for (int n = 2; hasTaskNamed(d, candidate) && n < 100; n++) candidate = base + " copy " + n;
+    return candidate;
+  }
+
+  private static String trimNotes(String notes) {
+    if (notes == null) return null;
+    String trimmed = notes.trim();
+    if (trimmed.length() > MAX_NOTE_CHARS) trimmed = trimmed.substring(0, MAX_NOTE_CHARS);
+    return trimmed.length() == 0 ? null : trimmed;
   }
 
   /** Delete future allocation only; elapsed time stays in today's history and budget. */
@@ -1112,6 +1294,139 @@ public final class RoutineEngine {
         "Original v1.2 tasks restored. History and elapsed time were kept.");
   }
 
+  // ------------------------------------------------------------------ templates
+
+  /** Template keys in picker order. Labels are localized by the UI layer. */
+  public static String[] templateKeys() {
+    return new String[] { TEMPLATE_STUDENT, TEMPLATE_SHIFT, TEMPLATE_BALANCED, TEMPLATE_FOCUS,
+        TEMPLATE_WELLNESS, TEMPLATE_DEFAULT };
+  }
+
+  public static boolean isTemplateKey(String key) {
+    if (key == null) return false;
+    for (String candidate : templateKeys()) if (candidate.equals(key)) return true;
+    return false;
+  }
+
+  /**
+   * A ready-made 1,440-minute schedule. Templates are ordinary schedules: applying one runs
+   * the same atomic, elapsed-preserving path as loading a user preset, so nothing is lost and
+   * no budget invariant can be broken.
+   */
+  public static Schedule templateSchedule(String key) {
+    if (key == null) return null;
+    if (TEMPLATE_DEFAULT.equals(key)) return defaultSchedule();
+    if (TEMPLATE_STUDENT.equals(key)) {
+      return schedule(OTHER_ID,
+          task("sleep", "Sleep", ICON_SLEEP, 420),
+          task("study", "Study", ICON_STUDY, 330),
+          task("eat", "Eat", ICON_EAT, 75),
+          task("walk", "Walk", ICON_WALK, 30),
+          task("exercise", "Exercise", ICON_EXERCISE, 45),
+          task("social", "Social", ICON_SOCIAL, 75),
+          task("chores", "Chores", ICON_CHORES, 45),
+          task("media", "Media", ICON_MEDIA, 60),
+          task(OTHER_ID, "Other", ICON_OTHER, 360));
+    }
+    if (TEMPLATE_SHIFT.equals(key)) {
+      return schedule(OTHER_ID,
+          task("sleep", "Sleep", ICON_SLEEP, 480),
+          task("work", "Work", ICON_WORK, 480),
+          task("eat", "Eat", ICON_EAT, 60),
+          task("commute", "Commute", ICON_COMMUTE, 60),
+          task("family", "Family", ICON_FAMILY, 90),
+          task("rest", "Rest", ICON_REST, 120),
+          task(OTHER_ID, "Other", ICON_OTHER, 150));
+    }
+    if (TEMPLATE_BALANCED.equals(key)) {
+      return schedule(OTHER_ID,
+          task("sleep", "Sleep", ICON_SLEEP, 450),
+          task("work", "Work", ICON_WORK, 420),
+          task("eat", "Eat", ICON_EAT, 75),
+          task("exercise", "Exercise", ICON_EXERCISE, 45),
+          task("family", "Family", ICON_FAMILY, 90),
+          task("learn", "Learning", ICON_LEARN, 60),
+          task("rest", "Rest", ICON_REST, 90),
+          task(OTHER_ID, "Other", ICON_OTHER, 210));
+    }
+    if (TEMPLATE_FOCUS.equals(key)) {
+      return schedule(OTHER_ID,
+          task("sleep", "Sleep", ICON_SLEEP, 420),
+          task("work", "Deep work", ICON_CODE, 480),
+          task("eat", "Eat", ICON_EAT, 60),
+          task("walk", "Walk", ICON_WALK, 60),
+          task("exercise", "Exercise", ICON_EXERCISE, 45),
+          task("rest", "Rest", ICON_REST, 75),
+          task(OTHER_ID, "Other", ICON_OTHER, 300));
+    }
+    if (TEMPLATE_WELLNESS.equals(key)) {
+      return schedule(OTHER_ID,
+          task("sleep", "Sleep", ICON_SLEEP, 480),
+          task("exercise", "Exercise", ICON_EXERCISE, 90),
+          task("eat", "Eat", ICON_EAT, 90),
+          task("walk", "Walk", ICON_WALK, 60),
+          task("work", "Work", ICON_WORK, 300),
+          task("creative", "Creative", ICON_CREATIVE, 60),
+          task("social", "Social", ICON_SOCIAL, 60),
+          task(OTHER_ID, "Other", ICON_OTHER, 300));
+    }
+    return null;
+  }
+
+  /** Applies a template. {@code label} is the localized template name used in the day log. */
+  public static Operation applyTemplate(Data d, String key, String label, long now, long elapsed,
+      TimeZone tz) {
+    settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
+    Schedule replacement = templateSchedule(key);
+    if (replacement == null) return Operation.error("That template is not available.");
+    String name = label == null || label.trim().length() == 0 ? String.valueOf(key) : label.trim();
+    return applySchedule(d, replacement, "Applied template: " + name,
+        "Template “" + name + "” applied. Elapsed time and history were kept.");
+  }
+
+  private static Task task(String id, String name, int icon, int minutes) {
+    return new Task(id, name, icon, minutes);
+  }
+
+  private static Schedule schedule(String otherId, Task... tasks) {
+    Schedule schedule = new Schedule();
+    for (Task task : tasks) schedule.tasks.add(task);
+    schedule.otherId = otherId;
+    return schedule;
+  }
+
+  // ------------------------------------------------------------------ day boundary
+
+  /**
+   * Moves the daily boundary for shift workers (advanced setting).
+   *
+   * <p>Migration is the same sequence a time-zone change uses, so it can never skip a pending
+   * rollover or double-charge a gap: settle under the OLD boundary, re-anchor the day and the
+   * next boundary to the new hour, settle again, then re-key today's history row. Elapsed time
+   * is preserved; the day log records the move. The default (hour 0) is local midnight and is
+   * bit-for-bit the shipped behaviour.
+   */
+  public static Operation setDayStartHour(Data d, int hour, long now, long elapsed, TimeZone tz) {
+    if (d == null || d.state == null) return Operation.error("Tracker data is unavailable.");
+    int target = normalizeHour(hour);
+    settle(d, now, elapsed, looksLikeReboot(d.state, now, elapsed), tz);
+    if (target == d.dayStartHour) return Operation.ok("The day boundary is unchanged.");
+    long oldDayStart = d.state.dayStart;
+    d.dayStartHour = target;
+    d.state.nextMidnight = nextDayStart(now, tz, target);
+    long newDayStart = oldDayStart > 0L ? startOfDay(now, tz, target) : 0L;
+    if (oldDayStart > 0L) d.state.dayStart = newDayStart;
+    settle(d, now, elapsed, false, tz);
+    if (oldDayStart > 0L && oldDayStart != newDayStart) {
+      for (int i = d.history.size() - 1; i >= 0; i--)
+        if (d.history.get(i).dayStart == oldDayStart) d.history.remove(i);
+      updateTodayRecord(d, tz);
+    }
+    String label = (target < 10 ? "0" : "") + target + ":00";
+    if (oldDayStart > 0L) addAdjustment(d.state, "Day start moved to " + label);
+    return Operation.ok("Tracking days now start at " + label + ".");
+  }
+
   public static Operation savePreset(Data d, String name) {
     if (name == null || name.trim().length() == 0) return Operation.error("Enter a preset name.");
     Schedule s = d.schedule.copy();
@@ -1132,6 +1447,32 @@ public final class RoutineEngine {
     if (d.presets.size() >= 12) return Operation.error("You can save up to 12 custom presets.");
     Preset p = new Preset(); p.name = name.trim(); p.schedule = s; d.presets.add(p);
     return Operation.ok("Preset saved.");
+  }
+
+  /** Renames a saved preset; rejected when another preset already uses the new name. */
+  public static Operation renamePreset(Data d, String oldName, String newName) {
+    if (d == null) return Operation.error("Tracker data is unavailable.");
+    if (newName == null || newName.trim().length() == 0) return Operation.error("Enter a preset name.");
+    Preset found = null;
+    for (Preset preset : d.presets) if (preset.name.equals(oldName)) { found = preset; break; }
+    if (found == null) return Operation.error("That preset was not found.");
+    for (Preset preset : d.presets)
+      if (preset != found && preset.name.equalsIgnoreCase(newName.trim()))
+        return Operation.error("Another preset already uses that name.");
+    found.name = newName.trim();
+    return Operation.ok("Preset renamed.");
+  }
+
+  /** Deletes a saved preset. The active schedule, elapsed time and history are untouched. */
+  public static Operation deletePreset(Data d, String name) {
+    if (d == null) return Operation.error("Tracker data is unavailable.");
+    for (int i = 0; i < d.presets.size(); i++) {
+      if (d.presets.get(i).name.equals(name)) {
+        d.presets.remove(i);
+        return Operation.ok("Preset deleted.");
+      }
+    }
+    return Operation.error("That preset was not found.");
   }
 
   public static Operation loadPreset(Data d, String name, long now, long elapsed, TimeZone tz) {
@@ -1226,7 +1567,8 @@ public final class RoutineEngine {
       }
       if (!foundSnapshot && d.state.dayStart > 0L) {
         DayTask snapshot = new DayTask(); snapshot.id = task.id; snapshot.name = task.name;
-        snapshot.icon = task.icon; snapshot.plannedMinutes = task.durationMinutes;
+        snapshot.icon = task.icon; snapshot.color = task.color;
+        snapshot.plannedMinutes = task.durationMinutes;
         d.state.dayTasks.add(snapshot);
       }
       if (!d.state.consumedMs.containsKey(task.id)) d.state.consumedMs.put(task.id, 0L);
@@ -1275,14 +1617,17 @@ public final class RoutineEngine {
         : (int) Math.min(100L, Math.max(0L, Math.round(100.0 * actual / (planned * MINUTE_MS))));
     int replace = -1;
     for (int i = 0; i < d.history.size(); i++)
-      if (sameLocalDay(d.history.get(i).dayStart, record.dayStart, tz)) { replace = i; break; }
+      if (sameLocalDay(d.history.get(i).dayStart, record.dayStart, tz, d.dayStartHour)) {
+        replace = i; break;
+      }
     if (replace >= 0) d.history.set(replace, record); else d.history.add(record);
     Collections.sort(d.history, new Comparator<DailyRecord>() {
       @Override public int compare(DailyRecord a, DailyRecord b) {
         return a.dayStart < b.dayStart ? -1 : a.dayStart == b.dayStart ? 0 : 1;
       }
     });
-    long today = startOfToday(s.lastSettleWall > 0L ? s.lastSettleWall : record.dayStart, tz);
+    long today = startOfDay(s.lastSettleWall > 0L ? s.lastSettleWall : record.dayStart, tz,
+        d.dayStartHour);
     long keepFrom = today;
     Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(today); c.add(Calendar.DAY_OF_YEAR, -13);
     keepFrom = c.getTimeInMillis();
@@ -1293,17 +1638,22 @@ public final class RoutineEngine {
   }
 
   private static boolean sameLocalDay(long a, long b, TimeZone tz) {
-    Calendar ca = Calendar.getInstance(tz); ca.setTimeInMillis(a);
-    Calendar cb = Calendar.getInstance(tz); cb.setTimeInMillis(b);
-    return ca.get(Calendar.ERA) == cb.get(Calendar.ERA)
-        && ca.get(Calendar.YEAR) == cb.get(Calendar.YEAR)
-        && ca.get(Calendar.DAY_OF_YEAR) == cb.get(Calendar.DAY_OF_YEAR);
+    return sameLocalDay(a, b, tz, 0);
+  }
+
+  private static boolean sameLocalDay(long a, long b, TimeZone tz, int dayStartHour) {
+    return startOfDay(a, tz, dayStartHour) == startOfDay(b, tz, dayStartHour);
   }
 
   public static int visibleStreak(List<DailyRecord> history, TimeZone tz, long now) {
+    return visibleStreak(history, tz, now, 0);
+  }
+
+  /** Streak counting measured in tracking days, honouring a custom day-start hour. */
+  public static int visibleStreak(List<DailyRecord> history, TimeZone tz, long now, int dayStartHour) {
     if (history == null || history.isEmpty()) return 0;
-    long expected = startOfToday(now, tz);
-    DailyRecord today = recordForDay(history, expected, tz);
+    long expected = startOfDay(now, tz, dayStartHour);
+    DailyRecord today = recordForDay(history, expected, tz, dayStartHour);
     // An unresolved User Left breaks the streak immediately. An unfinished but still-live
     // day does not erase the run earned on the preceding completed days.
     if (today != null && today.userLeft && !today.qualifying) return 0;
@@ -1314,7 +1664,7 @@ public final class RoutineEngine {
 
     int count = 0;
     while (true) {
-      DailyRecord record = recordForDay(history, expected, tz);
+      DailyRecord record = recordForDay(history, expected, tz, dayStartHour);
       if (record == null || !record.qualifying) break;
       count++;
       Calendar c = Calendar.getInstance(tz); c.setTimeInMillis(expected); c.add(Calendar.DAY_OF_YEAR, -1);
@@ -1323,10 +1673,11 @@ public final class RoutineEngine {
     return count >= 3 ? count : 0;
   }
 
-  private static DailyRecord recordForDay(List<DailyRecord> history, long day, TimeZone tz) {
+  private static DailyRecord recordForDay(List<DailyRecord> history, long day, TimeZone tz,
+      int dayStartHour) {
     for (int i = history.size() - 1; i >= 0; i--) {
       DailyRecord record = history.get(i);
-      if (sameLocalDay(record.dayStart, day, tz)) return record;
+      if (sameLocalDay(record.dayStart, day, tz, dayStartHour)) return record;
     }
     return null;
   }
@@ -1345,7 +1696,9 @@ public final class RoutineEngine {
       if (task.id == null || task.id.length() == 0 || !ids.add(task.id)) return false;
       if (task.name == null || task.name.trim().length() == 0) return false;
       if (task.durationMinutes < 1 || task.durationMinutes > DAY_MINUTES) return false;
-      if (task.icon < 0 || task.icon > 4) return false;
+      if (task.icon < 0 || task.icon > MAX_ICON) return false;
+      if (task.color < COLOR_AUTO || task.color > MAX_COLOR) return false;
+      if (task.notes != null && task.notes.length() > MAX_NOTE_CHARS) return false;
       if (task.partsMinutes == null || task.partsMinutes.length < 1
           || task.partsMinutes.length > MAX_SPLIT_PARTS) return false;
       long sum = 0L;

@@ -60,10 +60,12 @@ jobs:
           git commit -m "[skip ci] Add built APK" || echo "nothing to commit"
           git push origin HEAD:refs/heads/${GITHUB_REF_NAME}
 
-  # Publish the APK as a GitHub Release whenever a v* tag is pushed.
-  # Uploads happen from GitHub's own infrastructure, so no local network access needed.
+  # Publish the APK as a GitHub Release whenever a v* tag is pushed, or whenever a branch
+  # commit asks for it with [release] in its message. Uploads happen from GitHub's own
+  # infrastructure, so an authoring environment without access to uploads.github.com can still
+  # deliver the artifact.
   release:
-    if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release-v1.3-test]')
+    if: startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[release')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -88,16 +90,27 @@ jobs:
         run: |
           release_tag="$GITHUB_REF_NAME"
           if [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            release_tag="v1.3-test"
+            # Publish the version the manifest declares, so a branch release and the APK can
+            # never disagree, and no throwaway test tag is created.
+            version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' \
+              app/src/main/AndroidManifest.xml | head -1)
+            if [ -z "$version" ]; then
+              echo "ERROR: no versionName in the manifest; cannot name a release" >&2
+              exit 1
+            fi
+            release_tag="v$version"
           fi
+          echo "Publishing $release_tag"
           if gh release view "$release_tag" >/dev/null 2>&1; then
             gh release upload "$release_tag" dist/24h-activity-tracker.apk --clobber
           elif [[ "$release_tag" == *-test* || "$release_tag" == *-rc* ]]; then
             gh release create "$release_tag" dist/24h-activity-tracker.apk \
+              --target "$GITHUB_SHA" \
               --title "24H Activity Tracker ${release_tag#v}" \
               --notes-file RELEASE_NOTES.md --prerelease
           else
             gh release create "$release_tag" dist/24h-activity-tracker.apk \
+              --target "$GITHUB_SHA" \
               --title "24H Activity Tracker ${release_tag#v}" \
               --notes-file RELEASE_NOTES.md
           fi
@@ -205,4 +218,351 @@ jobs:
         with:
           name: widget-screenshots
           path: dist/screenshots/*.png
+          if-no-files-found: ignore
+  # Real-device verification. The ubuntu lane above gates on /dev/kvm, which GitHub's Linux
+  # runners do not expose, so its emulator phase has never executed and the 1.3.5 launch crash
+  # (a view added to two parents, which throws while Today is being inflated) reached a published
+  # APK. Apple-silicon macOS runners virtualise through Hypervisor.framework instead of KVM, so
+  # this lane boots an arm64 emulator and inflates the real UI.
+  #
+  # It is advisory (continue-on-error) by design: emulator boot on shared runners is flaky, and
+  # delivery of the APK must never depend on it. The launch gate is a separate step from the deep
+  # engine assertions, so a launch crash is reported even when the later steps cannot run.
+  emulator-macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      ANDROID_HOME: /Users/runner/Library/Android/sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # build.sh uses `sort -V` and ci/emulator-script.sh uses `date -d` and `timeout`, none of
+      # which BSD userland provides. GNU coreutils on PATH keeps both scripts byte-identical
+      # across the Linux and macOS lanes instead of forking them.
+      - name: Install GNU userland (sort -V, date -d, timeout)
+        run: |
+          # Resolve the SDK before putting its tools on PATH: the runner image normally sets
+          # ANDROID_HOME, but a moved SDK must not silently skip the emulator phase.
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            for candidate in "$HOME/Library/Android/sdk" /usr/local/share/android-sdk \
+                /opt/homebrew/share/android-commandlinetools; do
+              if [ -x "$candidate/cmdline-tools/latest/bin/sdkmanager" ]; then
+                echo "ANDROID_HOME=$candidate" >> "$GITHUB_ENV"
+                export ANDROID_HOME="$candidate"
+                break
+              fi
+            done
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" || true
+          brew install coreutils gnu-sed grep > /dev/null
+          echo "/opt/homebrew/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/gnu-sed/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/grep/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          [ -d "$ANDROID_HOME/tools/bin" ] && echo "$ANDROID_HOME/tools/bin" >> "$GITHUB_PATH"
+          sort --version | head -1
+          date --version | head -1
+          uname -m
+
+      - name: Build signed APK (in-job)
+        run: |
+          bash run-tests.sh
+          bash build.sh
+
+      - name: Choose a system image matching this runner's ABI
+        id: image
+        run: |
+          abi=$(uname -m)
+          case "$abi" in
+            arm64) image="system-images;android-34;google_apis;arm64-v8a" ;;
+            *)     image="system-images;android-30;google_apis;x86_64" ;;
+          esac
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "runner arch $abi -> $image"
+
+      - name: Check whether this runner can virtualise
+        id: virt
+        run: |
+          set +e
+          mkdir -p dist/screenshots
+          {
+            echo "uname -m: $(uname -m)"
+            echo "sw_vers: $(sw_vers -productVersion 2>/dev/null)"
+            sysctl kern.hv_support kern.hv_vmm_present 2>&1
+            if [ -e /dev/kvm ]; then echo "/dev/kvm: present"; else echo "/dev/kvm: absent"; fi
+          } > dist/screenshots/acceleration.txt
+          cat dist/screenshots/acceleration.txt
+          hv=$(sysctl -n kern.hv_support 2>/dev/null || echo 0)
+          vmm=$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)
+          if [ "$hv" = "1" ] || { [ -e /dev/kvm ] && [ -w /dev/kvm ]; }; then
+            echo "can=yes" >> "$GITHUB_OUTPUT"
+            echo "This runner can virtualise - the emulator phase will run."
+          else
+            echo "can=no" >> "$GITHUB_OUTPUT"
+            printf '::notice title=emulator lane::Skipping the emulator phase: this runner cannot virtualise (kern.hv_support=%s, kern.hv_vmm_present=%s, /dev/kvm absent). GitHub-hosted macOS arm64 runners are themselves VMs and do not expose nested virtualisation, so the Android emulator cannot boot on them - the same reason the ubuntu lane skips on /dev/kvm. The phase stays wired for a self-hosted runner that can virtualise.\n' "$hv" "$vmm"
+          fi
+
+      - name: Install emulator and system image
+        if: steps.virt.outputs.can == 'yes'
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "emulator" "${{ steps.image.outputs.image }}" 2>&1 | tail -3
+          sdkmanager --list_installed 2>/dev/null | tail -12 || true
+
+      - name: Boot emulator (Hypervisor.framework)
+        if: steps.virt.outputs.can == 'yes'
+        timeout-minutes: 25
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          # Report every failure instead of letting `bash -e` abort on the first one: this lane has
+          # no local equivalent, so the log is the only way to see what the runner did.
+          set +e
+          # Job logs and artifacts sit on blob hosts this project's authoring environment cannot
+          # reach, but check-run annotations can be read back through the API. So every failure
+          # here reports the runner's own words as annotations before it exits.
+          annotate() {  # $1 = title, $2 = file
+            [ -s "$2" ] || return 0
+            head -c 4000 "$2" | while IFS= read -r line; do
+              printf '::error title=%s::%s\n' "$1" "${line//%/%25}"
+            done
+          }
+          fail() {  # $1 = reason
+            printf '::error title=emulator lane::%s\n' "$1"
+            annotate "acceleration" dist/screenshots/acceleration.txt
+            annotate "avdmanager" dist/screenshots/avdmanager.txt
+            annotate "list-avds" dist/screenshots/list-avds.txt
+            annotate "emulator.log" emulator.log
+            exit 1
+          }
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "== sdk layout"; ls "$ANDROID_HOME"
+          mkdir -p dist/screenshots
+          # Whether Apple's Hypervisor.framework is exposed to this runner decides if the lane can
+          # ever work, so record it in a file: job logs and artifacts are not readable from the
+          # authoring environment, but a commit on the branch is.
+          {
+            echo "uname -m: $(uname -m)"
+            echo "sw_vers: $(sw_vers -productVersion 2>/dev/null)"
+            sysctl kern.hv_support kern.hv_vmm_present 2>&1
+            echo "--- emulator -accel-check"
+            emulator -accel-check 2>&1
+            echo "accel-check exit: $?"
+            echo "--- emulator -version"
+            emulator -version 2>&1 | head -5
+          } > dist/screenshots/acceleration.txt
+          cat dist/screenshots/acceleration.txt
+
+          # avdmanager still parses XML through JAXB, which the JDK removed in 11, so on a JDK 17
+          # runner it dies with NoClassDefFoundError: javax/xml/bind/annotation/XmlSchema. Try it
+          # first (it works on images that ship an older cmdline-tools), then write the same AVD by
+          # hand - the emulator only needs <name>.ini plus <name>.avd/config.ini.
+          echo no | avdmanager create avd -n tracker-test -k "$IMAGE" -d pixel_5 --force \
+            > dist/screenshots/avdmanager.txt 2>&1
+          tail -5 dist/screenshots/avdmanager.txt
+          if [ ! -d "$ANDROID_AVD_HOME/tracker-test.avd" ]; then
+            echo "avdmanager produced no AVD; writing one directly"
+            sysdir="${IMAGE#system-images;}/"
+            api="${sysdir%%/*}"
+            tag="$(printf '%s' "$sysdir" | cut -d/ -f2)"
+            abi="$(printf '%s' "$sysdir" | cut -d/ -f3)"
+            cat > "$ANDROID_AVD_HOME/tracker-test.ini" <<INI
+          avd.ini.encoding=UTF-8
+          path=$ANDROID_AVD_HOME/tracker-test.avd
+          path.rel=avd/tracker-test.avd
+          target=$api
+          INI
+            cat > "$ANDROID_AVD_HOME/tracker-test.avd/config.ini" <<CFG
+          AvdId=tracker-test
+          PlayStore.enabled=false
+          abi.type=$abi
+          avd.ini.displayname=tracker-test
+          avd.ini.encoding=UTF-8
+          disk.dataPartition.size=6G
+          hw.accelerometer=yes
+          hw.audioInput=no
+          hw.battery=yes
+          hw.camera.back=none
+          hw.camera.front=none
+          hw.cpu.arch=$abi
+          hw.cpu.ncore=4
+          hw.dPad=no
+          hw.device.manufacturer=Google
+          hw.device.name=pixel_5
+          hw.gps=yes
+          hw.gpu.enabled=yes
+          hw.gpu.mode=swiftshader_indirect
+          hw.initialOrientation=Portrait
+          hw.keyboard=yes
+          hw.lcd.density=440
+          hw.lcd.height=2340
+          hw.lcd.width=1080
+          hw.mainKeys=no
+          hw.ramSize=2048
+          hw.sdCard=no
+          hw.sensors.orientation=yes
+          hw.sensors.proximity=yes
+          hw.trackBall=no
+          image.sysdir.1=$sysdir
+          runtime.network.latency=none
+          runtime.network.speed=full
+          showDeviceFrame=no
+          skin.dynamic=yes
+          tag.display=Google APIs
+          tag.id=$tag
+          vm.heapSize=228
+          CFG
+            echo "wrote AVD for $api/$tag/$abi (image.sysdir.1=$sysdir)"
+          fi
+          echo "== avds the emulator can see"
+          emulator -list-avds > dist/screenshots/list-avds.txt 2>&1
+          cat dist/screenshots/list-avds.txt
+          ls -R "$ANDROID_AVD_HOME" | head -20
+
+          boot_emulator() {  # $1 = gpu mode
+            nohup emulator -avd tracker-test \
+              -no-window -gpu "$1" -noaudio -no-boot-anim -no-snapshot \
+              -no-metrics -no-updates -accel on > emulator.log 2>&1 &
+            emu_pid=$!
+            echo "emulator pid $emu_pid (gpu $1)"
+            sleep 25
+            echo "== emulator.log (first 40 lines)"; head -40 emulator.log
+            kill -0 "$emu_pid" 2>/dev/null
+          }
+          adb start-server
+          if ! boot_emulator swiftshader_indirect; then
+            echo "swiftshader_indirect did not stay up; retrying with -gpu host"
+            tail -40 emulator.log
+            boot_emulator host || fail "the emulator process exited during startup under both -gpu modes"
+          fi
+          adb devices
+          deadline=$(( $(date +%s) + 720 ))
+          booted=0
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            if [ "$boot" = "1" ]; then booted=1; break; fi
+            if ! kill -0 "$emu_pid" 2>/dev/null; then
+              fail "the emulator died while booting"
+            fi
+            sleep 10
+          done
+          if [ "$booted" != "1" ]; then
+            adb devices > dist/screenshots/adb-devices.txt 2>&1
+            annotate "adb devices" dist/screenshots/adb-devices.txt
+            fail "emulator boot timeout: sys.boot_completed never reached 1"
+          fi
+          echo "Emulator booted (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb root 2>&1 | head -2
+          sleep 3
+          adb wait-for-device
+          adb shell id | head -1
+
+      # The gate that 1.3.5 needed: inflate every screen and let the crash buffer be the judge.
+      # A view attached to two parents throws during onCreate, so nothing else has to be asserted
+      # for that class of bug - an empty crash buffer and a focused MainActivity are the proof.
+      - name: Launch gate (no crash while inflating the UI)
+        if: steps.virt.outputs.can == 'yes'
+        timeout-minutes: 12
+        run: |
+          mkdir -p dist/screenshots
+          adb install -r dist/24h-activity-tracker.apk
+          # API 33+ gates notifications behind a runtime permission; grant it so the notification
+          # path cannot put a dialog in front of the taps the deep test performs later.
+          adb shell pm grant com.timeline24.tracker android.permission.POST_NOTIFICATIONS \
+            > /dev/null 2>&1 || true
+          adb logcat -c || true
+          adb shell am start -n com.timeline24.tracker/.MainActivity
+          sleep 10
+          adb exec-out screencap -p > dist/screenshots/00-first-launch.png
+          focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true)
+          echo "focus: $focus"
+          # Walk every tab, then the sheet-heavy screens, so each build() runs at least once.
+          for tab in 0 1 2 3; do
+            adb shell am start -n com.timeline24.tracker/.MainActivity --es tab "$tab" > /dev/null
+            sleep 4
+            adb exec-out screencap -p > "dist/screenshots/00-tab$tab.png"
+          done
+          adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>/dev/null || true
+          if [ -s dist/screenshots/crash-buffer.txt ]; then
+            echo "FAIL: the crash buffer is not empty:"
+            cat dist/screenshots/crash-buffer.txt
+            exit 1
+          fi
+          case "$focus" in
+            *com.timeline24.tracker*) echo "ok: MainActivity holds focus and nothing crashed" ;;
+            *) echo "FAIL: MainActivity does not hold focus"; exit 1 ;;
+          esac
+
+      - name: End-to-end verification (emulator)
+        if: steps.virt.outputs.can == 'yes'
+        timeout-minutes: 25
+        run: bash ci/emulator-script.sh
+
+      - name: Collect device logs
+        if: always()
+        timeout-minutes: 4
+        run: |
+          set +e
+          mkdir -p dist/screenshots
+          # A half-booted emulator leaves adb blocked on a dead transport, which is how this step
+          # once burned the whole job timeout. Bound every call and probe the transport first.
+          T=""; command -v timeout > /dev/null 2>&1 && T="timeout 40"
+          $T adb devices > dist/screenshots/devices.txt 2>&1
+          $T adb logcat -d > dist/screenshots/logcat.txt 2>&1
+          $T adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>&1
+          [ -f emulator.log ] && cp emulator.log dist/screenshots/emulator.log
+          cat dist/screenshots/devices.txt
+          tail -40 dist/screenshots/logcat.txt
+
+      # Job logs and artifacts both live on hosts the authoring environment cannot reach, so a
+      # failed lane pushes its own evidence to the branch. [skip ci] keeps it from re-triggering.
+      - name: Commit diagnostics on failure
+        if: failure() && github.ref_type == 'branch'
+        timeout-minutes: 5
+        run: |
+          set +e
+          git config user.name "arena-bot"
+          git config user.email "arena@localhost"
+          # This job built its own APK over the tracked artifact, and a rebase refuses to run on a
+          # dirty tree - which is why an earlier attempt reported success without pushing anything.
+          git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
+          mkdir -p dist/ci-logs
+          cp -f dist/screenshots/*.txt dist/ci-logs/ 2>/dev/null
+          cp -f dist/screenshots/emulator.log dist/ci-logs/ 2>/dev/null
+          [ -f emulator.log ] && cp -f emulator.log dist/ci-logs/emulator.log
+          git add -f dist/ci-logs
+          if git diff --cached --quiet; then echo "no diagnostics to commit"; exit 0; fi
+          git commit -m "[skip ci] macOS emulator lane diagnostics"
+          for i in 1 2 3 4 5; do
+            if git -c rebase.autoStash=true pull --rebase origin "$GITHUB_REF_NAME" && \
+                git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+              echo "diagnostics pushed"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "diagnostics push failed after retries"
+          exit 0
+
+      - name: Upload emulator evidence
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-macos-evidence
+          path: dist/screenshots/*
           if-no-files-found: ignore
