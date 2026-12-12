@@ -1,0 +1,113 @@
+runner: Darwin arm64 -> abi arm64-v8a, image system-images;android-34;google_apis;arm64-v8a
+accelerator: kern.hv_support: 0
+accelerator: kern.hv_vmm_present: 1
+accelerator: accel:
+accelerator: 0
+accelerator: Hypervisor.Framework OS X Version 26.7
+accelerator: accel
+accelerator: hypervisor.framework
+installing system-images;android-34;google_apis;arm64-v8a
+yes: standard output: Broken pipe
+Loading package information...                                                  Loading local repository...                                                     [                                       ] 3% Loading local repository...        [                                       ] 3% Fetch remote repository...         [=                                      ] 3% Fetch remote repository...         [=                                      ] 4% Fetch remote repository...         [=                                      ] 5% Fetch remote repository...         [==                                     ] 5% Fetch remote repository...         [==                                     ] 6% Fetch remote repository...         [==                                     ] 7% Fetch remote repository...         [==                                     ] 7% Computing updates...               [===                                    ] 8% Computing updates...               [===                                    ] 10% Computing updates...              [===                                    ] 10% Installing Google APIs ARM 64 v8a [===                                    ] 10% Downloading arm64-v8a-34_r14.zip..[====                                   ] 10% Downloading arm64-v8a-34_r14.zip..[====                                   ] 11% Downloading arm64-v8a-34_r14.zip..[====                                   ] 12% Downloading arm64-v8a-34_r14.zip..[=====                                  ] 13% Downloading arm64-v8a-34_r14.zip..[=====                                  ] 14% Downloading arm64-v8a-34_r14.zip..[=====                                  ] 15% Downloading arm64-v8a-34_r14.zip..[======                                 ] 15% Downloading arm64-v8a-34_r14.zip..[======                                 ] 16% Downloading arm64-v8a-34_r14.zip..[======                                 ] 17% Downloading arm64-v8a-34_r14.zip..[=======                                ] 18% Downloading arm64-v8a-34_r14.zip..[=======                                ] 19% Downloading arm64-v8a-34_r14.zip..[=======                                ] 20% Downloading arm64-v8a-34_r14.zip..[========                               ] 20% Downloading arm64-v8a-34_r14.zip..[========                               ] 21% Downloading arm64-v8a-34_r14.zip..[========                               ] 22% Downloading arm64-v8a-34_r14.zip..[=========                              ] 23% Downloading arm64-v8a-34_r14.zip..[=========                              ] 24% Downloading arm64-v8a-34_r14.zip..[=========                              ] 25% Downloading arm64-v8a-34_r14.zip..[==========                             ] 25% Downloading arm64-v8a-34_r14.zip..[==========                             ] 26% Downloading arm64-v8a-34_r14.zip..[==========                             ] 27% Downloading arm64-v8a-34_r14.zip..[===========                            ] 28% Downloading arm64-v8a-34_r14.zip..[===========                            ] 29% Downloading arm64-v8a-34_r14.zip..[===========                            ] 30% Downloading arm64-v8a-34_r14.zip..[============                           ] 30% Downloading arm64-v8a-34_r14.zip..[============                           ] 31% Downloading arm64-v8a-34_r14.zip..[============                           ] 32% Downloading arm64-v8a-34_r14.zip..[============                           ] 33% Downloading arm64-v8a-34_r14.zip..[============                           ] 33% Unzipping...                      [============                           ] 33% Unzipping... arm64-v8a/NOTICE.txt [=============                          ] 33% Unzipping... arm64-v8a/NOTICE.txt [=============                          ] 33% Unzipping... arm64-v8a/VerifiedBoo[=============                          ] 33% Unzipping... arm64-v8a/advancedFea[=============                          ] 33% Unzipping... arm64-v8a/build.prop [=============                          ] 33% Unzipping... arm64-v8a/encryptionk[=============                          ] 33% Unzipping... arm64-v8a/kernel-ranc[=============                          ] 33% Unzipping... arm64-v8a/ramdisk.img[=============                          ] 33% Unzipping... arm64-v8a/source.prop[=============                          ] 33% Unzipping... arm64-v8a/system.img [=============                          ] 34% Unzipping... arm64-v8a/system.img [=============                          ] 35% Unzipping... arm64-v8a/system.img [==============                         ] 35% Unzipping... arm64-v8a/system.img [==============                         ] 36% Unzipping... arm64-v8a/system.img [==============                         ] 37% Unzipping... arm64-v8a/system.img [===============                        ] 38% Unzipping... arm64-v8a/system.img [===============                        ] 39% Unzipping... arm64-v8a/system.img [===============                        ] 40% Unzipping... arm64-v8a/system.img [================                       ] 40% Unzipping... arm64-v8a/system.img [================                       ] 41% Unzipping... arm64-v8a/system.img [================                       ] 42% Unzipping... arm64-v8a/system.img [=================                      ] 43% Unzipping... arm64-v8a/system.img [=================                      ] 44% Unzipping... arm64-v8a/system.img [=================                      ] 45% Unzipping... arm64-v8a/system.img [==================                     ] 45% Unzipping... arm64-v8a/system.img [==================                     ] 46% Unzipping... arm64-v8a/system.img [==================                     ] 47% Unzipping... arm64-v8a/system.img [===================                    ] 48% Unzipping... arm64-v8a/system.img [===================                    ] 49% Unzipping... arm64-v8a/system.img [===================                    ] 50% Unzipping... arm64-v8a/system.img [====================                   ] 50% Unzipping... arm64-v8a/system.img [====================                   ] 51% Unzipping... arm64-v8a/system.img [====================                   ] 52% Unzipping... arm64-v8a/system.img [=====================                  ] 53% Unzipping... arm64-v8a/system.img [=====================                  ] 54% Unzipping... arm64-v8a/system.img [=====================                  ] 55% Unzipping... arm64-v8a/system.img [=====================                  ] 55% Unzipping... arm64-v8a/userdata.im[=====================                  ] 55% Unzipping... arm64-v8a/vendor.img [=====================                  ] 55% Unzipping... arm64-v8a/data/local.[=====================                  ] 55% Unzipping... arm64-v8a/data/misc/G[=====================                  ] 55% Unzipping... arm64-v8a/data/misc/a[=====================                  ] 55% Unzipping... arm64-v8a/data/misc/e[=====================                  ] 55% Unzipping... arm64-v8a/data/misc/m[=====================                  ] 55% Unzipping... arm64-v8a/data/misc/p[=======================================] 100% Unzipping... arm64-v8a/data/misc/
+
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       [=========                              ] 25% Fetch remote repository...        [=======================================] 100% Fetch remote repository...       
+Auto-selecting single ABI arm64-v8a
+AVD created by avdmanager
+AVDs visible to the emulator: tracker-test 
+config.ini: hw.cpu.arch=arm64 image.sysdir.1=system-images/android-34/google_apis/arm64-v8a/
+emulator pid 2509 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -no-updates)
+the emulator process exited while booting
+INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | Found systemPath /Users/runner/Library/Android/sdk/system-images/android-34/google_apis/arm64-v8a/
+unknown option: -no-updates
+please use -help for a list of valid options
+the emulator rejected -no-updates; dropping it and retrying
+emulator pid 2751 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
+the emulator process exited while booting
+INFO         | Disabling sparse binding feature support
+INFO         | Sending adb public key [QAAAAIU3dSKz1m2ofFkznbxB5zSftcBlaF279isSQnwE9yNE702D9UGrpYD46Y3uvdWlg2qQV1RtTzm3zInhlR/ljmKH6X4YSLw3jckjpH6DvfHA/X5QtbfKYNfn/f9AYsLy2a+7yr7RUoVK58tyqBMHCszL33rfsnXj/Lbo8Y6S75fqze4Ht0EMTG/elwQLGg6/lNoTxyU/I3r3bYJwtGx9u2vLnPapai+wVHD3wc2Fmf4UoX/35G3kq0ycbX+SF0m77uAjXjpqP4zdZbL9IbqhAABIA70h5HMESl5/B+GnwQFRwc94wlN7j/GW0Jck50Vycpc0wdUaHHO5oBmCEFjHZ0OdP+jkuTf/pgBYiORVzzTgHhVKSiNjzndq7cVecCpC9AvkbegGfrXQQjNCAPBkrd9I6Y394OYZN7VMpG7TJqYL9F1QnMjzi73HuP412/ZvJwihR7Q7SK5ygRcGwCSNPL1/BvIA4b2JJVp5rbXNXGg3M4SNuuBwJuG4QWqnuL2K028Jhu030eUIXk7pIAc8WJuwyRT+Z1um9tyIpviQFxHN5IelhR4BIQXDORfphpsdOLH6yoYWXluL8pIsqN50crTMmhCKbCvxVLVKibkOWRmXhCuzNqd6JNafdI7hXTA+hrfOGtJG5CN4grYOkmSsLBJaSfvHKMyB6+KIS89WcQ9kpl/KtwEAAQA= runner@unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=a003600.virtio_mmio
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196609
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAIU3dSKz1m2ofFkznbxB5zSftcBlaF279isSQnwE9yNE702D9UGrpYD46Y3uvdWlg2qQV1RtTzm3zInhlR/ljmKH6X4YSLw3jckjpH6DvfHA/X5QtbfKYNfn/f9AYsLy2a+7yr7RUoVK58tyqBMHCszL33rfsnXj/Lbo8Y6S75fqze4Ht0EMTG/elwQLGg6/lNoTxyU/I3r3bYJwtGx9u2vLnPapai+wVHD3wc2Fmf4UoX/35G3kq0ycbX+SF0m77uAjXjpqP4zdZbL9IbqhAABIA70h5HMESl5/B+GnwQFRwc94wlN7j/GW0Jck50Vycpc0wdUaHHO5oBmCEFjHZ0OdP+jkuTf/pgBYiORVzzTgHhVKSiNjzndq7cVecCpC9AvkbegGfrXQQjNCAPBkrd9I6Y394OYZN7VMpG7TJqYL9F1QnMjzi73HuP412/ZvJwihR7Q7SK5ygRcGwCSNPL1/BvIA4b2JJVp5rbXNXGg3M4SNuuBwJuG4QWqnuL2K028Jhu030eUIXk7pIAc8WJuwyRT+Z1um9tyIpviQFxHN5IelhR4BIQXDORfphpsdOLH6yoYWXluL8pIsqN50crTMmhCKbCvxVLVKibkOWRmXhCuzNqd6JNafdI7hXTA+hrfOGtJG5CN4grYOkmSsLBJaSfvHKMyB6+KIS89WcQ9kpl/KtwEAAQA= runner@unknown
+INFO         |   androidboot.qemu.avd_name=tracker-test
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2340
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=7d083757a5e20cd0c568182e509f6d02da844505ce73ef80b2f1ada3f02ae18c
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6656
+INFO         |   androidboot.veritymode=enforcing
+HVF error: HV_UNSUPPORTED
+qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
+WARNING      | QEMU main loop exits abnormally with code 1
+INFO         | Wait for emulator (pid 2751) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+INFO         | Wait for emulator (pid 2751) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+INFO         | removeAll
+retrying with -gpu host
+emulator pid 2803 (gpu host, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
+the emulator process exited while booting
+INFO         | Sending adb public key [QAAAAIU3dSKz1m2ofFkznbxB5zSftcBlaF279isSQnwE9yNE702D9UGrpYD46Y3uvdWlg2qQV1RtTzm3zInhlR/ljmKH6X4YSLw3jckjpH6DvfHA/X5QtbfKYNfn/f9AYsLy2a+7yr7RUoVK58tyqBMHCszL33rfsnXj/Lbo8Y6S75fqze4Ht0EMTG/elwQLGg6/lNoTxyU/I3r3bYJwtGx9u2vLnPapai+wVHD3wc2Fmf4UoX/35G3kq0ycbX+SF0m77uAjXjpqP4zdZbL9IbqhAABIA70h5HMESl5/B+GnwQFRwc94wlN7j/GW0Jck50Vycpc0wdUaHHO5oBmCEFjHZ0OdP+jkuTf/pgBYiORVzzTgHhVKSiNjzndq7cVecCpC9AvkbegGfrXQQjNCAPBkrd9I6Y394OYZN7VMpG7TJqYL9F1QnMjzi73HuP412/ZvJwihR7Q7SK5ygRcGwCSNPL1/BvIA4b2JJVp5rbXNXGg3M4SNuuBwJuG4QWqnuL2K028Jhu030eUIXk7pIAc8WJuwyRT+Z1um9tyIpviQFxHN5IelhR4BIQXDORfphpsdOLH6yoYWXluL8pIsqN50crTMmhCKbCvxVLVKibkOWRmXhCuzNqd6JNafdI7hXTA+hrfOGtJG5CN4grYOkmSsLBJaSfvHKMyB6+KIS89WcQ9kpl/KtwEAAQA= runner@unknown]
+INFO         | Userspace boot properties:
+INFO         |   androidboot.boot_devices=a003600.virtio_mmio
+INFO         |   androidboot.dalvik.vm.heapsize=576m
+INFO         |   androidboot.debug.hwui.renderer=skiagl
+INFO         |   androidboot.debug.sf.nobootanimation=1
+INFO         |   androidboot.hardware=ranchu
+INFO         |   androidboot.hardware.gltransport=pipe
+INFO         |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=131072
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAIU3dSKz1m2ofFkznbxB5zSftcBlaF279isSQnwE9yNE702D9UGrpYD46Y3uvdWlg2qQV1RtTzm3zInhlR/ljmKH6X4YSLw3jckjpH6DvfHA/X5QtbfKYNfn/f9AYsLy2a+7yr7RUoVK58tyqBMHCszL33rfsnXj/Lbo8Y6S75fqze4Ht0EMTG/elwQLGg6/lNoTxyU/I3r3bYJwtGx9u2vLnPapai+wVHD3wc2Fmf4UoX/35G3kq0ycbX+SF0m77uAjXjpqP4zdZbL9IbqhAABIA70h5HMESl5/B+GnwQFRwc94wlN7j/GW0Jck50Vycpc0wdUaHHO5oBmCEFjHZ0OdP+jkuTf/pgBYiORVzzTgHhVKSiNjzndq7cVecCpC9AvkbegGfrXQQjNCAPBkrd9I6Y394OYZN7VMpG7TJqYL9F1QnMjzi73HuP412/ZvJwihR7Q7SK5ygRcGwCSNPL1/BvIA4b2JJVp5rbXNXGg3M4SNuuBwJuG4QWqnuL2K028Jhu030eUIXk7pIAc8WJuwyRT+Z1um9tyIpviQFxHN5IelhR4BIQXDORfphpsdOLH6yoYWXluL8pIsqN50crTMmhCKbCvxVLVKibkOWRmXhCuzNqd6JNafdI7hXTA+hrfOGtJG5CN4grYOkmSsLBJaSfvHKMyB6+KIS89WcQ9kpl/KtwEAAQA= runner@unknown
+INFO         |   androidboot.qemu.avd_name=tracker-test
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2340
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=7d083757a5e20cd0c568182e509f6d02da844505ce73ef80b2f1ada3f02ae18c
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6656
+INFO         |   androidboot.veritymode=enforcing
+HVF error: HV_UNSUPPORTED
+qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
+WARNING      | QEMU main loop exits abnormally with code 1
+INFO         | Wait for emulator (pid 2803) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+INFO         | Wait for emulator (pid 2803) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+
+INFO         | removeAll
+INFO         | Activated packet streamer for bluetooth emulation
+FAILED: the emulator did not boot
+List of devices attached
+
