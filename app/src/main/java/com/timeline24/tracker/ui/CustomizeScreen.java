@@ -733,6 +733,8 @@ public final class CustomizeScreen extends Screen {
     final ArrayList<Integer> parts = new ArrayList<Integer>();
     LinearLayout host;
     TextView total;
+    /** Held so repaint() can disable it at the part limit instead of letting it tap dead. */
+    TextView addPart;
 
     SplitEditor(Task task) {
       this.activity = activity();
@@ -784,6 +786,13 @@ public final class CustomizeScreen extends Screen {
         host.addView(line, lineParams);
       }
       updateTotal();
+      // The remove buttons are dimmed when a split is down to two parts; the add button has to say
+      // the same at the other end, or it looks live and does nothing at the limit.
+      boolean canAdd = parts.size() < RoutineEngine.MAX_SPLIT_PARTS;
+      if (addPart != null) {
+        addPart.setEnabled(canAdd);
+        addPart.setAlpha(canAdd ? 1f : 0.35f);
+      }
     }
 
     /** The engine rejects a split whose parts do not add up; the sheet says so up front. */
@@ -832,7 +841,8 @@ public final class CustomizeScreen extends Screen {
     body.addView(editor.total, totalParams);
 
     LinearLayout controls = Widgets.row(c, ds);
-    TextView addPart = Widgets.tonalButton(c, ds, s(R.string.split_add_part), ds.accent);
+    final TextView addPart = Widgets.tonalButton(c, ds, s(R.string.split_add_part), ds.accent);
+    editor.addPart = addPart;
     addPart.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View view) {

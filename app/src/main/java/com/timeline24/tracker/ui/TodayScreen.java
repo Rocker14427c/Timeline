@@ -317,6 +317,24 @@ public final class TodayScreen extends Screen {
     root.addView(card, Widgets.fill());
   }
 
+  /**
+   * Asks the launcher to pin the home-screen widget, which is what the card's button says it does.
+   * Needs no permission and no network. Returns false when this launcher cannot pin, so the caller
+   * can fall back to the widget settings, where the theme and compact mode live.
+   */
+  private boolean requestPinWidget() {
+    try {
+      android.appwidget.AppWidgetManager manager =
+          android.appwidget.AppWidgetManager.getInstance(activity());
+      android.content.ComponentName provider = new android.content.ComponentName(activity(),
+          com.timeline24.tracker.MainWidgetProvider.class);
+      if (manager == null || !manager.isRequestPinAppWidgetSupported(provider)) return false;
+      return manager.requestPinAppWidget(provider, null, null);
+    } catch (Throwable ignored) {
+      return false;
+    }
+  }
+
   private void buildWidgetHint(LinearLayout root) {
     Activity c = activity();
     Ds ds = ds();
@@ -333,7 +351,10 @@ public final class TodayScreen extends Screen {
     add.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View view) {
-        host.selectTab(3);
+        // The button says "add widget to home screen", so it has to ask the launcher to pin one.
+        // It used to switch to the Settings tab, which cannot add a widget either, so the only
+        // control on this card did not do the one thing it claimed.
+        if (!requestPinWidget()) host.selectTab(3);
       }
     });
     card.addView(add, addParams);
