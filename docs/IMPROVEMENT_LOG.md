@@ -223,6 +223,17 @@ place. The self-test found two defects on its first run and one of them was its 
 counter it shared with the real run before each expectation, so the good fixture's verdict was recorded and
 then discarded, and it printed FAIL while exiting 0. The same defect, one level up. It keeps its own tally.
 
+Publishing the report took the failures from 66 to 1, and the survivor was the same mistake in a third
+place: the dex check carried a handwritten list of classes and put `Fmt` in the root package, where it has
+never lived. It is `core/Fmt.java`, and the APK had contained `Lcom/timeline24/tracker/core/Fmt;` all along.
+`build.sh` compiles every `.java` under `app/src/main/java`, so the tree *is* the list - the check now derives
+its expectations from it, and the self-test's fixture derives its dex from it too, because a fixture written
+by hand would drift from the source exactly as the check did and then prove only that the two agree with each
+other. It also asserts the generated `BuildConfig` is in the dex, which is the proof that the version the
+About screen shows was compiled in rather than typed a second time. Deriving the list changed the wording of
+its failures, and the self-test's expectation for a dropped class stopped matching - caught by the self-test
+on its first run, which is the only reason it was caught at all.
+
 Three things follow. The step's exit status is now the script's, with the failure in an annotation. Its
 report is teed into `dist/ci-logs/linux/apk-checks.txt`, because the script's own log lives at
 `dist/ci-logs/static-checks.log`, which no step committed - so the built artifact's version, size and digest

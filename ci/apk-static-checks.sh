@@ -120,14 +120,16 @@ EOF
     echo "  spec resource 0x7f070002 $PKG:drawable/icbg_${c}_glow:" >> "$d/res.txt"
   done
   echo "  spec resource 0x7f070099 $PKG:drawable/ic_refresh:" >> "$d/res.txt"
+  # Derived from the tree for the same reason the check is: a fixture listing classes by hand would
+  # drift from the source exactly as the hardcoded check did, and then the self-test would be proving
+  # that the check agrees with the fixture rather than with the app.
   : > "$d/dex.txt"
-  for cls in Tracker Fmt RoutineCodec WidgetRenderer WidgetService MainWidgetProvider TickReceiver \
-             TapReceiver SystemEventsReceiver MainActivity; do
-    echo "Lcom/timeline24/tracker/$cls;" >> "$d/dex.txt"
-  done
-  for cls in TrackerEngine RoutineEngine Palette Reports BackupCodec; do
-    echo "Lcom/timeline24/tracker/core/$cls;" >> "$d/dex.txt"
-  done
+  local src rel
+  while IFS= read -r src; do
+    rel="${src#app/src/main/java/}"
+    echo "L${rel%.java};" >> "$d/dex.txt"
+  done < <(find app/src/main/java -name '*.java' | sort)
+  echo "Lcom/timeline24/tracker/BuildConfig;" >> "$d/dex.txt"
   echo "rc=0" > "$d/sig.txt"
 
   if [ "$kind" = bad ]; then
@@ -140,6 +142,7 @@ EOF
     sed -i '/MainWidgetProvider/d' "$d/man.txt"
     sed -i '/id\/header_refresh/d' "$d/res.txt"
     sed -i '/tracker\/MainActivity;/d' "$d/dex.txt"
+    sed -i '/tracker\/BuildConfig;/d' "$d/dex.txt"
     printf 'DOES NOT VERIFY\nERROR: JAR signer META-INF/CERT.SF: invalid signature\nrc=1\n' > "$d/sig.txt"
   fi
 }
@@ -241,16 +244,29 @@ run_checks() {  # $1 = directory holding badge.txt res.txt man.txt widget.txt de
   done
   grep -q "drawable/ic_refresh" "$T/res.txt" && ok "drawable ic_refresh" || bad "drawable ic_refresh missing"
 
-  # Every application class landed in the dex
-  for cls in Tracker Fmt RoutineCodec WidgetRenderer WidgetService MainWidgetProvider TickReceiver \
-             TapReceiver SystemEventsReceiver MainActivity; do
-    grep -q "Lcom/timeline24/tracker/$cls;" "$T/dex.txt" \
-      && ok "class $cls in dex" || bad "class $cls missing from dex"
-  done
-  for cls in TrackerEngine RoutineEngine; do
-    grep -q "Lcom/timeline24/tracker/core/$cls;" "$T/dex.txt" \
-      && ok "core class $cls in dex" || bad "core class $cls missing from dex"
-  done
+  # Every application class landed in the dex, derived from the source tree rather than written down.
+  # A written-down list drifts, and this one had Fmt in the root package when it has always lived in
+  # core/: the check looked for Lcom/timeline24/tracker/Fmt; and the APK contained
+  # Lcom/timeline24/tracker/core/Fmt;, so the last of the 66 failures was a claim about a package name
+  # rather than about the artifact. build.sh compiles every .java under app/src/main/java, so the tree is
+  # the list.
+  local src rel total=0 missing=0
+  while IFS= read -r src; do
+    rel="${src#app/src/main/java/}"
+    rel="${rel%.java}"
+    total=$((total+1))
+    if grep -Fq "L$rel;" "$T/dex.txt"; then
+      :
+    else
+      bad "class $rel missing from dex"
+      missing=$((missing+1))
+    fi
+  done < <(find app/src/main/java -name '*.java' | sort)
+  [ "$missing" -eq 0 ] && ok "all $total application classes are in the dex"
+  # Generated from the manifest at build time, so its presence is the proof that the version the About
+  # screen shows was compiled in rather than typed a second time.
+  grep -Fq "Lcom/timeline24/tracker/BuildConfig;" "$T/dex.txt" \
+    && ok "BuildConfig in dex (generated from the manifest)" || bad "BuildConfig missing from dex"
 
   # Signature valid
   grep -q "rc=0" "$T/sig.txt" && ok "APK signature valid" || bad "APK signature invalid"
@@ -310,7 +326,9 @@ self_test() {
   # another one fails loudly enough to hide it.
   for expect in "INTERNET" "versionCode is '6'" "minSdk 26" "BOOT_COMPLETED permission" \
                 "MainWidgetProvider not registered" "resource id header_refresh missing" \
-                "class MainActivity missing from dex" "APK signature invalid"; do
+                "class com/timeline24/tracker/MainActivity missing from dex" \
+                "BuildConfig missing from dex" \
+                "APK signature invalid"; do
     fails=0
     tmp=$(mktemp -d)
     write_fixture "$tmp" bad
