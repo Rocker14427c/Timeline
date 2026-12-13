@@ -77,6 +77,22 @@ wide - so Move up and Move down moved into the overflow sheet the row already ha
 the handle for a thumb, the sheet for a screen reader. The direction that cannot apply is left out rather than
 shown disabled.
 
+**The chips were 40dp, and the source rule had a hole exactly their shape.** With the capture pipeline
+finally reporting the truth, the gate found 14 violations across four configurations and all 14 were real:
+the choice chips in the new-task and edit-task sheets measured 54x40dp, 44x40dp, 59x40dp.
+`Widgets.choiceChip` set a 40dp minimum, and those chips are the only way to pick a task template, a
+duration, a day boundary or a recovery donor - seven call sites across six files. They are 48dp in both axes
+now. The static rule that should have caught it first only inspected builders with "utton" in the method
+name, so `choiceChip` and `iconChip` were invisible to it; it now covers any builder that makes its view
+clickable, in both axes, and reports 7 errors against the shipped tree including
+`choiceChip() sets a 40dp minimum height`.
+
+Before that, one run reported **404 violations** and almost none were real, because the app-side dump
+reported every child a scroll view had laid out below its viewport - measured, positioned, invisible. The
+rule written to catch a button pushed off the display fired instead on every row of every long list in the
+app. The dump now drops anything an ancestor clips away and reports two rectangles per node, and the gate
+judges position by the visible one and size by the view's own. 404 became 14.
+
 **The palette had never been measured.** `tools/check-contrast.py` computes WCAG 2.1 ratios from the theme
 attributes, the colour table and `Palette.SWATCHES` - the same sources the app reads - for all three themes
 and all sixteen accents: 68 pairings. Run over the shipped v1.3.51 colours, 16 fail; over the current tree,

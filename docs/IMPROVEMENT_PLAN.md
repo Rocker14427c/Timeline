@@ -5,32 +5,26 @@ ordered by what blocks a release, then by what a user would notice, then by debt
 
 ## 1. Blocking the release
 
-**Read the layout gate's report for all four configurations.** Until the stdin fix, only `411x914-f1.0-dark`
-was ever captured, so three quarters of the acceptance criteria - light theme, 360x640 at font scale 2.0, and
-320x568 at font scale 2.0 - have never been audited at all. Their findings are unknown, not absent.
+**Read the layout gate's report for all four configurations — done.** 49 dumps across all four, no required
+capture failures. The first complete run reported 404 violations, 400 of which were an artifact of the dump
+reporting content a scroll view had clipped away; once that was fixed, 14 remained and all 14 were real (the
+40dp choice chips). Fixed, and the static rule that should have caught them first no longer has the hole that
+let them through.
 
-- *Check:* `dist/ci-logs/linux/layout-gate.md` reports dumps from 4 configurations, and the capture log names
-  the screens each produced. The consolidated annotation carries the same content.
-- *Then:* every `outside-display`, `system-bar`, `touch-target` and `zero-size` finding is either fixed or
-  recorded here with a reason. A finding that is left alone without a reason is how the shipped build got where
-  it was.
+**Confirm the app-side dump reaches the screens `uiautomator` cannot — done.** Every dump in the last run came
+`from app`, including all five tour pages, Today, and every sheet and picker. The picker dumps are 6-15 KB -
+the dialog alone - where the same captures used to be 37 KB of the settings screen behind them. Today's tree
+(38,948 bytes) is distinct from the tour's (45,499-53,530), which is the proof that the tour was dismissed
+rather than captured four times under different names. `uiautomator` was not needed once; it remains as the
+fallback for a window the app cannot describe.
 
-**Confirm the app-side dump reaches the screens `uiautomator` cannot.** Today, the first-run tour and every
-sheet opened above them never go idle, so they depend on `LayoutCheck.dumpHierarchy`. If that path fails, the
-capture fails loudly as a required capture rather than quietly auditing the wrong screen - which is the correct
-behaviour, but it means the release is blocked on it.
+**Verify the sheet's insets on a device — partially done.** No `system-bar` finding on any `sheet-*` or
+`picker-*` dump, which is the half a geometry rule can prove. What it cannot prove is the opposite mistake: a
+dialog window that the system already insets, padded a second time by the sheet, leaving a bar's height of dead
+space above the action row. Only the screenshots show that, and nobody has looked at them.
 
-- *Check:* the capture log shows `from app` for `today`, `today-fresh`, `today-live`, `onboarding-*` and the
-  `sheet-*` / `picker-*` screens, and `from uiautomator` for the idle ones. A run where every screen says
-  `from app` means `uiautomator` is failing more than expected and is worth a look.
-
-**Verify the sheet's insets on a device, not in reasoning.** The bottom sheet now pads by its own window's
-navigation inset, read after it is shown. Whether a dialog window is laid out inside the stable frame or across
-the whole display is exactly the kind of thing that differs between an emulator image and a phone, and the two
-possible mistakes look different: buttons under the bar, or a bar's height of dead space above them.
-
-- *Check:* the gate reports no `system-bar` finding on any `sheet-*` or `picker-*` dump, and the screenshots
-  show the action row sitting just above the bar rather than floating well clear of it.
+- *Check:* a human looks at `sheet-new-task.png` and `picker-theme.png` from the artifact and says whether the
+  action row sits just above the bar or well clear of it.
 
 **Bump to 1.4.0 / versionCode 7 and publish.** The manifest is still `1.3.51` / `6`, which is the version the
 bug reports were filed against. `BuildConfig` is generated from the manifest, so the manifest is the only place

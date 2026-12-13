@@ -25,8 +25,9 @@ Errors (exit 1):
                         grows to three or four lines. (B2)
   trailing-prose        a literal string longer than --max-trailing in settingRow's trailing slot.
                         That slot is for a current value: a theme name, a time, a date. (B2)
-  small-touch-target    a minimum height under 48dp on a button builder. 48dp is the platform's own
-                        minimum and what ui-gate.py measures against a rendered dump. (B2 class)
+  small-touch-target    a minimum width or height under 48dp on a builder in Widgets.java that makes
+                        its view clickable. 48dp is the platform's own minimum and what ui-gate.py
+                        measures against a rendered dump. (B2 class)
 
 Warnings (reported, not fatal):
 
@@ -53,6 +54,7 @@ METHOD = re.compile(
     r"\n[ \t]*(?:public|private|protected|static|final|synchronized|[ \t])*"
     r"[\w<>\[\], .?]+?[ \t]+(\w+)\s*\(([^)]*)\)[^;{]*\{")
 DP_HEIGHT = re.compile(r"setMin(?:imum)?Height\(\s*(?:\w+)\.dp\(\s*(\d+)\s*\)\s*\)")
+DP_WIDTH = re.compile(r"setMin(?:imum)?Width\(\s*(?:\w+)\.dp\(\s*(\d+)\s*\)\s*\)")
 STRING_REF = re.compile(r"R\.string\.(\w+)")
 
 
@@ -232,15 +234,20 @@ def rule_small_touch_target(source, path, root, report, strings):
     if "Widgets.java" not in path:
         return
     for name, params, body in methods(source):
-        if "utton" not in name:
+        # Not just the builders with "Button" in the name. That filter let choiceChip through at a
+        # 40dp minimum, and the device gate found what this rule should have: seven call sites, and
+        # the chips are the only way to pick a task template, a duration, a day boundary or a
+        # recovery donor. A builder that makes its view clickable is a target whatever it is called.
+        if "utton" not in name and "setClickable(true)" not in body:
             continue
-        # setMinHeight and setMinimumHeight are set together, so report the method once.
-        smallest = [int(m.group(1)) for m in DP_HEIGHT.finditer(body)]
-        if smallest and min(smallest) < 48:
-            report.error("small-touch-target", relative(path, root),
-                         source[:source.find(body)].count("\n") + 1,
-                         "%s() sets a %ddp minimum height, under the 48dp minimum"
-                         % (name, min(smallest)))
+        # setMinHeight and setMinimumHeight are set together, so report the method once per axis.
+        for axis, pattern in (("height", DP_HEIGHT), ("width", DP_WIDTH)):
+            smallest = [int(m.group(1)) for m in pattern.finditer(body)]
+            if smallest and min(smallest) < 48:
+                report.error("small-touch-target", relative(path, root),
+                             source[:source.find(body)].count("\n") + 1,
+                             "%s() sets a %ddp minimum %s, under the 48dp minimum"
+                             % (name, min(smallest), axis))
 
 
 def rule_row_summary_long(source, path, root, report, strings, limit):

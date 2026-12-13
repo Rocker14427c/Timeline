@@ -139,6 +139,26 @@ with an explicit `new LinearLayout.LayoutParams(ds.dp(36), ds.dp(48))`, and an e
 and the Customize row carries four controls instead of six, because six fixed widths left the task's own name
 about 58dp at 320dp wide.
 
+The second round of device findings, after the capture pipeline was fixed, was 14 violations and every
+one of them real:
+
+```
+sheet-new-task       TextView "Walk"   54x40dp   [53,1398][196,1503]
+sheet-new-task       TextView "Eat"    44x40dp   [392,1398][508,1503]
+sheet-edit-task      TextView "Study"  59x40dp   [217,1230][371,1335]
+... 11 more, the same chips in the same three sheets
+```
+
+`Widgets.choiceChip` set a 40dp minimum height, and the chips are the only way to pick a task template,
+a duration, a day boundary or a recovery donor - seven call sites across six files. They are 48dp in both
+axes now.
+
+The more interesting failure was that the **source rules did not catch it**. `small-touch-target` only
+inspected builders in `Widgets.java` with "utton" in the method name, so `choiceChip` and `iconChip`
+were never looked at. The device found what the static rule had a hole for, and the rule now covers any
+builder that makes its view clickable, in both axes. Against the shipped v1.3.51 tree it reports 7
+errors including `choiceChip() sets a 40dp minimum height`; against this tree, none.
+
 ### What the audit itself got wrong
 
 The next run reported nine violations that could not all be true: the same `Switch` at byte-identical bounds
@@ -150,7 +170,21 @@ So one screen's tree was audited as another's, and three error messages were aud
 trees. The gate was not wrong about the rules; it was being handed the wrong evidence, and reporting it
 confidently.
 
-Three things changed as a result:
+The next run reported **404 violations across four configurations**, and almost none were real. The
+app-side dump walked the view tree and reported every child it found, including the ones a scroll view
+had laid out below its viewport: measured, positioned, invisible. The rule written to catch a button
+pushed off the display by a broken overlay instead fired on every row of every long list in the app -
+400 of the 404 were `outside-display` on scrollable content. Three more were rows half scrolled out of
+a list, which overlap the navigation bar in their own coordinates while the part the user can see does
+not.
+
+So the dump now carries the rectangle each ancestor is visible through and drops anything that does not
+intersect it, and it reports two rectangles per node: `bounds`, the view's own, as uiautomator gives it,
+and `visible-bounds`, what survives the clipping. The gate judges position by the second and size by the
+first - a 48dp control half scrolled away is still a 48dp control - and a finding says which rectangle
+it judged. Dumps without `visible-bounds` behave exactly as before. 404 became 14.
+
+Four things changed as a result of these two episodes:
 
 - A dump is validated for size and for an XML or `hierarchy` declaration, and the device file is removed
   before each attempt, so a failed capture fails loudly as a *required capture* instead of being attributed to
@@ -214,13 +248,12 @@ Stated plainly, because an audit that implies more coverage than it has is worse
 - **No rotation, no split screen, no foldable.** The captures are portrait at four fixed sizes.
 - **No input-method testing.** Sheets resize for the keyboard (`SOFT_INPUT_ADJUST_RESIZE`), but no lane opens
   a keyboard and re-audits.
-- **No configuration has yet produced a complete report.** All four are now captured, but the run that
-  proved it was cut off by its own time budget halfway through the fourth, so the gate never ran over them.
-  The findings for the light theme, for 360x640 and for 320x568 at font scale 2.0 are pending, not absent.
-- **The tour has never been audited past its first page, and Today has not been audited at all.** Labels could
-  not be found on either, so the tour was never advanced or dismissed and the three captures named `today`,
-  `today-fresh` and `today-live` were the tour's tree again - byte-identical to `onboarding-1`. The label
-  search now uses the same dump source as the captures; until a run shows pages 2 to 4 and a Today tree that
-  differs from the tour's, neither screen has been checked.
+- **A sheet that has been scrolled is not being audited as scrolled.** The capture named
+  `sheet-new-task-scrolled` produces a tree identical to the one before it, and the capture log says so. At
+  the sizes captured so far the sheet's body fits without scrolling, which would make the two genuinely the
+  same; that has not been distinguished from a swipe that lands nowhere.
+- **Nothing outside the app's own window is audited.** The home-screen widget and the Quick Settings tile are
+  built by `WidgetRenderer` and cannot be captured this way; their colours are checked statically, their
+  geometry is not.
 - **A rule only catches the mistake it was written for.** The six source rules and four device rules encode
   specific defects, all of which really shipped. They are not a proof that the interface is correct.

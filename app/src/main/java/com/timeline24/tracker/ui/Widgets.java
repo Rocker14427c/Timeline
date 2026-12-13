@@ -180,8 +180,13 @@ public final class Widgets {
     shape.setColor(background);
     shape.setStroke(Math.max(1, ds.dp(1)), selected ? Palette.withAlpha(ds.accent, 0x88) : ds.outline);
     view.setBackground(ds.touch(shape));
-    view.setMinHeight(ds.dp(40));
-    view.setMinimumHeight(ds.dp(40));
+    // 48dp, not 40dp. A chip is the only way to pick a task template, a duration, a day boundary or a
+    // recovery donor, and the device gate measured these at 54x40dp and 44x40dp - under the platform's
+    // own minimum in both axes. The chips flow and wrap, so the wider minimum costs a little height
+    // and nothing else; where a grid cell gives the chip an exact width the minimum does not apply.
+    view.setMinHeight(ds.dp(48));
+    view.setMinimumHeight(ds.dp(48));
+    view.setMinimumWidth(ds.dp(48));
     int horizontal = ds.dp(Ds.S3);
     view.setPaddingRelative(horizontal, ds.dp(Ds.S2), horizontal, ds.dp(Ds.S2));
     view.setClickable(true);
