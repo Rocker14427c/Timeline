@@ -13,7 +13,7 @@ INFO         |      Ok: Hardware GPU compatibility checks are not required
 INFO         |   Checking: hasSufficientSystem
 INFO         |      Ok: System requirements to run avd: `tracker-test` are met
 WARNING      | Feature QuickbootFileBacked is disabled due to stability issues, if you really want that, the environment variable ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED need to set to 1
-INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3402
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3567
 INFO         | Initializing gfxstream backend
 INFO         | startOpenglesRendererImpl: gpu info
 INFO         | 
@@ -120,7 +120,7 @@ INFO         | Graphics API Version OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0
 INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_standard_derivatives GL_OES_texture_npot GL_OES_rgb8_rgba8 GL_EXT_color_buffer_float GL_EXT_color_buffer_half_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
 INFO         | Graphics Device Extensions N/A
 INFO         | Disabling sparse binding feature support
-INFO         | Sending adb public key [QAAAAI8U//+RdeAhzmU5SuiDr5NPb+5bdE8CpNX6grJIHoEvBu8I8thHo391mrKR/GZfGSjqgQfjvwplLMZwWzCWiHuHhd3Q8rcTT3Y22l5NezT7vsDZQYiMnssGA3ouYHjulrEfZy9+lJ5ECBY3pst2fRy4BoIzCH4aJ72LVroW7Tdp7KLbFAEwZSFMjoSI4nLV9zYcAFJWrBJW+dWdn3DuC1QwyEguZNrFC0WDnUpaSvnzllSxJKgaG7ED6kbWdUp+BQ/zRAe7VFOcjF21ovjAKE5m2CJ/U+7AX/4G87V7VCTa3p1S1CWIkf2JUlW4iaSXtLz3giQc6RV84Qm0nkDypxLhH8K/4qtHxORdhipOliBgL4/g7M854wCX8L9POOVIkhshbqurJKtJuDfsJLUX3pa1nUje0csTtiGEWS7PC6y8zltpesoFJom7MTOScwd66v25buCuf+j+pr7vkOTBn3EJStlAJxVoi3QxCsPQmkyQxQQUKlZTgTp3PC8k+2yBa3aEPM0hM3x1ztK9IN8c1GU5SK3EJk74xZdk+3a5v99qxfaROCqQxJ8tlFw8QSCKSJP+mp4J0i05MPSGmGZlcrBf9G9UC9H8AUeFq3NQ6vNgoP3hiZ3V3sf+SibVg27Z4sA4H4RIClLAiX3jO04OrqUJefC2J1gZdSS9OBXVRalw63FCVgEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAAM8LKNrR5BYZJU7zffPdPT7hZOoldwBLBU4C10px0rJAaxIXSpGAcyB7W7rXs4jxXajnv+jk6JTvvRGcpPegn/B1woRuxqTIsROvThLVtM430e0MPIKURFXltEHl+6TOX4LUpGIgI4jOBBE5d5LeDfnH2KmKt0G266+Mr68419GtBFzJUblXQGF66DZLYoFX28MdCvvyfYKcNWWvp5yI7Eu44Ljy6qRbMLDdmkLGrFE2wbZVOB++cK2MkMTRBS7swBRoGCyyglcCmTQoBxNIRmP6B/bD8Nazwpp7jnaa0di8UU2PgfmpBj4Xe6E9jGnwVFZ8EaHcGOaciomonE5ZIAMYpgjVhIqRcvo2sSynb3Y/mFoN3sUuW6qx1neyuzPge5ce6xHkVPcoGDJmb0WfxojM4p6P2Jdv4BJ/ejM/WlD1TOrXcTnJjNiaL/IQsn1HxeBEMpYpvmHgJqzOZ8vXXvllwmtVeW88Bsd+XmanGMSo1oa616GY8XAyh1DLvk+2ZpwkXCzNhOaP2hEHoxnERiSetm0m1RBkSuMudJA8/HJeV5PZ5vp7e6pKd9NTZjVt4YCL8KJxjy0zHR2yv9YAllvsOT2GSgwzIsuqOFmFsJqO13TMtpmsY1Qam65XDlVxeFLsruu1tDKRtXTkxrj+3yUd0mvGsbFhDJnOgB5nTmY4WdEouwEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=pci0000:00/0000:00:03.0 pci0000:00/0000:00:06.0
 INFO         |   androidboot.dalvik.vm.heapsize=576m
@@ -132,7 +132,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=196608
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAAI8U//+RdeAhzmU5SuiDr5NPb+5bdE8CpNX6grJIHoEvBu8I8thHo391mrKR/GZfGSjqgQfjvwplLMZwWzCWiHuHhd3Q8rcTT3Y22l5NezT7vsDZQYiMnssGA3ouYHjulrEfZy9+lJ5ECBY3pst2fRy4BoIzCH4aJ72LVroW7Tdp7KLbFAEwZSFMjoSI4nLV9zYcAFJWrBJW+dWdn3DuC1QwyEguZNrFC0WDnUpaSvnzllSxJKgaG7ED6kbWdUp+BQ/zRAe7VFOcjF21ovjAKE5m2CJ/U+7AX/4G87V7VCTa3p1S1CWIkf2JUlW4iaSXtLz3giQc6RV84Qm0nkDypxLhH8K/4qtHxORdhipOliBgL4/g7M854wCX8L9POOVIkhshbqurJKtJuDfsJLUX3pa1nUje0csTtiGEWS7PC6y8zltpesoFJom7MTOScwd66v25buCuf+j+pr7vkOTBn3EJStlAJxVoi3QxCsPQmkyQxQQUKlZTgTp3PC8k+2yBa3aEPM0hM3x1ztK9IN8c1GU5SK3EJk74xZdk+3a5v99qxfaROCqQxJ8tlFw8QSCKSJP+mp4J0i05MPSGmGZlcrBf9G9UC9H8AUeFq3NQ6vNgoP3hiZ3V3sf+SibVg27Z4sA4H4RIClLAiX3jO04OrqUJefC2J1gZdSS9OBXVRalw63FCVgEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAM8LKNrR5BYZJU7zffPdPT7hZOoldwBLBU4C10px0rJAaxIXSpGAcyB7W7rXs4jxXajnv+jk6JTvvRGcpPegn/B1woRuxqTIsROvThLVtM430e0MPIKURFXltEHl+6TOX4LUpGIgI4jOBBE5d5LeDfnH2KmKt0G266+Mr68419GtBFzJUblXQGF66DZLYoFX28MdCvvyfYKcNWWvp5yI7Eu44Ljy6qRbMLDdmkLGrFE2wbZVOB++cK2MkMTRBS7swBRoGCyyglcCmTQoBxNIRmP6B/bD8Nazwpp7jnaa0di8UU2PgfmpBj4Xe6E9jGnwVFZ8EaHcGOaciomonE5ZIAMYpgjVhIqRcvo2sSynb3Y/mFoN3sUuW6qx1neyuzPge5ce6xHkVPcoGDJmb0WfxojM4p6P2Jdv4BJ/ejM/WlD1TOrXcTnJjNiaL/IQsn1HxeBEMpYpvmHgJqzOZ8vXXvllwmtVeW88Bsd+XmanGMSo1oa616GY8XAyh1DLvk+2ZpwkXCzNhOaP2hEHoxnERiSetm0m1RBkSuMudJA8/HJeV5PZ5vp7e6pKd9NTZjVt4YCL8KJxjy0zHR2yv9YAllvsOT2GSgwzIsuqOFmFsJqO13TMtpmsY1Qam65XDlVxeFLsruu1tDKRtXTkxrj+3yUd0mvGsbFhDJnOgB5nTmY4WdEouwEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=tracker-test
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -151,150 +151,25 @@ INFO         |   androidboot.vbmeta.digest=451e57ed688ff746d2c636d52169ade253e2b
 INFO         |   androidboot.vbmeta.hash_alg=sha256
 INFO         |   androidboot.vbmeta.size=6656
 INFO         |   androidboot.veritymode=enforcing
-WARNING: cannnot unmap ptr 0x7938c0e01000 as it is in the protected range from 0x793820e00000 to 0x7938c1000000
+WARNING: cannnot unmap ptr 0x762d8ee01000 as it is in the protected range from 0x762ceee00000 to 0x762d8f000000
 INFO         | Monitoring duration of emulator setup.
 WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
 INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
-INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/3402/jwks/ddb482cf-f95a-48db-8611-149f4194dd9b/active.jwk
-INFO         | Scanning /run/user/1001/avd/running/3402/jwks/ddb482cf-f95a-48db-8611-149f4194dd9b for jwk keys.
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/3567/jwks/5a8f1a6b-591b-4f5e-bcfc-767818ca5757/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/3567/jwks/5a8f1a6b-591b-4f5e-bcfc-767818ca5757 for jwk keys.
 INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
-INFO         | Advertising in: /run/user/1001/avd/running/pid_3402.ini
-INFO         | Successfully initialized netsim WiFi
+INFO         | Advertising in: /run/user/1001/avd/running/pid_3567.ini
 INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
 INFO         | Setting display: 0 configuration to: 1080x2340, dpi: 440x440 
 INFO         | setDisplayActiveConfig: id:0, 1080x2340
 INFO         | emulatorSetupEnvironment: Environment scene is not required
 USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
 WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
 WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
-INFO         | Boot completed in 28190 ms
+INFO         | Boot completed in 31361 ms
 INFO         | Increasing screen off timeout, logcat buffer size to 2M.
-WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay list ' failed: 'com.google.android.networkstack.tethering
-[x] com.google.android.networkstack.tethering.emulator
-
-com.android.providers.telephony
-[x] com.android.providers.telephony.auto_generated_rro_product__
-
-com.android.simappdialog
-[x] com.android.simappdialog.auto_generated_rro_product__
-
-com.android.carrierconfig
-[x] com.android.carrierconfig.auto_generated_rro_vendor__
-[x] com.android.carrierconfig.auto_generated_rro_product__
-
-com.google.android.marvin.talkback
-[x] com.google.android.marvin.talkbackoverlay
-
-android
-[x] android.auto_generated_rro_vendor__
-[x] com.google.android.overlay.googleconfig
-[x] com.google.android.overlay.googlewebview
-[x] com.google.android.overlay.largescreenconfig
-[x] com.google.android.overlay.pixelconfigcommon
-[x] android.auto_generated_rro_product__
-[ ] com.android.internal.display.cutout.emulation.corner
-[ ] com.android.internal.display.cutout.emulation.double
-[ ] com.android.internal.systemui.navbar.gestural_wide_back
-[ ] com.android.internal.emulation.pixel_3a_xl
-[ ] com.android.internal.emulation.pixel_6_pro
-[ ] com.android.internal.emulation.pixel_7_pro
-[ ] com.android.internal.emulation.pixel_8_pro
-[ ] com.android.internal.emulation.pixel_3a
-[ ] com.android.internal.emulation.pixel_4a
-[ ] com.android.internal.emulation.pixel_6a
-[ ] com.android.internal.emulation.pixel_7a
-[ ] com.android.internal.display.cutout.emulation.hole
-[ ] com.android.internal.display.cutout.emulation.tall
-[ ] com.android.internal.systemui.navbar.threebutton
-[ ] com.android.internal.systemui.navbar.twobutton
-[ ] com.android.internal.systemui.navbar.gestural_extra_wide_back
-[ ] com.android.internal.emulation.pixel_3
-[ ] com.android.internal.emulation.pixel_4
-[ ] com.android.internal.emulation.pixel_5
-[ ] com.android.internal.emulation.pixel_6
-[ ] com.android.internal.emulation.pixel_7
-[ ] com.android.internal.emulation.pixel_8
-[ ] com.android.internal.display.cutout.emulation.emu01
-[ ] com.android.theme.font.notoserifsource
-[ ] com.android.internal.display.cutout.emulation.waterfall
-[ ] com.android.internal.systemui.navbar.transparent
-[ ] com.android.role.notes.enabled
-[ ] com.android.internal.emulation.pixel_2_xl
-[ ] com.android.internal.emulation.pixel_3_xl
-[ ] com.android.internal.emulation.pixel_4_xl
-[ ] com.android.internal.emulation.pixel_fold
-[x] com.android.internal.systemui.navbar.gestural
-[ ] com.android.internal.systemui.navbar.gestural_narrow_back
-[x] com.android.systemui:neutral
-[x] com.android.systemui:accent
-[x] com.android.systemui:dynamic
-
-com.android.nfc
-[x] com.android.nfc.auto_generated_rro_product__
-
-com.android.systemui.accessibility.accessibilitymenu
-[x] com.android.systemui.accessibility.accessibilitymenu.auto_generated_rro_product__
-
-com.google.android.permissioncontroller
-[x] com.google.android.overlay.permissioncontroller
-
-com.android.providers.settings
-[x] com.android.providers.settings.auto_generated_rro_vendor__
-[x] com.google.android.overlay.largescreensettingsprovider
-[x] com.android.providers.settings.auto_generated_rro_product__
-
-com.android.bips
-[x] com.android.bips.auto_generated_rro_product__
-
-com.android.server.telecom
-[x] com.android.server.telecom.auto_generated_rro_product__
-
-com.google.android.connectivity.resources
-[x] com.google.android.connectivity.resources.goldfish.overlay
-
-com.android.managedprovisioning
---- com.android.managedprovisioning.auto_generated_rro_product__
-
-com.android.storagemanager
-[x] com.android.storagemanager.auto_generated_rro_product__
-
-com.android.settings
-[x] com.android.settings.auto_generated_rro_product__
-
-com.android.phone
-[x] com.android.phone.auto_generated_rro_vendor__
-[x] com.android.phone.auto_generated_rro_product__
-
-com.android.emergency
-[x] com.android.emergency.auto_generated_rro_product__
-
-com.android.systemui
---- com.android.systemui.auto_generated_rro_vendor__
-[x] com.android.systemui.auto_generated_rro_product__
-[ ] com.android.systemui.emulation.pixel_3_xl
-[ ] com.android.systemui.emulation.pixel_4_xl
-[ ] com.android.systemui.emulation.pixel_fold
-[ ] com.android.systemui.emulation.pixel_3
-[ ] com.android.systemui.emulation.pixel_4
-[ ] com.android.systemui.emulation.pixel_5
-[ ] com.android.systemui.emulation.pixel_6
-[ ] com.android.systemui.emulation.pixel_7
-[ ] com.android.systemui.emulation.pixel_8
-[ ] com.android.systemui.emulation.pixel_3a_xl
-[ ] com.android.systemui.emulation.pixel_6_pro
-[ ] com.android.systemui.emulation.pixel_7_pro
-[ ] com.android.systemui.emulation.pixel_8_pro
-[x] com.google.android.systemui.gxoverlay
-[ ] com.android.systemui.emulation.pixel_3a
-[ ] com.android.systemui.emulation.pixel_4a
-[ ] com.android.systemui.emulation.pixel_6a
-[ ] com.android.systemui.emulation.pixel_7a
-
-com.android.traceur
-[x] com.android.traceur.auto_generated_rro_product__
-
-com.android.providers.contacts
-[x] com.android.providers.contacts.auto_generated_rro_product__'
-WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay list ' failed: 'adb: device 'emulator-5554' not found'
-INFO         | Boot completed in 18173 ms
+WARNING      | adb command '/usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user 0 --category com.android.systemui.emulation.pixel_5 ' failed: ''
+ERROR        | Failed to find process owned resources for puid 3.
+INFO         | Boot completed in 20721 ms
 INFO         | Increasing screen off timeout, logcat buffer size to 2M.
