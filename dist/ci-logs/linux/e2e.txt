@@ -2,18 +2,18 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 981 ms
+Install command complete in 558 ms
 Wed Jan 28 12:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 3649 (<= 60000)
+ok: c:sleep = 3913 (<= 60000)
 ok: minutes = 1440
 shot: 01-first-day-live-from-install
 == the first day ends at the boundary and the next starts Sleep-first ==
 Thu Jan 29 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 965 (<= 60000)
+ok: c:sleep = 1113 (<= 60000)
 shot: 02-sleep-started-at-midnight
 == task selection updates one shared active task state ==
 Unable to find visible task label: Study
