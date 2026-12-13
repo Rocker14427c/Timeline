@@ -11,10 +11,9 @@ INFO         |      Ok: Disk space requirements to run avd: `tracker-test` are m
 INFO         |   Checking: hasSufficientHwGpu
 INFO         |      Ok: Hardware GPU requirements to run avd: `tracker-test` are passed
 INFO         |   Checking: hasSufficientSystem
-INFO         |      Warning: AVD 'tracker-test' will run more smoothly with 4 CPU cores (currently using 3)
-USER_WARNING | AVD 'tracker-test' will run more smoothly with 4 CPU cores (currently using 3).
+INFO         |      Ok: System requirements to run avd: `tracker-test` are met
 WARNING      | /etc/localtime does not point to zoneinfo-compatible timezone name
-INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3208
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3602
 INFO         | Initializing gfxstream backend
 INFO         | startOpenglesRendererImpl: gpu info
 INFO         | 
@@ -43,7 +42,7 @@ INFO         | Graphics API Version OpenGL ES 2.0 (2.1 APPLE-23.1.1)
 INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_texture_npot GL_EXT_color_buffer_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
 INFO         | Graphics Device Extensions N/A
 INFO         | Disabling sparse binding feature support
-INFO         | Sending adb public key [QAAAAJ8NCp2hMa4yBaY+a2hC8q9jsPboPilHaq1xuc8gW9aoh49RAIC3XK1MVCW2kGMQvW+auMX8LdazNiqgkacK8a10v9dHfXybeAtXBvtzikgGwP7Y86U2vtM/fw/XO+BFq2HxuPZT/wiD/hsJ8ufiON1sPe6Snde8qaBX4OrpRO3VA7nZFJ7D7YWqyTFxqrlMpj+DNebHr6MHNJGe47BITGt5FiO1VlnEzSBV3sH4jVLoQ0W5+bFqydYpG3gMnDSFl2bxn0Cc3qPYS4C2U1MT+uHtg/kH6acigWDXIiFq/BWjRPaTJsAtyje4509XL3GgEbl7PuVkKK2Q47ZPLkbOmWU9Z/qd3CBIawMwT9wt1XON8csuOxQyln/kwxaTbjRGHitRovbOmUNi6CGpwNz6X+fghr22FzoEVb+/+3siriNfMxAYL2QQNDcYfFziSoxthZ+m4v8KHRa9WMSetT3w5Gv00VWTRVZLwqfT4bKyuuQ+F7QfegiDMOCcwe0ROser3fdq4dsQAveYmo9TdMIJ8I7jrO2aKinkA6bmm/xYTqxW+ql5FK9pTx/3omWr+iorrP4tZb3z7xzLxdPQ/qnFqSDeZJx0zCgKrqLhQAfoAsqa8BcwBM53hYTZoPoZ7euIE2P6YLhrzf/94FmkiOTfOwA85CGhp1O3wGgEj+TOklBQWC0efQEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAACfVf4ZptVs5pn9BTfk0ZfOx9OseRVTEdaqzKvlHy1lFBvA6OQ4OBbBBKSgd3p2aad5NhrgSQBz5hScPNYuu1i3ORPHYfS6NfqfI+CmcasV1DjTRfpmmWtRuyinIWIPuSZTnYuhT7ygp67oTSZa7FZk6n8iEbDcuWw2VZNxbsMajyXuLMVp+W6ykf5dPdQKc53+HW2A5Phc/TghihFzB4u+t0lBe9jOFOHRSKmmbpaCthxe1yBBs+NaV6jU7qaOoxA0W+08cqKgZaOR+vHJh7vnuVCmmBqIyCI/DPFq5RB6o2hgnVbe6EPV0UQW3Sc97bfCbOnLwICcVbg1G4FEcbCpm0nLAhBTMtKw/UbGm6ztycizs4z1yH8CLC30FMlCh82o70BJUA/CFerEX6HhL9wdCKuSORu5nGLEbl+tWJAGwM1SzXO1KuAmHJnt7m+DkzFos9l1AcCR34T8XQKN0X98+Vg7tlP5YJmR2JEWgYIZ6TVx3mq5jhwudyamSvfmGvAKeJeFZU1Zf3GSFhLyh5gKVV83FAhOvcLryFHPXisS8tUMpMP3qRIpsGEdCDAqK7jGD7m6D/VPFUks97zKdvFC0agfJ7kQm5TiEvMYz5Rx7sAHfqLECeGFsWfbYHlIAcUcN6EtX+SIdHRxvNKPYwpjAvi6K1Hq8M2RwcDCigOHDIQU2ZwEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=a003600.virtio_mmio
 INFO         |   androidboot.dalvik.vm.heapsize=576m
@@ -55,7 +54,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=131072
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAAJ8NCp2hMa4yBaY+a2hC8q9jsPboPilHaq1xuc8gW9aoh49RAIC3XK1MVCW2kGMQvW+auMX8LdazNiqgkacK8a10v9dHfXybeAtXBvtzikgGwP7Y86U2vtM/fw/XO+BFq2HxuPZT/wiD/hsJ8ufiON1sPe6Snde8qaBX4OrpRO3VA7nZFJ7D7YWqyTFxqrlMpj+DNebHr6MHNJGe47BITGt5FiO1VlnEzSBV3sH4jVLoQ0W5+bFqydYpG3gMnDSFl2bxn0Cc3qPYS4C2U1MT+uHtg/kH6acigWDXIiFq/BWjRPaTJsAtyje4509XL3GgEbl7PuVkKK2Q47ZPLkbOmWU9Z/qd3CBIawMwT9wt1XON8csuOxQyln/kwxaTbjRGHitRovbOmUNi6CGpwNz6X+fghr22FzoEVb+/+3siriNfMxAYL2QQNDcYfFziSoxthZ+m4v8KHRa9WMSetT3w5Gv00VWTRVZLwqfT4bKyuuQ+F7QfegiDMOCcwe0ROser3fdq4dsQAveYmo9TdMIJ8I7jrO2aKinkA6bmm/xYTqxW+ql5FK9pTx/3omWr+iorrP4tZb3z7xzLxdPQ/qnFqSDeZJx0zCgKrqLhQAfoAsqa8BcwBM53hYTZoPoZ7euIE2P6YLhrzf/94FmkiOTfOwA85CGhp1O3wGgEj+TOklBQWC0efQEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAACfVf4ZptVs5pn9BTfk0ZfOx9OseRVTEdaqzKvlHy1lFBvA6OQ4OBbBBKSgd3p2aad5NhrgSQBz5hScPNYuu1i3ORPHYfS6NfqfI+CmcasV1DjTRfpmmWtRuyinIWIPuSZTnYuhT7ygp67oTSZa7FZk6n8iEbDcuWw2VZNxbsMajyXuLMVp+W6ykf5dPdQKc53+HW2A5Phc/TghihFzB4u+t0lBe9jOFOHRSKmmbpaCthxe1yBBs+NaV6jU7qaOoxA0W+08cqKgZaOR+vHJh7vnuVCmmBqIyCI/DPFq5RB6o2hgnVbe6EPV0UQW3Sc97bfCbOnLwICcVbg1G4FEcbCpm0nLAhBTMtKw/UbGm6ztycizs4z1yH8CLC30FMlCh82o70BJUA/CFerEX6HhL9wdCKuSORu5nGLEbl+tWJAGwM1SzXO1KuAmHJnt7m+DkzFos9l1AcCR34T8XQKN0X98+Vg7tlP5YJmR2JEWgYIZ6TVx3mq5jhwudyamSvfmGvAKeJeFZU1Zf3GSFhLyh5gKVV83FAhOvcLryFHPXisS8tUMpMP3qRIpsGEdCDAqK7jGD7m6D/VPFUks97zKdvFC0agfJ7kQm5TiEvMYz5Rx7sAHfqLECeGFsWfbYHlIAcUcN6EtX+SIdHRxvNKPYwpjAvi6K1Hq8M2RwcDCigOHDIQU2ZwEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=tracker-test
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -77,9 +76,9 @@ INFO         |   androidboot.veritymode=enforcing
 HVF error: HV_UNSUPPORTED
 qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
 WARNING      | QEMU main loop exits abnormally with code 1
-INFO         | Wait for emulator (pid 3208) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3602) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
-INFO         | Wait for emulator (pid 3208) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3602) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 INFO         | removeAll
 INFO         | Activated packet streamer for bluetooth emulation
