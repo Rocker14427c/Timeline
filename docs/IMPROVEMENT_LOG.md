@@ -193,6 +193,34 @@ there and the drag did not move it; or nothing was below the fold, so the two tr
 last case tells `capture()` the duplicate is expected, which retires the only identical pair in the run
 that is identical on purpose - and leaves the warnings that mean something standing alone.
 
+**A third step reported success while delivering nothing, and it had been failing since it was written.**
+`ci/apk-static-checks.sh` reads `aapt2 dump badging` and asserted `versionCode:'[0-9]+'`. aapt2 prints the
+package line as `name='x' versionCode='7' versionName='1.4.0'`, with equals signs - the same script already
+grepped `name='com.timeline24.tracker'` that way - so the version check never matched, `fails` rose on every
+run, and the script exited 1 on every run. The step that ran it ended with `echo "static-checks exit: $?"`,
+whose own status is 0, so the step reported success and the failure went into a job log nobody can fetch. It
+was the third such step, after the evidence step that pushed nothing and exited 0 and the end-to-end lane
+behind `continue-on-error`, and the only one of the three whose failure was constant rather than occasional.
+
+Three things follow. The step's exit status is now the script's, with the failure in an annotation. Its
+report is teed into `dist/ci-logs/linux/apk-checks.txt`, because the script's own log lives at
+`dist/ci-logs/static-checks.log`, which no step committed - so the built artifact's version, size and digest
+were readable nowhere, and the release names itself from the manifest rather than from the APK it attaches.
+And the version check compares the artifact against the manifest instead of asking whether a version is
+merely present: `build.sh` generates `BuildConfig` from the manifest and the release names itself from the
+manifest, so a package that disagreed would put one version on the release page and another in Settings, and
+"present" would have passed it. Both separators are accepted, since the point is the value and not the
+punctuation, and neither being present fails loudly with `absent`.
+
+Making that step blocking needed the steps behind it fixed first. A step with no `if:` implies `success()` of
+everything above it, so the KVM rule, the boot, the layout self-test, the launch gate and the capture would
+all have been skipped by a static-check failure - one lane's problem becoming a run that verified nothing,
+which is what happened when the layout gate failed and the end-to-end step reported "skipped". They carry
+`always()` now, in both lanes, matching the layout gate and the end-to-end step that already had it. And the
+release job verifies the artifact before publishing it: it builds and attaches the APK, and the static checks
+live in a lane it does not depend on, so a package with the wrong version or an invalid signature could be
+published without anything objecting.
+
 **Two steps reported success while delivering nothing.** The evidence step pushes the run's logs to the
 branch, which is the only channel a device result can arrive through, and three runs finishing eight minutes
 apart all rewrote the same files: the second and third hit a rebase conflict, retried the identical failing

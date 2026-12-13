@@ -2,8 +2,13 @@
 # Static verification of the built APK using the SDK's own tools (aapt2, apksigner).
 # Catches packaging-level defects without needing an emulator: manifest integrity,
 # permissions, component wiring, widget metadata, resource completeness, dex
-# contents and signature validity. Full output is written to
-# dist/ci-logs/static-checks.log so CI failures can be diagnosed from the branch.
+# contents and signature validity.
+#
+# stdout carries the verdicts and the identity of the artifact they were read from, which is what CI
+# commits; the full aapt2 and apksigner dump goes to dist/ci-logs/static-checks.log and is printed only
+# when something failed, where it is the evidence for what went wrong. On success it is ~100KB of
+# resource dump per run, and committing that every push would put bulk in the branch that says nothing
+# the summary does not.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,7 +51,30 @@ SIG=$( "$BT/apksigner" verify "$APK" 2>&1; echo "rc=$?" )
 echo "$BADGE" | grep -q "name='com.timeline24.tracker'" && ok "package name" || bad "package name"
 echo "$BADGE" | grep -q "sdkVersion:'26'" && ok "minSdk 26" || bad "minSdk 26"
 echo "$BADGE" | grep -q "targetSdkVersion:'34'" && ok "targetSdk 34" || bad "targetSdk 34"
-echo "$BADGE" | grep -qE "versionCode:'[0-9]+'" && ok "versionCode present" || bad "versionCode present"
+# Version: not merely present, but the version the manifest declares. build.sh generates BuildConfig
+# from the manifest and the release names itself from the manifest, so an APK that disagreed would put
+# one version on the release page and another in Settings, and "versionCode present" would have passed
+# it. This is also the only place in the pipeline where the built artifact states its own version.
+MANIFEST=app/src/main/AndroidManifest.xml
+want_code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$MANIFEST" | head -1)
+want_name=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$MANIFEST" | head -1)
+# Either separator, because aapt2 prints the package line as `name='x' versionCode='7' versionName='1.4.0'`
+# while its standalone keys are `sdkVersion:'26'`, and the check this replaces looked only for the colon
+# form - so it never matched, `fails` rose on every run, the script exited 1 on every run, and the step
+# that ran it ended with `echo "static-checks exit: $?"` whose own status is 0. A check that had been
+# failing since it was written looked green the whole time, and only the exit status could have said so.
+got_code=$(echo "$BADGE" | sed -n "s/.*versionCode[=:]'\([0-9]*\)'.*/\1/p" | head -1)
+got_name=$(echo "$BADGE" | sed -n "s/.*versionName[=:]'\([^']*\)'.*/\1/p" | head -1)
+if [ -n "$got_code" ] && [ "$got_code" = "$want_code" ]; then
+  ok "versionCode $got_code is the one the manifest declares"
+else
+  bad "versionCode is '${got_code:-absent}', the manifest declares '${want_code:-absent}'"
+fi
+if [ -n "$got_name" ] && [ "$got_name" = "$want_name" ]; then
+  ok "versionName $got_name is the one the manifest declares"
+else
+  bad "versionName is '${got_name:-absent}', the manifest declares '${want_name:-absent}'"
+fi
 
 # Launchable activity
 echo "$BADGE" | grep -q "launchable-activity" \
@@ -134,9 +162,17 @@ echo "$SIG" | grep -q "rc=0" && ok "APK signature valid" || bad "APK signature i
 
 echo >> "$LOG"
 echo "failures: $fails" >> "$LOG"
-cat "$LOG"
+
+# What artifact these verdicts were read from. The release names itself from the manifest, so the built
+# package's own account of its version, size and digest is the only way to see the two side by side.
+echo "artifact: $APK"
+echo "  versionCode=${got_code:-?} versionName=${got_name:-?}"
+echo "  $(wc -c < "$APK" | tr -d ' ') bytes, sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+echo "  failures: $fails"
 echo
 if [ "$fails" -gt 0 ]; then
+  cat "$LOG"
+  echo
   echo "STATIC CHECKS FAILED ($fails)"
   exit 1
 fi

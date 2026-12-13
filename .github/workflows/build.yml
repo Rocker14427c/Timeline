@@ -113,10 +113,16 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Build signed APK
+      - name: Build signed APK and verify it before publishing
         run: |
           bash run-tests.sh
           bash build.sh
+          # Verify the artifact this job is about to attach to a release. Nothing between building it and
+          # publishing it checked what it was: the static checks live in the ui-verify lane, which the
+          # release does not depend on, so a package that failed them - a versionCode that disagreed with
+          # the manifest the release was named from, an INTERNET permission, an invalid signature - could
+          # still be published. The exit status is this step's, so it cannot.
+          bash ci/apk-static-checks.sh
 
       - name: Create release and upload APK
         env:
@@ -213,10 +219,27 @@ jobs:
           exit "$tests"
 
       - name: Static APK verification (aapt2 / apksigner)
+        # Its exit status is the step's. It used to end with `echo "static-checks exit: $?"`, whose own
+        # status is 0, so the step reported success whatever the checks concluded - and they had been
+        # concluding failure on every run, because the versionCode check looked for `versionCode:'7'`
+        # while aapt2 prints `versionCode='7'`. Three steps in this pipeline have now been found
+        # reporting success while delivering nothing: the evidence step that pushed nothing and exited 0,
+        # the end-to-end lane behind continue-on-error, and this one.
+        #
+        # Teeed into this lane's evidence directory because the script's own log is
+        # dist/ci-logs/static-checks.log, which no step commits - so the built APK's version, size and
+        # digest were readable nowhere, and the release names itself from the manifest rather than from
+        # the artifact it attaches.
         run: |
+          mkdir -p dist/ci-logs/linux
           set +e
-          bash ci/apk-static-checks.sh
-          echo "static-checks exit: $?"
+          bash ci/apk-static-checks.sh 2>&1 | tee dist/ci-logs/linux/apk-checks.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            printf '::error title=static apk checks::the static APK checks failed; the report is committed at dist/ci-logs/linux/apk-checks.txt\n'
+          fi
+          exit "$status"
 
       # GitHub-hosted Linux runners do expose /dev/kvm, but it is owned by root:kvm, so the runner
       # user cannot open it and the emulator - which refuses software CPU emulation since 37.x -
@@ -224,6 +247,12 @@ jobs:
       # The old gate tested `-e /dev/kvm && -w /dev/kvm` and reported "No /dev/kvm", conflating a
       # permissions problem with a missing capability, which is why the device phase never ran.
       - name: Enable KVM for the runner user
+        # always(): a step with no condition implies success() of everything before it, so making the
+        # static checks blocking would otherwise have skipped the boot and every device step behind it -
+        # one lane's failure becoming a run that verified nothing. That is what happened when the layout
+        # gate failed and the end-to-end step reported "skipped" instead of running against the same
+        # booted emulator.
+        if: always()
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -242,6 +271,7 @@ jobs:
 
       - name: Boot emulator
         id: boot
+        if: always()
         env:
           # ANDROID_HOME comes from the runner image; do not shadow it with an expression that
           # resolves to empty, or the boot script cannot find the SDK.
@@ -262,6 +292,9 @@ jobs:
           esac
 
       - name: Layout gate self-test (needs no device)
+        # Needs no device and no APK, so another step's failure is no reason to skip the proof that the
+        # rules still fire on the layouts that actually shipped.
+        if: always()
         run: |
           # Proves the rules fire on the layouts that actually shipped: the first-run screen whose
           # button row sat below the display, and a settings row squeezed by a long trailing value.
@@ -281,7 +314,7 @@ jobs:
           PY
 
       - name: Launch gate (no crash while inflating the UI)
-        if: steps.boot.outputs.booted == 'yes'
+        if: always() && steps.boot.outputs.booted == 'yes'
         timeout-minutes: 12
         run: |
           mkdir -p dist/ci-logs/linux
@@ -289,7 +322,7 @@ jobs:
           exit "${PIPESTATUS[0]}"
 
       - name: Capture the UI (screenshots and hierarchy dumps)
-        if: steps.boot.outputs.booted == 'yes'
+        if: always() && steps.boot.outputs.booted == 'yes'
         # Four configurations, not one. The matrix used to be consumed by the first adb call that
         # inherited the loop's stdin, so only the first configuration ever ran and 25 minutes looked
         # generous; with all four it was not, and the run was cut off halfway through the last one.
@@ -528,6 +561,7 @@ jobs:
 
       - name: Boot emulator
         id: boot
+        if: always()
         timeout-minutes: 25
         env:
           API: "34"
@@ -548,7 +582,7 @@ jobs:
       # A view attached to two parents throws during onCreate, so nothing else has to be asserted
       # for that class of bug - an empty crash buffer and a focused MainActivity are the proof.
       - name: Launch gate (no crash while inflating the UI)
-        if: steps.boot.outputs.booted == 'yes'
+        if: always() && steps.boot.outputs.booted == 'yes'
         timeout-minutes: 12
         run: |
           # The shared script rather than a copy of it. This step used to carry its own install, focus
@@ -566,7 +600,7 @@ jobs:
           exit "$status"
 
       - name: Capture the UI (screenshots and hierarchy dumps)
-        if: steps.boot.outputs.booted == 'yes'
+        if: always() && steps.boot.outputs.booted == 'yes'
         # 30, matching the linux lane. The deep captures now run in two configurations instead of one,
         # which is about twenty more captures, and this lane keeps 25 while its counterpart moved on.
         timeout-minutes: 30
