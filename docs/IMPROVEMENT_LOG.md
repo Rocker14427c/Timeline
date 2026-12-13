@@ -183,6 +183,16 @@ and not a point. The capture now drags inside the scroller the dump names, keepi
 each end so the gesture neither starts nor finishes outside it, and falls back to the display fraction only
 when nothing in the sheet can scroll vertically. The warning prints the rectangle it dragged inside.
 
+The report of what that drag did was wrong in the same way the drag was. It warned that "the swipe that
+left its tree unchanged did not scroll it" whenever the sheet had a vertical scroller at all - a statement
+about the flag, not about the gesture - so the first run with the drag aimed properly took the 320x568
+font-scale-2.0 sheet's tree from 9,042 bytes to 13,224, revealing the content below the fold that this
+capture exists to check, and the line beside it said the drag had not scrolled anything. It now compares
+the two trees and says which of three things happened: the sheet scrolled, and by how much; a scroller was
+there and the drag did not move it; or nothing was below the fold, so the two trees have to match. That
+last case tells `capture()` the duplicate is expected, which retires the only identical pair in the run
+that is identical on purpose - and leaves the warnings that mean something standing alone.
+
 **Two steps reported success while delivering nothing.** The evidence step pushes the run's logs to the
 branch, which is the only channel a device result can arrive through, and three runs finishing eight minutes
 apart all rewrote the same files: the second and third hit a rebase conflict, retried the identical failing

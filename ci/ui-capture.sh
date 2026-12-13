@@ -362,19 +362,31 @@ EOF
           > /dev/null 2>&1 < /dev/null
       fi
       sleep 1
-      capture "$dir" "sheet-new-task-scrolled" optional
-      # Say what the swipe found. A tree unchanged by a scroll is either a sheet with nothing below
-      # the fold - a passing result - or a gesture that went nowhere, which is a broken capture, and
-      # the two look identical in the log. The dump can tell them apart, because it now reports
-      # whether a container can actually scroll rather than merely being a ScrollView by class.
-      if [ -f "$dir/sheet-new-task.xml" ]; then
-        # Vertically, and not merely "scrollable": a sheet holding a grid that scrolls sideways would
-        # otherwise read as a body with something below the fold, and the warning would be about the
-        # wrong axis. The dump reports scroll-x and scroll-y separately for exactly this.
-        if grep -q 'scroll-y="true"' "$dir/sheet-new-task.xml"; then
-          warn "the new-task sheet reports a container that can scroll vertically${body:+ (dragged inside $body)}, so the swipe that left its tree unchanged did not scroll it"
+      # Whether an unchanged tree is the expected result is something the sheet says before the
+      # gesture, so capture() is told. With no vertical scroller there is nothing below the fold and
+      # the second tree has to match the first, which makes the duplicate the finding rather than a
+      # suspicion; with a scroller, an unchanged tree is a drag that went nowhere.
+      if [ -n "$body" ]; then
+        capture "$dir" "sheet-new-task-scrolled" optional
+      else
+        capture "$dir" "sheet-new-task-scrolled" optional same-ok
+      fi
+      # And report what the drag did by comparing the two trees, not by assuming it from the flag that
+      # decided where to aim. This used to warn that "the swipe that left its tree unchanged did not
+      # scroll it" whenever the sheet had a vertical scroller at all - including the 320x568 font-2.0
+      # configuration where the drag had just taken the tree from 9,042 bytes to 13,224 and revealed
+      # exactly the content below the fold this capture exists to check. A warning that contradicts the
+      # two files beside it is worse than no warning, because this line is where a reader goes to find
+      # out what happened.
+      if [ -f "$dir/sheet-new-task.xml" ] && [ -f "$dir/sheet-new-task-scrolled.xml" ]; then
+        before=$(sha256sum "$dir/sheet-new-task.xml" | cut -c1-16)
+        after=$(sha256sum "$dir/sheet-new-task-scrolled.xml" | cut -c1-16)
+        if [ "$before" != "$after" ]; then
+          note "  the new-task sheet scrolled: $(wc -c < "$dir/sheet-new-task.xml" | tr -d ' ') bytes of tree before the drag and $(wc -c < "$dir/sheet-new-task-scrolled.xml" | tr -d ' ') after, so the drag reached content below the fold"
+        elif [ -n "$body" ]; then
+          warn "the new-task sheet reports a container that can scroll vertically (dragged inside $body), but its tree is byte-identical after the drag: the gesture did not scroll it"
         else
-          note "  the new-task sheet has nothing below the fold: no container in it can scroll vertically"
+          note "  the new-task sheet has nothing below the fold: no container in it can scroll vertically, so the two trees match"
         fi
       fi
       dismiss
