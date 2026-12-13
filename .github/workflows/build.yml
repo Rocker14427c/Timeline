@@ -298,6 +298,11 @@ jobs:
         # Advisory until this script has passed once: it has never executed against a device, so
         # its own assertions are unproven. Flip to blocking on the first green run.
         continue-on-error: true
+        # And bounded, because an advisory step that hangs is worse than one that fails: it would
+        # eat the rest of the job and the evidence step behind it would never run, which is the only
+        # channel this project can read a device result through. Its adb calls carry no timeout of
+        # their own, unlike every other device script here.
+        timeout-minutes: 12
         run: bash ci/emulator-script.sh
 
       # Committed whether the lane passed or failed: job logs and artifacts both live on hosts
