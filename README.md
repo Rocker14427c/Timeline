@@ -1,10 +1,14 @@
 # 24H Activity Tracker
 
-A lightweight, offline Android tracker with a customizable home-screen widget. The v1.3.51
-upgrade keeps the shipped v1.2 routine as the default while adding a redesigned four-destination
-UI, an expanded editor (16 tasks, 30 glyphs, 17 colours, per-task notes, custom day start,
-templates and presets), on-device backup and restore, optional notifications with a Quick
-Settings tile, and full English/Hindi parity.
+A lightweight, offline Android tracker with a customizable home-screen widget. The v1.4.0
+release keeps the shipped v1.2 routine as the default and the four-destination UI, the expanded
+editor (16 tasks, 30 glyphs, 17 colours, per-task notes, custom day start, templates and presets),
+on-device backup and restore, optional notifications with a Quick Settings tile, and full
+English/Hindi parity — and adds the work that came from finally looking at the app on a screen:
+every display captured on an emulator in four configurations and checked by rules that read the
+rendered view tree, a first day that starts at install instead of at midnight, insets that reach
+every sheet and snackbar, 48dp touch targets throughout, a palette that measures against WCAG 2.1,
+and a portrait contract that is declared rather than assumed.
 
 ## Original v1.2 defaults
 

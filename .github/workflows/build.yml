@@ -123,6 +123,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           release_tag="$GITHUB_REF_NAME"
+          version=""
           if [ "$GITHUB_REF_TYPE" = "branch" ]; then
             # Publish the version the manifest declares, so a branch release and the APK can
             # never disagree, and no throwaway test tag is created.
@@ -134,19 +135,39 @@ jobs:
             fi
             release_tag="v$version"
           fi
+          # A tag push carries the version in the tag itself.
+          [ -n "$version" ] || version="${release_tag#v}"
           echo "Publishing $release_tag"
+          # Publish this version section, not the whole history file. RELEASE_NOTES.md keeps every
+          # release newest-first under a `# 24H Activity Tracker vX` heading, and handing the file over
+          # wholesale put three older releases underneath the newest one on the release page: 15,000
+          # characters of which only the first section described the APK being downloaded. If the
+          # section cannot be found the whole file is published instead, so a release can never come out
+          # with an empty body - the one failure here worse than the noise it removes.
+          notes="dist/release-notes-v$version.md"
+          mkdir -p dist
+          awk -v want="# 24H Activity Tracker v$version" '
+            $0 == want { keep = 1; print; next }
+            keep && /^# / { exit }
+            keep { print }
+          ' RELEASE_NOTES.md > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "WARNING: RELEASE_NOTES.md has no section for v$version; publishing the whole file" >&2
+            cp RELEASE_NOTES.md "$notes"
+          fi
+          echo "release body: $(wc -l < "$notes" | tr -d ' ') line(s) for v$version"
           if gh release view "$release_tag" >/dev/null 2>&1; then
             gh release upload "$release_tag" dist/24h-activity-tracker.apk --clobber
           elif [[ "$release_tag" == *-test* || "$release_tag" == *-rc* ]]; then
             gh release create "$release_tag" dist/24h-activity-tracker.apk \
               --target "$GITHUB_SHA" \
               --title "24H Activity Tracker ${release_tag#v}" \
-              --notes-file RELEASE_NOTES.md --prerelease
+              --notes-file "$notes" --prerelease
           else
             gh release create "$release_tag" dist/24h-activity-tracker.apk \
               --target "$GITHUB_SHA" \
               --title "24H Activity Tracker ${release_tag#v}" \
-              --notes-file RELEASE_NOTES.md
+              --notes-file "$notes"
           fi
 
   # Deep verification of the built APK: the static SDK-tool checks always run, and the device

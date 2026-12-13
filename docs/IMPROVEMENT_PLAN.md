@@ -26,10 +26,11 @@ space above the action row. Only the screenshots show that, and nobody has looke
 - *Check:* a human looks at `sheet-new-task.png` and `picker-theme.png` from the artifact and says whether the
   action row sits just above the bar or well clear of it.
 
-**Bump to 1.4.0 / versionCode 7 and publish.** The manifest is still `1.3.51` / `6`, which is the version the
-bug reports were filed against. `BuildConfig` is generated from the manifest, so the manifest is the only place
-to change. A commit message containing `[release` publishes from the branch; `RELEASE_NOTES.md` should carry
-what the verification actually proved, not what was intended.
+**Bump to 1.4.0 / versionCode 7 and publish — done.** `BuildConfig` is generated from the manifest, so the
+manifest was the only place to change, and a commit message containing `[release` publishes from the branch.
+`RELEASE_NOTES.md` carries what the verification actually proved, including the gaps it did not cover, and the
+release body is now that version's section of the file rather than the whole of it, which had been putting
+three older releases' notes underneath the newest one on the release page.
 
 - *Check:* the release exists with the APK attached, `versionName` 1.4.0 and `versionCode` 7 readable from the
   built artifact, and the notes naming the configurations that were audited.

@@ -1,3 +1,175 @@
+# 24H Activity Tracker v1.4.0
+
+## The release that was audited on a device before it shipped
+
+versionCode 7 · minSdk 26 · targetSdk 34 · no `INTERNET` permission
+
+v1.3.51 was repaired from a bug report. It had never been inflated on a device, so its first screen
+crashed and nothing in the toolchain noticed; the fixes that followed were reasoning about code rather
+than looking at a screen. This release closes that gap first and fixes what it found second.
+
+Every screen is now captured on an emulator in four configurations — 411x914 and 360x640 and 320x568,
+dark and light, font scale 1.0 and 2.0 — and each capture is checked by rules that read the rendered
+view tree rather than the source: nothing clickable off the display, nothing under a system bar, every
+control at least 48dp in both axes, nothing collapsed to zero area, and nothing clipped away where no
+gesture can reach it. The last run reports **0 violations across 57 dumps**, with no capture failures.
+The same rules, run over the shipped v1.3.51 source, report **8 errors**, and the colour check reports
+**16 failing pairings** there against **0** here. A rule that stops describing the bug cannot be quietly
+loosened, because CI requires it to keep failing on the old tree.
+
+### Fixed
+
+- **The first-run tour could not be finished on a small phone at a large font.** It was built inside the
+  activity's own layout with no scrolling at all — the shipped `Onboarding.java` contains no `ScrollView`
+  — so at 320x568dp with font scale 2.0 a page was taller than the screen and clipped its own buttons.
+  It is now an overlay window whose page scrolls and whose buttons are pinned below it, and it has a
+  fifth page that asks for the two optional permissions instead of surprising the user with them later.
+  All five pages dump clean in all four configurations.
+
+- **Settings rows squeezed their titles and lied about being tappable.** A row passed its explanation
+  into the trailing slot rather than under the title, so the title was left a sliver; the Language row
+  had no action at all and did nothing when tapped; the About row looked tappable and was not. Prose now
+  goes under the title, every row does something, and Language really changes the language.
+
+- **A row's own chevron was pushed off the display at 320dp.** A horizontal LinearLayout measures a
+  weighted child last, out of whatever is left after the others have taken what they asked for, so a
+  value like "System default" at font scale 2.0 took the whole row: the title got nothing and the
+  trailing chevron landed at x=660 of a 640px display, clipped away by a parent that cannot scroll. The
+  row lost its value and the affordance that says it can be tapped, at the same moment. The trailing
+  column is now capped to a share of the display and ellipsised, in the component that owns the row's
+  width budget, so every row gets it.
+
+- **The first day started at midnight, not at install.** A new install sat in `WAITING` until the next
+  day boundary, so someone who installed at noon had a tracker that did nothing for twelve hours.
+  `RoutineEngine.beginFirstDay` now starts the first day at the moment of installation, with the full
+  1,440-minute budget rather than what is left of the calendar day, and that first day ends at the next
+  boundary. Verified on a device: seconds after a mid-day install the state is `phase = 1`,
+  `active = sleep`, `minutes = 1440` and `c:sleep` a few thousand milliseconds, then a clean rollover at
+  midnight.
+
+- **Controls smaller than a thumb.** The device gate found ten violations in one run — a 36x48dp drag
+  handle, 40x48dp move buttons, 44x48dp row overflow — and fourteen more in a later one: the choice
+  chips in the new-task and edit-task sheets measured 54x40dp and 44x40dp, and those chips are the only
+  way to pick a task template, a duration, a day boundary or a recovery donor. Every control is now at
+  least 48dp in both axes. The static rule that should have caught the chips first only inspected
+  builders with "utton" in the method name, so `choiceChip` was never looked at; it now covers any
+  builder that makes its view clickable, in both axes.
+
+- **Nothing respected the navigation bar.** The snackbar used a fixed 76dp bottom margin, which only
+  happened to work with a gesture bar; with three navigation buttons it sat under the bar, where the
+  system owns the touch, and its Undo action could not be tapped. It now clears the real inset. A sheet
+  is its own window, so it asks its own window for that inset rather than the activity's, and caps its
+  body by the chrome actually present instead of a flat fraction of the display — which is what makes a
+  sheet fit at 568dp with font scale 2.0.
+
+- **Sixteen colour pairings were below the WCAG minimum, and nothing had ever measured them.** Muted
+  text at 3.26:1, outlines at 1.3:1, light-theme positive text at 2.56:1, and an ink-selection rule that
+  picked by perceived luminance and chose the *weaker* of black and white for five of the sixteen
+  accents, including coral and emerald. `Palette.onColor` now picks whichever ink measures better
+  against the accent, which cannot fall below 4.58:1 because the two ratios against one colour multiply
+  to 21. The light theme needed three new tokens, since the v1.2 task identity colours are a contract
+  and were not touched. All 68 pairings across three themes and sixteen accents now pass, worst 3.10:1
+  against a 3.0 minimum for a non-text component.
+
+- **A rotation destroyed whatever was being typed.** The manifest declared no orientation, nothing
+  handled a configuration change, and there were no landscape resources, so the app rotated freely into
+  a layout that had never been made. Rotation recreates the activity; a sheet is a dialog window and
+  dies with it, taking the draft with it — and every form in this app is a sheet. The tour also
+  restarted at page one. The orientation is now locked to portrait, with the reasoning in the manifest,
+  and a static rule keeps the decision from being undone silently.
+
+- **The Customize row over-subscribed its own width at 320dp.** Six controls in a 320dp row left the
+  task name no room; it is four now, at 134dp of fixed width, and reordering no longer depends on a drag
+  gesture — the row's action sheet offers Move up and Move down. Confirmed clean on a device at
+  320x568dp with font scale 2.0.
+
+### Added
+
+- **Language** — System, English or हिन्दी, applied at the context level so the whole app follows it,
+  with the Hindi catalogue kept in lockstep with the English one (616 resources, checked on every push).
+- **A fifth tour page** for the two optional permissions, with their state reported honestly.
+- **Move up / Move down** in a task row's action sheet, so ordering does not require a drag.
+- **An on-device layout audit**: long-press the version row in Settings and the screen you are looking at
+  is checked against the same four rules CI runs, in your real configuration. Undocumented on purpose,
+  no permission and no network — it only reads views already on screen.
+- **Widget pinning** from inside the app, where the platform supports it.
+
+### Verification
+
+What runs on every push, and what it produced for this release:
+
+| Check | Result |
+|---|---|
+| `tools/check-api.py` — every framework symbol exists, no double attach | 46 files, 71 project types, clean |
+| `tools/check-ui-refs.py` — resources resolve, en/hi aligned | 616 resources, clean |
+| `tools/check-ui-layout.py` — seven source rules, six errors and one warning | 0 errors here, 8 on the shipped tree |
+| `tools/check-contrast.py` — WCAG 2.1 over the declared palette | 68 pairings pass, worst 3.10:1; 16 fail on the shipped palette |
+| `tools/ui-gate.py --self-test` — six fixtures, two of them shipped bugs | pass |
+| Engine tests (pure JVM) | 46 test methods, 496 assertions |
+| Device lane: boot, launch gate, capture, layout gate, end-to-end | 57 dumps, 4 configurations, 0 violations, 0 capture failures |
+
+The end-to-end script drives the engine on the device through a real day: a mid-day install that is
+tracking immediately with the full 1,440-minute budget, the rollover at the boundary, a manual switch
+that accrues from timestamps — a 70-second wall-clock advance has to charge the active task at least
+60 seconds, and the committed log shows 71.7 s — a task exhausting its allocation and falling through to
+Other, Other exhausting and locking the day as unresolved, a fresh day starting Sleep-first, and a real
+`adb reboot` with the active task and its progress intact. It passes end to end, and it is now a blocking
+step rather than an advisory one.
+
+The launch gate installs the APK, walks all four destinations so every screen's `build()` runs, and
+requires the activity in focus with its process still alive. It judges the device's crash buffer per
+process rather than requiring it to be empty: one run failed on a `SIGILL` inside the emulator image's own
+search box, which is not this app's defect, and because the capture and the layout gate run behind it, the
+whole lane went red having verified nothing. Crashes in other processes are published as a warning and
+left in the committed buffer, not swallowed.
+
+The evidence is committed to the branch rather than left in job logs: `dist/ci-logs/linux/` carries the
+capture log, the gate report, the end-to-end log, the boot and launch-gate logs, logcat and the crash
+buffer, and `dist/ci-logs/linux/ui/` the per-configuration device metadata beside any screen that failed
+to dump. Screenshots and hierarchy dumps are workflow artifacts. This matters more than it sounds — job
+logs and artifacts live on hosts that a reviewer may not be able to reach, and two steps in this pipeline
+were, until this release, reporting success while delivering nothing: one committed no evidence when a
+concurrent run conflicted with it, and one hid a failing assertion behind `continue-on-error` - which is why
+that step is no longer advisory.
+
+### Known gaps
+
+Stated plainly, because an audit that claims more than it covers is worse than none:
+
+- **No screen-reader testing.** Touch targets and content descriptions exist, which is the floor. Focus
+  order, the per-second countdown's live region, and heading structure have never been exercised with
+  TalkBack.
+- **The widget and the Quick Settings tile are not audited on a device.** They are drawn outside the
+  app's window, so this capture cannot see them. Their colours are checked statically; their geometry is
+  not checked at all.
+- **Contrast is measured against the palette the themes declare.** Anything tinted, blended or overlaid
+  at runtime — a task colour at partial alpha over a card, a scrim, a chart line — is not covered.
+- **Landscape is locked out, not laid out**, and a split-screen resize still recreates the activity, so
+  it still discards an open sheet's draft. Fixing that properly means each sheet restoring its own
+  fields, which is a refactor across every call site.
+- **No human has looked at the screenshots.** The rules measure geometry. Whether a title is ellipsised
+  to nothing, or a colour looks wrong in situ, is a question about pixels and it is still open.
+- **The end-to-end script cannot verify that reboot downtime is charged to Other.** That needs a clock
+  that moved forward while the device was down; an emulator's clock comes back at host time, so the gap
+  runs backwards and the engine correctly charges nothing. The rule is verified where the clock can be
+  controlled, in `RoutineEngineTest.timestampAndRebootSettlement`, and the script's comment says so.
+- **One emulator, one host.** No physical device has run this build, and the macOS lane cannot virtualise
+  on its runner, so it produces diagnostics rather than a verdict.
+
+### Artifact
+
+`24h-activity-tracker.apk` — versionCode 7, versionName 1.4.0, signed with the repository's debug-grade
+release key, attached to this release and built by CI from this commit. Install with `adb install -r`, or
+open the APK on the device; no `INTERNET` permission is requested, so nothing leaves the phone.
+
+The APK is not committed to the repository. It used to be, force-added past a `.gitignore` that excludes
+both `dist/` and `*.apk`, and the binary in the tree came in with the imported v1.3.51 baseline: it matched
+neither that release's published asset nor anything this branch builds, at the path the README told a
+reader to install from. `bash build.sh` writes the same path locally; the signed asset on the release is
+the artifact of record, because a binary in a tree cannot say which build produced it.
+
+---
+
 # 24H Activity Tracker v1.3.51
 
 ## Hotfix release: the 1.3.5 build crashed on launch
