@@ -234,6 +234,13 @@ About screen shows was compiled in rather than typed a second time. Deriving the
 its failures, and the self-test's expectation for a dropped class stopped matching - caught by the self-test
 on its first run, which is the only reason it was caught at all.
 
+The report now reads `failures: 0` against 75 checks, and it names the artifact it judged: versionCode 7,
+versionName 1.4.0, 296,057 bytes and a digest. That digest needs a caveat. Three CI builds of the same
+application source produced three different sha256 values, because zip entry timestamps vary between runs, so
+the APK is not bit-reproducible and a digest identifies a build rather than a source state. Anyone comparing a
+local build against the published asset will get a mismatch that means nothing; the version, the signature and
+this report are what to compare, and the report is committed beside the digest it is talking about.
+
 Three things follow. The step's exit status is now the script's, with the failure in an annotation. Its
 report is teed into `dist/ci-logs/linux/apk-checks.txt`, because the script's own log lives at
 `dist/ci-logs/static-checks.log`, which no step committed - so the built artifact's version, size and digest

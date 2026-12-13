@@ -120,9 +120,12 @@ somewhere; only a person can say whether the app is usable this way.
   nothing reads them.
 - **Job logs are not readable from the authoring environment**, so every signal has to arrive as an annotation
   or a committed file. That constraint shaped this whole pipeline and will shape the next one; any new check
-  has to publish its findings, not just its exit code. It has bitten three times: a gate whose report was
+  has to publish its findings, not just its exit code. It has bitten four times: a gate whose report was
   skipped because the capture failed, an end-to-end script whose result was hidden behind `continue-on-error`,
-  and an evidence step that exited 0 after failing to push. Every one of them looked green.
+  an evidence step that exited 0 after failing to push, and the static APK checks, which ended with
+  `echo "static-checks exit: $?"` and so reported success while failing 66 assertions on every run they ever
+  made. Every one of them looked green, and every one was found by reading a committed file rather than a
+  conclusion.
 - **Concurrent runs race for the branch.** Evidence commits from two runs eight minutes apart conflict on the
   same files. The pull now resolves in favour of the run being replayed, but two runs in flight still mean the
   older one's evidence can be the last to land. For a release, push one commit and let one run finish.
