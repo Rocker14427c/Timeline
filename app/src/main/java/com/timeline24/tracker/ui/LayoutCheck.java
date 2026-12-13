@@ -72,7 +72,7 @@ public final class LayoutCheck {
       root = activity.getWindow().getDecorView();
     }
     if (root == null) return null;
-    appendView(xml, root, 1);
+    appendView(xml, root, 1, null);
     xml.append("</hierarchy>\n");
     java.io.Writer writer = null;
     try {
@@ -93,7 +93,17 @@ public final class LayoutCheck {
     }
   }
 
-  private static void appendView(StringBuilder out, View view, int depth) {
+  /**
+   * Appends one view and its subtree, skipping anything an ancestor clips away.
+   *
+   * <p>Android clips children to their parent's bounds, so a list a scroll view has laid out below
+   * its viewport is not on the screen: it is measured, positioned, and invisible. Reporting it as
+   * though it were visible made the gate's outside-display rule fire 400 times over four
+   * configurations - every row of every long list, all of them reachable by scrolling and none of
+   * them actually off the display. {@code clip} is the rectangle the parent is visible through, in
+   * screen coordinates, or null for the root.
+   */
+  private static void appendView(StringBuilder out, View view, int depth, Rect clip) {
     if (view == null || view.getVisibility() != View.VISIBLE) return;
     int[] origin = new int[2];
     view.getLocationOnScreen(origin);
@@ -101,6 +111,16 @@ public final class LayoutCheck {
     int top = origin[1];
     int right = left + view.getWidth();
     int bottom = top + view.getHeight();
+    Rect visible = new Rect(left, top, right, bottom);
+    if (clip != null) {
+      if (visible.isEmpty()) {
+        // A view with no area is what the zero-size rule exists to find, so it is reported when it
+        // sits inside the viewport rather than dropped with everything else that is clipped.
+        if (!clip.contains(left, top)) return;
+      } else if (!visible.intersect(clip)) {
+        return;
+      }
+    }
     String text = "";
     if (view instanceof TextView) {
       CharSequence value = ((TextView) view).getText();
@@ -127,12 +147,21 @@ public final class LayoutCheck {
         .append(attribute("scrollable", view instanceof ScrollView || view instanceof AbsListView))
         .append(attribute("long-clickable", view.isLongClickable()))
         .append(attribute("selected", view.isSelected()))
-        .append(attribute("bounds", "[" + left + "," + top + "][" + right + "," + bottom + "]"));
+        .append(attribute("bounds", "[" + left + "," + top + "][" + right + "," + bottom + "]"))
+        // bounds is the view's own rectangle, as uiautomator reports it. visible-bounds is the part
+        // of it actually on screen after every ancestor has clipped it, which is what a position
+        // rule has to judge: a row half scrolled out of a list overlaps the navigation bar in its
+        // own coordinates while the part the user can see does not. A size rule still wants bounds,
+        // because a 48dp control that is half scrolled away is still a 48dp control.
+        .append(attribute("visible-bounds",
+            "[" + visible.left + "," + visible.top + "][" + visible.right + "," + visible.bottom
+                + "]"));
     if (view instanceof ViewGroup && ((ViewGroup) view).getChildCount() > 0) {
       out.append(">\n");
       ViewGroup group = (ViewGroup) view;
+      Rect childClip = visible.isEmpty() ? clip : visible;
       for (int i = 0; i < group.getChildCount(); i++) {
-        appendView(out, group.getChildAt(i), depth + 1);
+        appendView(out, group.getChildAt(i), depth + 1, childClip);
       }
       out.append(indent).append("</node>\n");
     } else {

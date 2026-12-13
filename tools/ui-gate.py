@@ -84,13 +84,33 @@ class Finding(object):
         return "%s/%s: %s %s" % (self.config, self.screen, self.rule, self.message)
 
 
-def parse_bounds(node):
-    raw = node.get("bounds") or ""
-    match = BOUNDS.search(raw)
+def parse_rect(raw):
+    match = BOUNDS.search(raw or "")
     if not match:
         return None
     left, top, right, bottom = (int(g) for g in match.groups())
     return (left, top, right, bottom)
+
+
+def parse_bounds(node):
+    return parse_rect(node.get("bounds"))
+
+
+def parse_visible(node):
+    """The part of a node actually on screen, or None when the dump does not say.
+
+    A dump written by the app carries this; a uiautomator dump does not. Android clips children to
+    their parent's bounds, so a row half scrolled out of a list has bounds that overlap the navigation
+    bar while the part the user can see does not. Position rules judge this rectangle, size rules keep
+    judging the node's own - a 48dp control half scrolled away is still a 48dp control.
+    """
+    raw = node.get("visible-bounds")
+    if not raw:
+        return None
+    rect = parse_rect(raw)
+    if rect is None or rect[2] <= rect[0] or rect[3] <= rect[1]:
+        return False
+    return rect
 
 
 def is_clickable(node):
@@ -123,12 +143,21 @@ def check_dump(meta, screen, xml_text):
         bounds = parse_bounds(node)
         if bounds is None:
             continue
-        left, top, right, bottom = bounds
+        visible = parse_visible(node)
+        if visible is False:
+            # Nothing of this view is on screen: a list laid it out below its viewport. It is not
+            # reachable and not presented, so there is nothing here to judge.
+            continue
+        if visible is None:
+            visible = bounds
+        left, top, right, bottom = visible
+        own_left, own_top, own_right, own_bottom = bounds
+        clipped = visible != bounds
         cls = node.get("class", "")
-        node_w = right - left
-        node_h = bottom - top
 
         # A node with no area cannot be tapped, and usually means the layout gave it nothing.
+        node_w = own_right - own_left
+        node_h = own_bottom - own_top
         if node_w <= 0 or node_h <= 0:
             findings.append(Finding("zero-size", screen, config, node,
                                     "%s has bounds %s (no area)" % (cls.split(".")[-1],
@@ -149,8 +178,11 @@ def check_dump(meta, screen, xml_text):
             if bottom > height:
                 outside.append("%dpx below the bottom edge" % (bottom - height))
             findings.append(Finding("outside-display", screen, config, node,
-                                    "bounds %s on a %dx%d display: %s"
-                                    % (node.get("bounds"), width, height, ", ".join(outside))))
+                                    "%s%s on a %dx%d display: %s"
+                                    % ("visible bounds " if clipped else "bounds ",
+                                       node.get("visible-bounds") if clipped
+                                       else node.get("bounds"),
+                                       width, height, ", ".join(outside))))
             continue
 
         # A node covering the whole display is a backdrop, not a control: an edge-to-edge window or
@@ -170,8 +202,10 @@ def check_dump(meta, screen, xml_text):
             overlap_right = min(right, bar[2])
             if overlap_bottom > overlap_top and overlap_right > overlap_left:
                 findings.append(Finding("system-bar", screen, config, node,
-                                        "bounds %s overlap the %s %s"
-                                        % (node.get("bounds"), name, bar)))
+                                        "%s%s overlap the %s %s"
+                                        % ("visible bounds " if clipped else "bounds ",
+                                           node.get("visible-bounds") if clipped
+                                           else node.get("bounds"), name, bar)))
                 break
 
         if node_w < min_px or node_h < min_px:
@@ -355,6 +389,34 @@ FIXTURES["settings-squeezed-row"] = (
 </hierarchy>""",
 )
 
+# A list scrolled to the middle, as the app's own dump reports it: bounds are each view's own
+# rectangle and visible-bounds is what survives every ancestor's clipping. Four rows, and only the
+# pinned footer that really is under the navigation bar may be flagged.
+FIXTURES["clipped-list-row"] = (
+    {
+        "name": "360x640-f2.0-dark",
+        "px": [1080, 1920],
+        "dpi": 480,
+        "fontScale": 2.0,
+        "statusBar": [0, 0, 1080, 96],
+        "navBar": [0, 1824, 1080, 1920],
+    },
+    "customize",
+    """<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+  <node class="android.widget.ScrollView" bounds="[0,96][1080,1824]" clickable="false">
+    <node class="android.widget.LinearLayout" text="Walk" bounds="[48,1700][1032,1900]"
+          visible-bounds="[48,1700][1032,1824]" clickable="true"/>
+    <node class="android.widget.ImageView" text="More actions" bounds="[48,1780][240,1980]"
+          visible-bounds="[48,1780][240,1824]" clickable="true"/>
+    <node class="android.widget.LinearLayout" text="Sleep" bounds="[48,2000][1032,2200]"
+          visible-bounds="[48,1824][1032,1824]" clickable="true"/>
+  </node>
+  <node class="android.widget.TextView" text="Add task" bounds="[48,1750][1032,1900]"
+        visible-bounds="[48,1750][1032,1900]" clickable="true"/>
+</hierarchy>""",
+)
+
 # A screen that is correct: everything on the display, clear of the bars, at least 48dp tall.
 FIXTURES["clean-screen"] = (
     {
@@ -416,6 +478,7 @@ EXPECTED = {
     "onboarding-offscreen": {"outside-display": 2, "system-bar": 1},
     "overlay-backdrop": {"system-bar": 1},
     "settings-squeezed-row": {"touch-target": 1},
+    "clipped-list-row": {"system-bar": 1},
     "clean-screen": {},
 }
 
@@ -443,18 +506,28 @@ def self_test():
     labels = [f.label({}) for f in check_dump(meta, screen, xml_text)]
     if not any("Get started" in label for label in labels):
         failures.append("the off-screen fixture did not identify the Get started button")
-    if failures:
-        print("\nSELF-TEST FAILED")
-        for failure in failures:
-            print("  - %s" % failure)
-        return 1
     # The backdrop exemption must not swallow a control that sits under the navigation bar.
     meta, screen, xml_text = FIXTURES["overlay-backdrop"]
     labels = [f.label({}) for f in check_dump(meta, screen, xml_text)]
     if not any("Skip" in label for label in labels):
         failures.append("the backdrop fixture did not flag the Skip button under the nav bar")
+
+    # Clipped rows are not off-display and not under the bar: only the pinned footer may be flagged,
+    # and a control's size is judged from its own bounds even when most of it is scrolled away.
+    meta, screen, xml_text = FIXTURES["clipped-list-row"]
+    clipped = check_dump(meta, screen, xml_text)
+    labels = [f.label({}) for f in clipped]
+    if len(clipped) != 1 or "Add task" not in labels[0]:
+        failures.append("the clipped fixture flagged %s, expected only the Add task footer"
+                        % (labels or "nothing"))
+    if failures:
+        print("\nSELF-TEST FAILED")
+        for failure in failures:
+            print("  - %s" % failure)
+        return 1
     print("\nself-test passed: the rules flag the shipped B1 and B2 layouts, keep a full-screen "
-          "backdrop exempt without blinding the bar rule, and pass a clean screen")
+          "backdrop exempt without blinding the bar rule, judge a clipped row by the part of it that "
+          "is on screen, and pass a clean screen")
     return 0
 
 

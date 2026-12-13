@@ -31,6 +31,12 @@ APP_DUMP="/sdcard/Android/data/$PKG/files/hierarchy.xml"
 APP_DUMP_ROOT="/data/media/0/Android/data/$PKG/files/hierarchy.xml"
 PX_W=1080
 PX_H=2400
+# The tour's page count comes from its source rather than from a number written here. The script tapped
+# Next three times for a five-page tour, so it never reached the page whose button says "Get started",
+# the tour was never dismissed, and three captures named after Today were the tour's tree again.
+ONBOARDING_JAVA="$(dirname "$0")/../app/src/main/java/com/timeline24/tracker/ui/Onboarding.java"
+PAGES=$(sed -n 's/.*PAGES = \([0-9][0-9]*\).*/\1/p' "$ONBOARDING_JAVA" 2>/dev/null | head -1)
+[ -n "$PAGES" ] && [ "$PAGES" -ge 2 ] 2>/dev/null || PAGES=5
 DUMP_SOURCE=uiautomator
 PREV_HASH=""
 PREV_NAME="" 
@@ -188,9 +194,20 @@ dump_hierarchy() {  # $1 = destination file
 }
 
 capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
-  local dir="$1" name="$2" kind="${3:-required}" hash
+  local dir="$1" name="$2" kind="${3:-required}" hash dumped=0
   $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null < /dev/null
   if dump_hierarchy "$dir/$name.xml"; then
+    dumped=1
+  else
+    # One retry. The first capture after a configuration change can land while the activity is still
+    # being recreated for the new theme or density, and there is then no settled window to walk: the
+    # light configuration lost its onboarding-1 dump that way and nothing else.
+    warn "no dump for $name on the first attempt, retrying"
+    sleep 3
+    $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null < /dev/null
+    dump_hierarchy "$dir/$name.xml" && dumped=1
+  fi
+  if [ "$dumped" = 1 ]; then
     # Two captures in a row with an identical tree mean the tap before the second one did nothing, or
     # the dump came from somewhere other than the screen it is named after. Both have happened, and
     # both were reported as a successful capture of a screen that was never on the device.
@@ -295,7 +312,7 @@ while IFS='|' read -r name width height dpi font night <&3; do
   $ADB shell pm clear "$PKG" > /dev/null 2>&1
   launch 0
   capture "$dir" "onboarding-1" required
-  for page in 2 3 4; do
+  for page in $(seq 2 "$PAGES"); do
     if tap_text "Next" "$dir"; then capture "$dir" "onboarding-$page" required
     else warn "could not reach onboarding page $page"; fi
   done
