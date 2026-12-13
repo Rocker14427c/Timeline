@@ -1,151 +1,178 @@
 ok: package name
-FAIL: minSdk 26
+ok: minSdk 26
 ok: targetSdk 34
 ok: versionCode 7 is the one the manifest declares
 ok: versionName 1.4.0 is the one the manifest declares
 ok: launcher activity
-FAIL: BOOT_COMPLETED permission
+ok: BOOT_COMPLETED permission
 ok: no INTERNET permission (fully offline)
 ok: no SCHEDULE_EXACT_ALARM permission (alarm feature removed)
 ok: no USE_EXACT_ALARM permission (alarm feature removed)
-FAIL: widget provider registered
-FAIL: list RemoteViewsService registered
+ok: MainWidgetProvider registered
+ok: WidgetService registered
+ok: SystemEventsReceiver registered
+ok: TickReceiver registered
+ok: TapReceiver registered
 ok: service guarded by BIND_REMOTEVIEWS
-FAIL: system events receiver registered
 ok: DATE_CHANGED (midnight safety net) declared
 ok: TIME_SET declared
 ok: widget_info packaged
 ok: widget initialLayout
 ok: widget minWidth
 ok: updatePeriodMillis safety net armed
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id header_root missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id header_dot missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id header_title missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id header_status missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id header_countdown missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id header_refresh missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id banner missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id banner_left missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id banner_right missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id list missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id list_loading missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id preview_row_host missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id item_root missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id row_card missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id iconbtn missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id glow missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id icbg missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id ico missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id badge missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id name missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id pill missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id used missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id rem missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id progress_container missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id split_progress missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id bar_walk missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id bar_study missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id bar_eat missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id bar_sleep missing
-ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
-FAIL: resource id bar_other missing
-ci/apk-static-checks.sh: line 130: echo: write error: Broken pipe
-FAIL: layout widget_root
-ci/apk-static-checks.sh: line 130: echo: write error: Broken pipe
-FAIL: layout widget_row
-ci/apk-static-checks.sh: line 130: echo: write error: Broken pipe
-FAIL: layout widget_preview
-ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
-FAIL: drawable bar_walk
-ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
-FAIL: drawable ic_walk
-ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
-FAIL: drawable icbg_walk_glow
-ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
-FAIL: drawable bar_study
-ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
-FAIL: drawable ic_study
-ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
-FAIL: drawable icbg_study_glow
-ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
-FAIL: drawable bar_eat
-ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
-FAIL: drawable ic_eat
-ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
-FAIL: drawable icbg_eat_glow
-ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
-FAIL: drawable bar_sleep
-ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
-FAIL: drawable ic_sleep
-ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
-FAIL: drawable icbg_sleep_glow
-ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
-FAIL: drawable bar_other
-ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
-FAIL: drawable ic_other
-ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
-FAIL: drawable icbg_other_glow
-ci/apk-static-checks.sh: line 137: echo: write error: Broken pipe
-FAIL: drawable ic_refresh missing
-ok: header refresh affordance is wired to an immediate tracker refresh
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class Tracker missing from dex
+ok: resource id header_root
+ok: resource id header_dot
+ok: resource id header_title
+ok: resource id header_status
+ok: resource id header_countdown
+ok: resource id header_refresh
+ok: resource id banner
+ok: resource id banner_left
+ok: resource id banner_right
+ok: resource id list
+ok: resource id list_loading
+ok: resource id preview_row_host
+ok: resource id item_root
+ok: resource id row_card
+ok: resource id iconbtn
+ok: resource id glow
+ok: resource id icbg
+ok: resource id ico
+ok: resource id badge
+ok: resource id name
+ok: resource id pill
+ok: resource id used
+ok: resource id rem
+ok: resource id progress_container
+ok: resource id split_progress
+ok: resource id bar_walk
+ok: resource id bar_study
+ok: resource id bar_eat
+ok: resource id bar_sleep
+ok: resource id bar_other
+ok: layout widget_root
+ok: layout widget_row
+ok: layout widget_preview
+ok: drawable bar_walk
+ok: drawable ic_walk
+ok: drawable icbg_walk_glow
+ok: drawable bar_study
+ok: drawable ic_study
+ok: drawable icbg_study_glow
+ok: drawable bar_eat
+ok: drawable ic_eat
+ok: drawable icbg_eat_glow
+ok: drawable bar_sleep
+ok: drawable ic_sleep
+ok: drawable icbg_sleep_glow
+ok: drawable bar_other
+ok: drawable ic_other
+ok: drawable icbg_other_glow
+ok: drawable ic_refresh
+ok: class Tracker in dex
 FAIL: class Fmt missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class RoutineCodec missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class WidgetRenderer missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class WidgetService missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class MainWidgetProvider missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class TickReceiver missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class TapReceiver missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class SystemEventsReceiver missing from dex
-ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
-FAIL: class MainActivity missing from dex
-ci/apk-static-checks.sh: line 156: echo: write error: Broken pipe
-FAIL: core class TrackerEngine missing from dex
-ci/apk-static-checks.sh: line 156: echo: write error: Broken pipe
-FAIL: core class RoutineEngine missing from dex
+ok: class RoutineCodec in dex
+ok: class WidgetRenderer in dex
+ok: class WidgetService in dex
+ok: class MainWidgetProvider in dex
+ok: class TickReceiver in dex
+ok: class TapReceiver in dex
+ok: class SystemEventsReceiver in dex
+ok: class MainActivity in dex
+ok: core class TrackerEngine in dex
+ok: core class RoutineEngine in dex
 ok: APK signature valid
+ok: header refresh affordance is wired to an immediate tracker refresh
 artifact: dist/24h-activity-tracker.apk
   versionCode=7 versionName=1.4.0
-  296057 bytes, sha256 91abec90af362e8a131ff949886915a0a1c919819136aac488bbd708f7e928ab
-  failures: 66
+  296057 bytes, sha256 3934792de77a35d1112158f528ae64667debed424980e2d5e3016db9c2cb5b70
+  failures: 1
 
+ok: package name
+ok: minSdk 26
+ok: targetSdk 34
+ok: versionCode 7 is the one the manifest declares
+ok: versionName 1.4.0 is the one the manifest declares
+ok: launcher activity
+ok: BOOT_COMPLETED permission
+ok: no INTERNET permission (fully offline)
+ok: no SCHEDULE_EXACT_ALARM permission (alarm feature removed)
+ok: no USE_EXACT_ALARM permission (alarm feature removed)
+ok: MainWidgetProvider registered
+ok: WidgetService registered
+ok: SystemEventsReceiver registered
+ok: TickReceiver registered
+ok: TapReceiver registered
+ok: service guarded by BIND_REMOTEVIEWS
+ok: DATE_CHANGED (midnight safety net) declared
+ok: TIME_SET declared
+ok: widget_info packaged
+ok: widget initialLayout
+ok: widget minWidth
+ok: updatePeriodMillis safety net armed
+ok: resource id header_root
+ok: resource id header_dot
+ok: resource id header_title
+ok: resource id header_status
+ok: resource id header_countdown
+ok: resource id header_refresh
+ok: resource id banner
+ok: resource id banner_left
+ok: resource id banner_right
+ok: resource id list
+ok: resource id list_loading
+ok: resource id preview_row_host
+ok: resource id item_root
+ok: resource id row_card
+ok: resource id iconbtn
+ok: resource id glow
+ok: resource id icbg
+ok: resource id ico
+ok: resource id badge
+ok: resource id name
+ok: resource id pill
+ok: resource id used
+ok: resource id rem
+ok: resource id progress_container
+ok: resource id split_progress
+ok: resource id bar_walk
+ok: resource id bar_study
+ok: resource id bar_eat
+ok: resource id bar_sleep
+ok: resource id bar_other
+ok: layout widget_root
+ok: layout widget_row
+ok: layout widget_preview
+ok: drawable bar_walk
+ok: drawable ic_walk
+ok: drawable icbg_walk_glow
+ok: drawable bar_study
+ok: drawable ic_study
+ok: drawable icbg_study_glow
+ok: drawable bar_eat
+ok: drawable ic_eat
+ok: drawable icbg_eat_glow
+ok: drawable bar_sleep
+ok: drawable ic_sleep
+ok: drawable icbg_sleep_glow
+ok: drawable bar_other
+ok: drawable ic_other
+ok: drawable icbg_other_glow
+ok: drawable ic_refresh
+ok: class Tracker in dex
+FAIL: class Fmt missing from dex
+ok: class RoutineCodec in dex
+ok: class WidgetRenderer in dex
+ok: class WidgetService in dex
+ok: class MainWidgetProvider in dex
+ok: class TickReceiver in dex
+ok: class TapReceiver in dex
+ok: class SystemEventsReceiver in dex
+ok: class MainActivity in dex
+ok: core class TrackerEngine in dex
+ok: core class RoutineEngine in dex
+ok: APK signature valid
+ok: header refresh affordance is wired to an immediate tracker refresh
 === aapt2 dump badging ===
 package: name='com.timeline24.tracker' versionCode='7' versionName='1.4.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
 minSdkVersion:'26'
@@ -175,9 +202,88 @@ supports-any-density: 'true'
 locales: '--_--' 'hi'
 densities: '160' '65534'
 
-=== aapt2 dump resources (id/drawable/layout/xml only) ===
+=== aapt2 dump resources: 1699 lines, first 25 ===
+Binary APK
+Package name=com.timeline24.tracker id=7f
+  type anim id=01 entryCount=4
+    resource 0x7f010000 anim/sheet_in
+      () (file) res/anim/sheet_in.xml type=XML
+    resource 0x7f010001 anim/sheet_out
+      () (file) res/anim/sheet_out.xml type=XML
+    resource 0x7f010002 anim/tab_in
+      () (file) res/anim/tab_in.xml type=XML
+    resource 0x7f010003 anim/tab_out
+      () (file) res/anim/tab_out.xml type=XML
+  type array id=02 entryCount=2
+    resource 0x7f020000 array/icon_names
+      () (array) size=30
+        ["Walk", "Study", "Eat", "Sleep", 
+         "Other", "Work", "Exercise", "Commute", 
+         "Family", "Social", "Chores", "Creative", 
+         "Media", "Rest", "Run", "Music", 
+         "Phone", "Health", "Nature", "Coffee", 
+         "Shopping", "Prayer", "Code", "Read", 
+         "Game", "Pet", "Travel", "Hygiene", 
+         "Plan", "Learn"]
+      (hi) (array) size=30
+        ["टहलना", "पढ़ाई", "खाना", "नींद", 
+         "अन्य", "काम", "व्यायाम", "आवागमन", 
 
-=== AndroidManifest components ===
+=== resources of type id/drawable/layout/xml, first 40 ===
+    resource 0x7f060000 drawable/bar_eat
+      () (file) res/drawable/bar_eat.xml type=XML
+    resource 0x7f060001 drawable/bar_other
+      () (file) res/drawable/bar_other.xml type=XML
+    resource 0x7f060002 drawable/bar_sleep
+      () (file) res/drawable/bar_sleep.xml type=XML
+    resource 0x7f060003 drawable/bar_study
+      () (file) res/drawable/bar_study.xml type=XML
+    resource 0x7f060004 drawable/bar_walk
+      () (file) res/drawable/bar_walk.xml type=XML
+    resource 0x7f060005 drawable/bg_banner
+      () (file) res/drawable/bg_banner.xml type=XML
+    resource 0x7f060006 drawable/bg_banner_red
+      () (file) res/drawable/bg_banner_red.xml type=XML
+    resource 0x7f060007 drawable/bg_row
+      () (file) res/drawable/bg_row.xml type=XML
+    resource 0x7f060008 drawable/bg_row_active
+      () (file) res/drawable/bg_row_active.xml type=XML
+    resource 0x7f060009 drawable/bg_row_dim
+      () (file) res/drawable/bg_row_dim.xml type=XML
+    resource 0x7f06000a drawable/bg_widget
+      () (file) res/drawable/bg_widget.xml type=XML
+    resource 0x7f06000b drawable/dot_eat
+      () (file) res/drawable/dot_eat.xml type=XML
+    resource 0x7f06000c drawable/dot_grey
+      () (file) res/drawable/dot_grey.xml type=XML
+    resource 0x7f06000d drawable/dot_other
+      () (file) res/drawable/dot_other.xml type=XML
+    resource 0x7f06000e drawable/dot_sleep
+      () (file) res/drawable/dot_sleep.xml type=XML
+    resource 0x7f06000f drawable/dot_study
+      () (file) res/drawable/dot_study.xml type=XML
+    resource 0x7f060010 drawable/dot_walk
+      () (file) res/drawable/dot_walk.xml type=XML
+    resource 0x7f060011 drawable/ic_add
+      () (file) res/drawable/ic_add.xml type=XML
+    resource 0x7f060012 drawable/ic_badge
+      () (file) res/drawable/ic_badge.xml type=XML
+    resource 0x7f060013 drawable/ic_battery
+      () (file) res/drawable/ic_battery.xml type=XML
+
+=== AndroidManifest xmltree: 97 lines ===
+N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: manifest (line=2)
+    A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)=7
+    A: http://schemas.android.com/apk/res/android:versionName(0x0101021c)="1.4.0" (Raw: "1.4.0")
+    A: http://schemas.android.com/apk/res/android:compileSdkVersion(0x01010572)=36
+    A: http://schemas.android.com/apk/res/android:compileSdkVersionCodename(0x01010573)="16" (Raw: "16")
+    A: package="com.timeline24.tracker" (Raw: "com.timeline24.tracker")
+    A: platformBuildVersionCode=36
+    A: platformBuildVersionName=16
+      E: uses-sdk (line=7)
+        A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=26
+        A: http://schemas.android.com/apk/res/android:targetSdkVersion(0x01010270)=34
       E: uses-permission (line=9)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.RECEIVE_BOOT_COMPLETED" (Raw: "android.permission.RECEIVE_BOOT_COMPLETED")
       E: uses-permission (line=13)
@@ -187,19 +293,82 @@ densities: '160' '65534'
       E: uses-permission (line=17)
         A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.VIBRATE" (Raw: "android.permission.VIBRATE")
       E: permission (line=20)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.timeline24.tracker.SEND_TICK" (Raw: "com.timeline24.tracker.SEND_TICK")
+        A: http://schemas.android.com/apk/res/android:protectionLevel(0x01010009)=0x00000002
       E: uses-permission (line=23)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="com.timeline24.tracker.SEND_TICK" (Raw: "com.timeline24.tracker.SEND_TICK")
+      E: application (line=25)
+        A: http://schemas.android.com/apk/res/android:theme(0x01010000)=@0x7f0b0000
+        A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f0a0018
+        A: http://schemas.android.com/apk/res/android:icon(0x01010002)=@0x7f090000
+        A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=true
+        A: http://schemas.android.com/apk/res/android:supportsRtl(0x010103af)=true
+        A: http://schemas.android.com/apk/res/android:roundIcon(0x0101052c)=@0x7f090000
+        A: http://schemas.android.com/apk/res/android:enableOnBackInvokedCallback(0x0101066c)=true
           E: activity (line=44)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".MainActivity" (Raw: ".MainActivity")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+            A: http://schemas.android.com/apk/res/android:launchMode(0x0101001d)=1
+            A: http://schemas.android.com/apk/res/android:screenOrientation(0x0101001e)=1
+            A: http://schemas.android.com/apk/res/android:windowSoftInputMode(0x0101022b)=0x00000010
+              E: intent-filter (line=50)
+                  E: action (line=51)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.MAIN" (Raw: "android.intent.action.MAIN")
+                  E: category (line=52)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.category.LAUNCHER" (Raw: "android.intent.category.LAUNCHER")
+              E: meta-data (line=54)
+                A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.app.shortcuts" (Raw: "android.app.shortcuts")
+                A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f0c0000
           E: receiver (line=60)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".ui.NotificationReceiver" (Raw: ".ui.NotificationReceiver")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
           E: service (line=65)
+            A: http://schemas.android.com/apk/res/android:label(0x01010001)=@0x7f0a011d
+            A: http://schemas.android.com/apk/res/android:icon(0x01010002)=@0x7f060031
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".ui.TrackerTileService" (Raw: ".ui.TrackerTileService")
             A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_QUICK_SETTINGS_TILE" (Raw: "android.permission.BIND_QUICK_SETTINGS_TILE")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              E: intent-filter (line=71)
+                  E: action (line=72)
                     A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.service.quicksettings.action.QS_TILE" (Raw: "android.service.quicksettings.action.QS_TILE")
           E: receiver (line=76)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".MainWidgetProvider" (Raw: ".MainWidgetProvider")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              E: intent-filter (line=79)
+                  E: action (line=80)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.appwidget.action.APPWIDGET_UPDATE" (Raw: "android.appwidget.action.APPWIDGET_UPDATE")
+                  E: action (line=81)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.TIMEZONE_CHANGED" (Raw: "android.intent.action.TIMEZONE_CHANGED")
+              E: meta-data (line=83)
+                A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.appwidget.provider" (Raw: "android.appwidget.provider")
+                A: http://schemas.android.com/apk/res/android:resource(0x01010025)=@0x7f0c0001
           E: service (line=88)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".WidgetService" (Raw: ".WidgetService")
             A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_REMOTEVIEWS" (Raw: "android.permission.BIND_REMOTEVIEWS")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
           E: receiver (line=93)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".TickReceiver" (Raw: ".TickReceiver")
             A: http://schemas.android.com/apk/res/android:permission(0x01010006)="com.timeline24.tracker.SEND_TICK" (Raw: "com.timeline24.tracker.SEND_TICK")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
           E: receiver (line=98)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".TapReceiver" (Raw: ".TapReceiver")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=false
           E: receiver (line=102)
+            A: http://schemas.android.com/apk/res/android:name(0x01010003)=".SystemEventsReceiver" (Raw: ".SystemEventsReceiver")
+            A: http://schemas.android.com/apk/res/android:exported(0x01010010)=true
+              E: intent-filter (line=105)
+                  E: action (line=106)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.BOOT_COMPLETED" (Raw: "android.intent.action.BOOT_COMPLETED")
+                  E: action (line=107)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.ACTION_SHUTDOWN" (Raw: "android.intent.action.ACTION_SHUTDOWN")
+                  E: action (line=108)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.DATE_CHANGED" (Raw: "android.intent.action.DATE_CHANGED")
+                  E: action (line=109)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.TIME_SET" (Raw: "android.intent.action.TIME_SET")
+                  E: action (line=110)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.TIME_CHANGED" (Raw: "android.intent.action.TIME_CHANGED")
+                  E: action (line=111)
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.intent.action.TIMEZONE_CHANGED" (Raw: "android.intent.action.TIMEZONE_CHANGED")
 
 === widget_info.xml ===
 N: android=http://schemas.android.com/apk/res/android (line=2)
@@ -217,92 +386,71 @@ N: android=http://schemas.android.com/apk/res/android (line=2)
     A: http://schemas.android.com/apk/res/android:targetCellWidth(0x01010634)=4
     A: http://schemas.android.com/apk/res/android:targetCellHeight(0x01010635)=4
 
+=== dex: 3318 strings, project classes ===
+$Lcom/timeline24/tracker/BuildConfig;
+'Lcom/timeline24/tracker/MainActivity$1;
+'Lcom/timeline24/tracker/MainActivity$2;
+'Lcom/timeline24/tracker/MainActivity$3;
+'Lcom/timeline24/tracker/MainActivity$4;
+'Lcom/timeline24/tracker/MainActivity$5;
+'Lcom/timeline24/tracker/MainActivity$6;
+'Lcom/timeline24/tracker/MainActivity$7;
+'Lcom/timeline24/tracker/MainActivity$8;
+%Lcom/timeline24/tracker/MainActivity;
++Lcom/timeline24/tracker/MainWidgetProvider;
+,Lcom/timeline24/tracker/Manifest$permission;
+!Lcom/timeline24/tracker/Manifest;
+Lcom/timeline24/tracker/R$anim;
+ Lcom/timeline24/tracker/R$array;
+Lcom/timeline24/tracker/R$attr;
+ Lcom/timeline24/tracker/R$color;
+ Lcom/timeline24/tracker/R$dimen;
+#Lcom/timeline24/tracker/R$drawable;
+Lcom/timeline24/tracker/R$id;
+!Lcom/timeline24/tracker/R$layout;
+!Lcom/timeline24/tracker/R$mipmap;
+!Lcom/timeline24/tracker/R$string;
+ Lcom/timeline24/tracker/R$style;
+Lcom/timeline24/tracker/R$xml;
+Lcom/timeline24/tracker/R;
+%Lcom/timeline24/tracker/RoutineCodec;
+-Lcom/timeline24/tracker/SystemEventsReceiver;
+$Lcom/timeline24/tracker/TapReceiver;
+%Lcom/timeline24/tracker/TickReceiver;
+#Lcom/timeline24/tracker/Tracker$10;
+#Lcom/timeline24/tracker/Tracker$11;
+#Lcom/timeline24/tracker/Tracker$12;
+#Lcom/timeline24/tracker/Tracker$13;
+#Lcom/timeline24/tracker/Tracker$14;
+#Lcom/timeline24/tracker/Tracker$15;
+#Lcom/timeline24/tracker/Tracker$16;
+#Lcom/timeline24/tracker/Tracker$17;
+#Lcom/timeline24/tracker/Tracker$18;
+"Lcom/timeline24/tracker/Tracker$1;
+"Lcom/timeline24/tracker/Tracker$2;
+"Lcom/timeline24/tracker/Tracker$3;
+"Lcom/timeline24/tracker/Tracker$4;
+"Lcom/timeline24/tracker/Tracker$5;
+"Lcom/timeline24/tracker/Tracker$6;
+"Lcom/timeline24/tracker/Tracker$7;
+"Lcom/timeline24/tracker/Tracker$8;
+"Lcom/timeline24/tracker/Tracker$9;
+'Lcom/timeline24/tracker/Tracker$Change;
+,Lcom/timeline24/tracker/Tracker$SyncOutcome;
+ Lcom/timeline24/tracker/Tracker;
+'Lcom/timeline24/tracker/WidgetRenderer;
+1Lcom/timeline24/tracker/WidgetService$RowFactory;
+&Lcom/timeline24/tracker/WidgetService;
+.Lcom/timeline24/tracker/core/BackupCodec$Info;
+)Lcom/timeline24/tracker/core/BackupCodec;
+!Lcom/timeline24/tracker/core/Fmt;
+%Lcom/timeline24/tracker/core/Palette;
+,Lcom/timeline24/tracker/core/Reports$Totals;
+%Lcom/timeline24/tracker/core/Reports;
+
 === apksigner verify ===
 rc=0
-ok: package name
-FAIL: minSdk 26
-ok: targetSdk 34
-ok: versionCode 7 is the one the manifest declares
-ok: versionName 1.4.0 is the one the manifest declares
-ok: launcher activity
-FAIL: BOOT_COMPLETED permission
-ok: no INTERNET permission (fully offline)
-ok: no SCHEDULE_EXACT_ALARM permission (alarm feature removed)
-ok: no USE_EXACT_ALARM permission (alarm feature removed)
-FAIL: widget provider registered
-FAIL: list RemoteViewsService registered
-ok: service guarded by BIND_REMOTEVIEWS
-FAIL: system events receiver registered
-ok: DATE_CHANGED (midnight safety net) declared
-ok: TIME_SET declared
-ok: widget_info packaged
-ok: widget initialLayout
-ok: widget minWidth
-ok: updatePeriodMillis safety net armed
-FAIL: resource id header_root missing
-FAIL: resource id header_dot missing
-FAIL: resource id header_title missing
-FAIL: resource id header_status missing
-FAIL: resource id header_countdown missing
-FAIL: resource id header_refresh missing
-FAIL: resource id banner missing
-FAIL: resource id banner_left missing
-FAIL: resource id banner_right missing
-FAIL: resource id list missing
-FAIL: resource id list_loading missing
-FAIL: resource id preview_row_host missing
-FAIL: resource id item_root missing
-FAIL: resource id row_card missing
-FAIL: resource id iconbtn missing
-FAIL: resource id glow missing
-FAIL: resource id icbg missing
-FAIL: resource id ico missing
-FAIL: resource id badge missing
-FAIL: resource id name missing
-FAIL: resource id pill missing
-FAIL: resource id used missing
-FAIL: resource id rem missing
-FAIL: resource id progress_container missing
-FAIL: resource id split_progress missing
-FAIL: resource id bar_walk missing
-FAIL: resource id bar_study missing
-FAIL: resource id bar_eat missing
-FAIL: resource id bar_sleep missing
-FAIL: resource id bar_other missing
-FAIL: layout widget_root
-FAIL: layout widget_row
-FAIL: layout widget_preview
-FAIL: drawable bar_walk
-FAIL: drawable ic_walk
-FAIL: drawable icbg_walk_glow
-FAIL: drawable bar_study
-FAIL: drawable ic_study
-FAIL: drawable icbg_study_glow
-FAIL: drawable bar_eat
-FAIL: drawable ic_eat
-FAIL: drawable icbg_eat_glow
-FAIL: drawable bar_sleep
-FAIL: drawable ic_sleep
-FAIL: drawable icbg_sleep_glow
-FAIL: drawable bar_other
-FAIL: drawable ic_other
-FAIL: drawable icbg_other_glow
-FAIL: drawable ic_refresh missing
-ok: header refresh affordance is wired to an immediate tracker refresh
-FAIL: class Tracker missing from dex
-FAIL: class Fmt missing from dex
-FAIL: class RoutineCodec missing from dex
-FAIL: class WidgetRenderer missing from dex
-FAIL: class WidgetService missing from dex
-FAIL: class MainWidgetProvider missing from dex
-FAIL: class TickReceiver missing from dex
-FAIL: class TapReceiver missing from dex
-FAIL: class SystemEventsReceiver missing from dex
-FAIL: class MainActivity missing from dex
-FAIL: core class TrackerEngine missing from dex
-FAIL: core class RoutineEngine missing from dex
-ok: APK signature valid
 
-failures: 66
+failures: 1
 
-STATIC CHECKS FAILED (66)
+STATIC CHECKS FAILED (1)
