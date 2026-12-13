@@ -193,8 +193,8 @@ dump_hierarchy() {  # $1 = destination file
   return 1
 }
 
-capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
-  local dir="$1" name="$2" kind="${3:-required}" hash dumped=0
+capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional, $4 = same-ok
+  local dir="$1" name="$2" kind="${3:-required}" same="${4:-}" hash dumped=0
   $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null < /dev/null
   if dump_hierarchy "$dir/$name.xml"; then
     dumped=1
@@ -213,9 +213,17 @@ capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
     # both were reported as a successful capture of a screen that was never on the device.
     hash=$(sha256sum "$dir/$name.xml" 2>/dev/null | cut -c1-16)
     if [ -n "$PREV_HASH" ] && [ "$hash" = "$PREV_HASH" ]; then
-      warn "$name has a tree identical to the previous capture ($PREV_NAME)"
-      printf '::warning title=ui capture::%s has a tree identical to %s, so the screen may not have changed\n' \
-        "$name" "$PREV_NAME"
+      if [ "$same" = "same-ok" ]; then
+        # Some captures are deliberately taken twice: relaunching the app and capturing Today again is
+        # here to prove the second launch renders the same state, so a matching tree is the result and
+        # not a suspicion. Say so instead of warning, or the warnings that do mean something - a tap
+        # that did nothing, a dump filed under the wrong screen's name - sit in a pile of noise.
+        note "  $name matches $PREV_NAME, which is what this capture is here to show"
+      else
+        warn "$name has a tree identical to the previous capture ($PREV_NAME)"
+        printf '::warning title=ui capture::%s has a tree identical to %s, so the screen may not have changed\n' \
+          "$name" "$PREV_NAME"
+      fi
     fi
     PREV_HASH="$hash"; PREV_NAME="$name"
     CAPTURED=$((CAPTURED + 1))
@@ -299,11 +307,13 @@ $ADB shell settings put global auto_time_zone 0 > /dev/null 2>&1 || true
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-first=1
+CONFIG_COUNT=$(printf '%s\n' "$CONFIGS" | grep -c '.')
+index=0
 # Read the matrix from descriptor 3: every adb call below inherits stdin, and adb shell reads it, so
 # a loop fed on stdin runs the first configuration and then finds the rest of the list consumed.
 while IFS='|' read -r name width height dpi font night <&3; do
   [ -n "$name" ] || continue
+  index=$((index + 1))
   dir="$OUT/$name"
   apply_config "$name" "$width" "$height" "$dpi" "$font" "$night"
 
@@ -328,13 +338,20 @@ while IFS='|' read -r name width height dpi font night <&3; do
       0) screen="today" ;; 1) screen="customize" ;; 2) screen="history" ;; 3) screen="settings" ;;
     esac
     launch "$tab"
-    capture "$dir" "$screen" required
+    # Tab 0 is Today, which the tour's last page already landed on, so its tree is expected to match
+    # today-fresh; the point of capturing it again is that a fresh launch renders the same state.
+    capture "$dir" "$screen" required $([ "$screen" = "today" ] && echo same-ok)
   done
 
-  # One configuration also captures a live day and the sheets, to keep the matrix inside its time
-  # budget: these are the same views at every size, and the gate checks geometry, not pixels.
-  if [ "$first" = "1" ]; then
-    first=0
+  # Two configurations also capture a live day, the pickers and the sheets. This used to be one, the
+  # first, on the reasoning that these are the same views at every size and the gate checks geometry
+  # rather than pixels - which is backwards: geometry is precisely what changes with the size and the
+  # font scale, because the sheet body is capped by the chrome around it and a picker's rows grow with
+  # the text. The first configuration is 411x914 at font scale 1.0, the roomiest combination there is
+  # and the one least able to show an overflow, so the sheets and pickers were audited only where they
+  # could not fail. The last configuration is 320x568 at font scale 2.0, the tightest, and the capture
+  # step runs in four minutes against a thirty-minute budget, so both ends are affordable.
+  if [ "$index" = 1 ] || [ "$index" = "$CONFIG_COUNT" ]; then
 
     # Past midnight the engine settles a live day from timestamps, so Today shows its main state:
     # an active task, a countdown and the task list, rather than the fresh-install waiting state.
@@ -360,6 +377,13 @@ while IFS='|' read -r name width height dpi font night <&3; do
     launch 1
     if tap_text "Add task" "$dir"; then
       capture "$dir" "sheet-new-task" optional
+      # And actually scroll it. The second capture used to be taken straight after the first with no
+      # gesture in between, so a file named -scrolled held the unscrolled tree, the capture log
+      # reported both as successes, and the evidence claimed a coverage it did not have. Whether the
+      # sheet's chrome-aware body cap leaves anything below the fold is what this capture is for.
+      $ADB shell input swipe $((PX_W / 2)) $((PX_H * 8 / 10)) $((PX_W / 2)) $((PX_H * 4 / 10)) 300 \
+        > /dev/null 2>&1 < /dev/null
+      sleep 1
       capture "$dir" "sheet-new-task-scrolled" optional
       dismiss
     else
