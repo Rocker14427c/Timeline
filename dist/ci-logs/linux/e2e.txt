@@ -2,18 +2,18 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 1006 ms
+Install command complete in 443 ms
 Sun Dec 13 12:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 3899 (<= 60000)
+ok: c:sleep = 4466 (<= 60000)
 ok: minutes = 1440
 shot: 01-first-day-live-from-install
 == the first day ends at the boundary and the next starts Sleep-first ==
 Mon Dec 14 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 741 (<= 60000)
+ok: c:sleep = 750 (<= 60000)
 shot: 02-sleep-started-at-midnight
 == task selection updates one shared active task state ==
 note: tapped Study at 540 2041 but the active task did not become study
@@ -21,10 +21,10 @@ note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
-ok: tapped Study at 540 1182 (attempt 6)
+ok: tapped Study at 540 885 (attempt 6)
 ok: active = study
 Mon Dec 14 00:01:33 UTC 2026
-ok: Study accrued 71700ms after a wall-clock advance
+ok: Study accrued 71788ms after a wall-clock advance
 shot: 03-study-countdown
 == manual task switch remains synchronized; task completion falls back to Other ==
 ok: tapped Walk at 540 1865 (attempt 1)
@@ -43,17 +43,17 @@ shot: 05-user-left
 Tue Dec 15 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 1295 (<= 60000)
+ok: c:sleep = 881 (<= 60000)
 ok: c:other = 0
 shot: 06-new-day
 == reboot recovery preserves the active task and its progress ==
 ok: tapped Study at 540 2041 (attempt 1)
 ok: active = study
-ok: c:study = 5
+ok: c:study = 14
 ok: active = study
 ok: reboot recovery retained Study and its progress
-Sun Dec 13 12:19:42 UTC 2026
-ok: Study resumed accruing after reboot (79233ms total)
+Sun Dec 13 12:38:19 UTC 2026
+ok: Study resumed accruing after reboot (79529ms total)
 shot: 07-after-reboot
 
 EMULATOR SMOKE CHECKS PASSED ✅

@@ -1,5 +1,5 @@
 runner: Linux x86_64 -> abi x86_64, image system-images;android-34;google_apis;x86_64
-crw-rw-rw- 1 root kvm 10, 232 Dec 13 12:09 /dev/kvm
+crw-rw-rw- 1 root kvm 10, 232 Dec 13 12:27 /dev/kvm
 accelerator: kvm
 installing system-images;android-34;google_apis;x86_64
 yes: standard output: Broken pipe
@@ -9,7 +9,7 @@ Loading local repository...                                                     
 AVD created by avdmanager
 AVDs visible to the emulator: tracker-test 
 config.ini: hw.cpu.arch=x86_64 image.sysdir.1=system-images/android-34/google_apis/x86_64/
-emulator pid 3379 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -no-updates)
+emulator pid 3321 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -no-updates)
 the emulator process exited while booting
 INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
 INFO         | Graphics backend: gfxstream
@@ -17,7 +17,7 @@ INFO         | Found systemPath /usr/local/lib/android/sdk/system-images/android
 unknown option: -no-updates
 please use -help for a list of valid options
 the emulator rejected -no-updates; dropping it and retrying
-emulator pid 3410 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
+emulator pid 3352 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
 booted: API 34, Physical size: 1080x2340, Physical density: 440
 restarting adbd as root
 emulator ready

@@ -1,6 +1,6 @@
 Success
-Install command complete in 3359 ms
-focus:   mCurrentFocus=Window{9b96e36 u0 com.timeline24.tracker/com.timeline24.tracker.MainActivity}
-  mFocusedApp=ActivityRecord{7341670 u0 com.timeline24.tracker/.MainActivity t8}
+Install command complete in 1855 ms
+focus:   mCurrentFocus=Window{255b2ff u0 com.timeline24.tracker/com.timeline24.tracker.MainActivity}
+  mFocusedApp=ActivityRecord{bef8a97 u0 com.timeline24.tracker/.MainActivity t8}
 ok: com.timeline24.tracker holds focus
 launch gate passed: no crash, activity in focus, process alive
