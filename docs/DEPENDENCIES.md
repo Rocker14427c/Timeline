@@ -68,7 +68,7 @@ password is never printed** by any script, log or annotation.
 
 | Tool | What it needs | What it proves |
 | --- | --- | --- |
-| `run-tests.sh` | `javac` only | 53 test methods and 160 assertions across `tools/tests/EngineTest.java` and `tools/tests/RoutineEngineTest.java`, running the engine on a plain JVM with no Android |
+| `run-tests.sh` | `javac` only | 46 test methods and 496 assertions across `tools/tests/EngineTest.java` and `tools/tests/RoutineEngineTest.java`, running the engine on a plain JVM with no Android |
 | `tools/check-api.py` | Python 3, standard library | Every project symbol referenced across files actually exists (46 files, 71 types indexed). It attributes inner-class members to the enclosing type and does no type checking, so it is a spelling and existence check, not a compiler |
 | `tools/check-ui-refs.py` | Python 3, standard library | Every `R.string`, `R.drawable`, `R.color`, `R.dimen`, `R.plurals` and `R.array` reference resolves, and the English and Hindi catalogues are aligned (330 strings each) |
 | `tools/check-ui-layout.py` | Python 3, standard library | Seven static layout rules (six errors, one warning), see `docs/UI_AUDIT.md`. With `--against DIR` it also proves the rules still flag the shipped v1.3.51 tree |

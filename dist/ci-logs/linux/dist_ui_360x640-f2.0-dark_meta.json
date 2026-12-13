@@ -1,8 +1,0 @@
-{
-  "name": "360x640-f2.0-dark",
-  "px": [1080, 1920],
-  "dpi": 480,
-  "fontScale": 2.0,
-  "night": true,
-  "requestedDp": [360, 640]
-}

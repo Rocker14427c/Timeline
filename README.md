@@ -125,10 +125,13 @@ skipped, and Back dismisses the tour for good.
   build-tools/platform, JDK 8+, and `zip` required). `build.sh` compiles against the newest
   **stable** platform it finds (preview SDKs churn public API), generates `BuildConfig` from the
   manifest so About, the backup envelope and the APK can never disagree, and signs with
-  `keystore/tracker.keystore`.
+  `keystore/tracker.keystore`. The APK is not committed: `dist/` is ignored, and the signed asset
+  attached to the release is the artifact of record, because a binary in the tree cannot be
+  attributed to the build that produced it.
 - Add the widget from the launcher after installing. Existing v1.2 tracker preferences are
   migrated into the versioned local store; app data is not intentionally cleared.
-- `bash run-tests.sh` runs the pure-JVM engine regressions (27 suites). `bash
+- `bash run-tests.sh` runs the pure-JVM engine regressions (two suites, 46 test methods, 496
+  assertions). `bash
   ci/apk-static-checks.sh` checks a built APK with Android SDK tools. `bash ci/emulator-script.sh`
   is the Android emulator smoke test used by CI; it expects `dist/24h-activity-tracker.apk` and a
   booted, writable emulator.

@@ -148,6 +148,31 @@ lands in Other. The script also settles once at the post-reboot clock before mea
 it does, its last settle is in this clock's future, every gap it computes is negative, and a 70-second jump
 charges nothing - which looks exactly like a task failing to resume after boot.
 
+**The evidence directory kept a failure note for a screen the same run had captured.** A screen whose dump
+fails writes `<screen>.xml.err` beside it, and the evidence step copies those into the branch. When a later
+run captured the screen successfully, nothing removed the earlier note - the step restores deleted evidence
+on purpose, so a lane that fails before producing any does not commit the deletion of the last good report -
+so `dist/ci-logs/linux/` carried "no dump: uiautomator never reached an idle window and the app-side dump
+failed" for `411x914-f1.0-light/onboarding-1.xml` next to a `capture.txt` that records `captured
+onboarding-1 (70750 bytes png, 42398 bytes hierarchy from app)`. Both were true of some run; only one was
+true of this one, and nothing said which. Per-configuration evidence is now cleared before it is copied, and
+copied under its real name into `ui/` rather than beside the lane's own logs with every slash turned into an
+underscore - the mangling had produced a second copy of the gate report, `dist_ui_layout-gate.md`, sitting
+next to `layout-gate.md` with nothing to distinguish them.
+
+The restore still covers what it was written for: the lane's own logs, which a run without a device cannot
+produce. What it no longer covers is a file whose absence *is* the result.
+
+**The APK in the tree could not be attributed to any build.** `dist/24h-activity-tracker.apk` was tracked -
+force-added past a `.gitignore` that excludes both `dist/` and `*.apk` - and it came in with the imported
+v1.3.51 baseline. Its digest matched neither that release's published asset nor anything this branch builds,
+and it sat at the path the README tells a reader to install from, so following the instructions meant
+installing the shipped, bug-reported build and calling it the current one. It is untracked now: `build.sh`
+still writes it there locally, and the signed asset on the release is the artifact of record. The evidence
+steps in both lanes used to `git checkout --` that path before rebasing, because a rebuilt tracked binary
+left the tree dirty and an earlier attempt reported success without pushing anything; an untracked build
+output cannot do that, so the line went with it.
+
 **A swipe written as a fraction of the display is a guess about where the scroll view is.** The new-task
 sheet's `-scrolled` capture dragged from 80% of the display height to 40%, and on a bottom-sheet dialog 80%
 is in the sheet's fixed footer, below the scroll view: the drag scrolled nothing, the tree came back

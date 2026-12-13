@@ -342,10 +342,13 @@ jobs:
           set +e
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
-          # This job rebuilt the APK over the tracked artifact, and a rebase refuses to run on a
-          # dirty tree - which is why an earlier failure here reported success and committed
-          # nothing at all.
-          git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
+          # Nothing to restore over the APK, because it is no longer tracked. It used to be, so this
+          # job rebuilding it left the tree dirty and a rebase refuses to run on a dirty tree - which
+          # is why an earlier failure here reported success and committed nothing at all. An untracked
+          # build output cannot do that. A binary in the tree could not be attributed to any build
+          # either: the one committed here came in with the imported v1.3.51 baseline and matched
+          # neither that release's asset nor this branch's source, at the path the README tells a
+          # reader to install from. The signed asset on the release is the artifact of record.
           # Put back tracked evidence this run did not reproduce. build.sh used to `rm -rf dist`,
           # which took the committed logs with it, so a lane that failed before producing evidence
           # committed the deletion of the previous run's. Only deletions are restored: a file this
@@ -361,8 +364,27 @@ jobs:
           done
           # Text evidence only. Screenshots and hierarchy dumps are workflow artifacts: the brief
           # keeps binaries and bulk captures out of the branch.
-          find dist/ui -maxdepth 2 \( -name 'layout-gate.md' -o -name 'meta.json' -o -name '*.err' \) 2>/dev/null \
-            | while read -r f; do cp "$f" "dist/ci-logs/linux/$(echo "$f" | tr '/' '_')"; done
+          # Per-configuration evidence, under its real name in a subdirectory rather than next to this
+          # lane's own logs with every slash turned into an underscore. The mangling made the gate report
+          # appear twice - once as layout-gate.md, written by the gate step, and once as
+          # dist_ui_layout-gate.md - with nothing to say which was which.
+          #
+          # And cleared before it is copied, because the restore above keeps whatever an older run
+          # committed and nothing else ever removes it. A screen that fails to dump writes
+          # <screen>.xml.err beside it; when a later run captured that screen successfully, the old note
+          # stayed, so the branch carried "no dump: uiautomator never reached an idle window" for a screen
+          # the same run's capture.txt recorded as captured with 42,398 bytes of hierarchy. Evidence
+          # describing a run that did not happen is worse than none, which is what this step's own error
+          # message says about a stale report.
+          rm -rf dist/ci-logs/linux/ui
+          mkdir -p dist/ci-logs/linux/ui
+          if [ -d dist/ui ]; then
+            find dist/ui -maxdepth 2 \( -name 'meta.json' -o -name '*.err' \) 2>/dev/null | while read -r f; do
+              rel="${f#dist/ui/}"
+              mkdir -p "dist/ci-logs/linux/ui/$(dirname "$rel")"
+              cp "$f" "dist/ci-logs/linux/ui/$rel"
+            done
+          fi
           # Only this lane's own directory: staging dist/ci-logs wholesale is how the macOS lane
           # once committed the deletion of every file this lane had just pushed.
           git add -f dist/ci-logs/linux
@@ -592,9 +614,8 @@ jobs:
           set +e
           git config user.name "arena-bot"
           git config user.email "arena@localhost"
-          # This job built its own APK over the tracked artifact, and a rebase refuses to run on a
-          # dirty tree - which is why an earlier attempt reported success without pushing anything.
-          git checkout -- dist/24h-activity-tracker.apk 2>/dev/null || true
+          # Nothing to restore over the APK: it is no longer tracked, for the reason given in the
+          # Linux lane, and an untracked build output cannot leave the tree dirty for the rebase.
           # Put back tracked evidence this run did not reproduce. build.sh used to `rm -rf dist`,
           # which took the committed logs with it, so a lane that failed before producing evidence
           # committed the deletion of the previous run's. Only deletions are restored: a file this
