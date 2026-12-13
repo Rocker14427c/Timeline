@@ -169,6 +169,15 @@ rows searched afterwards were reported as not tappable on a screen that does not
 reasons about where a node is has to use the rectangle the user can see; anything that reasons about how big
 it is has to use the one the layout gave it.
 
+The same lesson a third time, for gestures. A swipe is not a point but a path, and a path written as a
+fraction of the display is a guess about where the scroll view is. The new-task sheet's `-scrolled` capture
+dragged from 80% of the display height to 40%; on a bottom-sheet dialog 80% is inside the sheet's fixed
+footer, below the scroll view, so the drag scrolled nothing, the tree came back identical to the unscrolled
+one, and the log reported a sheet that "can scroll vertically" but had not. The finder now selects by
+attribute as well as by label - no label identifies a scroll container - and can print a rectangle instead
+of a point, and the capture drags inside the scroller the dump names, leaving an eighth of its height at
+each end so the gesture neither starts nor finishes outside it.
+
 ### What the audit itself got wrong
 
 The next run reported nine violations that could not all be true: the same `Switch` at byte-identical bounds

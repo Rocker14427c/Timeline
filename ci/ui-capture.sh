@@ -341,8 +341,26 @@ while IFS='|' read -r name width height dpi font night <&3; do
       # gesture in between, so a file named -scrolled held the unscrolled tree, the capture log
       # reported both as successes, and the evidence claimed a coverage it did not have. Whether the
       # sheet's chrome-aware body cap leaves anything below the fold is what this capture is for.
-      $ADB shell input swipe $((PX_W / 2)) $((PX_H * 8 / 10)) $((PX_W / 2)) $((PX_H * 4 / 10)) 300 \
-        > /dev/null 2>&1 < /dev/null
+      # Aim the drag at the scroller the dump names rather than at a fraction of the display. The
+      # fraction is a guess about where the sheet's body is, and on a bottom-sheet dialog 80% of the
+      # display height is in the sheet's fixed footer, below the scroll view - so the drag scrolled
+      # nothing, the tree came back unchanged, and the capture logged "nothing below the fold" for a
+      # sheet whose gesture had simply never landed inside it. Inside the body the drag leaves an
+      # eighth of the height at each end, so it neither starts nor finishes outside the scroller, and
+      # 400 ms keeps it a drag: a fling would travel several viewports of a short body.
+      body=$(python3 "$FIND" "$dir/sheet-new-task.xml" --attr scroll-y --box 2>/dev/null < /dev/null)
+      if [ -n "$body" ]; then
+        read -r bx1 by1 bx2 by2 <<EOF
+$body
+EOF
+        $ADB shell input swipe $(( (bx1 + bx2) / 2 )) $(( by2 - (by2 - by1) / 8 )) \
+          $(( (bx1 + bx2) / 2 )) $(( by1 + (by2 - by1) / 8 )) 400 > /dev/null 2>&1 < /dev/null
+      else
+        # No vertical scroller to aim at, so keep the old display-relative drag: it costs nothing and
+        # the report below will say the sheet had nothing below the fold.
+        $ADB shell input swipe $((PX_W / 2)) $((PX_H * 8 / 10)) $((PX_W / 2)) $((PX_H * 4 / 10)) 300 \
+          > /dev/null 2>&1 < /dev/null
+      fi
       sleep 1
       capture "$dir" "sheet-new-task-scrolled" optional
       # Say what the swipe found. A tree unchanged by a scroll is either a sheet with nothing below
@@ -354,7 +372,7 @@ while IFS='|' read -r name width height dpi font night <&3; do
         # otherwise read as a body with something below the fold, and the warning would be about the
         # wrong axis. The dump reports scroll-x and scroll-y separately for exactly this.
         if grep -q 'scroll-y="true"' "$dir/sheet-new-task.xml"; then
-          warn "the new-task sheet reports a container that can scroll vertically, so the swipe that left its tree unchanged did not scroll it"
+          warn "the new-task sheet reports a container that can scroll vertically${body:+ (dragged inside $body)}, so the swipe that left its tree unchanged did not scroll it"
         else
           note "  the new-task sheet has nothing below the fold: no container in it can scroll vertically"
         fi

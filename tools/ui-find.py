@@ -6,17 +6,26 @@ the device actually laid out - not from a hardcoded guess, which is how a test p
 size and taps the wrong thing on another.
 
 Usage:
-    tools/ui-find.py DUMP.xml TEXT [--contains] [--clickable] [--nth N] [--index]
+    tools/ui-find.py DUMP.xml TEXT [--contains] [--clickable] [--nth N] [--index] [--box]
+    tools/ui-find.py DUMP.xml --attr NAME [--nth N] [--box]
 
 Prints "<x> <y>" for the matching node, or nothing and exit status 1 when there is no match. With
 --index it prints the zero-based position of the match among its siblings instead, which is what a
-caller needs when it wants the third task row rather than a row with a particular label.
+caller needs when it wants the third task row rather than a row with a particular label. With --box it
+prints the rectangle "<left> <top> <right> <bottom>" instead of a point.
 
 TEXT is matched against the node's text and then its content-desc, exactly, unless --contains is
-given. --clickable walks up to the nearest clickable ancestor, because a label is usually not itself
-the thing that handles the tap: the row around it is. The coordinate printed is the centre of the part
-of that ancestor which is actually on screen, and a match with none of it on screen produces no
-coordinate at all, because there is nothing to tap.
+given. --attr NAME selects nodes by attribute instead of by label - `--attr scroll-y` is the container
+that can scroll downwards, which no label identifies - and takes the place of TEXT. --clickable walks
+up to the nearest clickable ancestor, because a label is usually not itself the thing that handles the
+tap: the row around it is. The rectangle is the part of that node which is actually on screen, and a
+match with none of it on screen produces no coordinate at all, because there is nothing to tap and
+nothing to swipe inside.
+
+A caller that wants to scroll should ask for --box and gesture inside it. A swipe written as a
+fraction of the display is a guess about where the scroll view is: on a bottom-sheet dialog that
+fraction lands in the sheet's fixed footer, below the scroller, and the drag scrolls nothing while the
+caller concludes the sheet has nothing below the fold.
 """
 
 import re
@@ -67,18 +76,45 @@ def clickable(node):
     return node.get("clickable") == "true" or node.get("long-clickable") == "true"
 
 
+def parse_args(argv):
+    """Splits argv into (path, text, attr, flags, nth).
+
+    --nth and --attr take a value, so the flags cannot simply be filtered out of the positionals: the
+    value would be left behind and read as the label to look for.
+    """
+    args = list(argv[1:])
+    positionals = []
+    nth = 0
+    attr = None
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--nth":
+            index += 1
+            nth = int(args[index])
+        elif arg == "--attr":
+            index += 1
+            attr = args[index]
+        elif arg.startswith("--"):
+            pass
+        else:
+            positionals.append(arg)
+        index += 1
+    flags = set(a for a in args if a.startswith("--"))
+    path = positionals[0] if positionals else None
+    text = positionals[1] if len(positionals) > 1 else None
+    return path, text, attr, flags, nth
+
+
 def main(argv):
-    args = [a for a in argv[1:]]
-    if len(args) < 2:
+    path, text, attr, flags, nth = parse_args(argv)
+    if path is None or (text is None and attr is None):
         print(__doc__)
         return 2
-    path, text = args[0], args[1]
-    contains = "--contains" in args
-    want_clickable = "--clickable" in args
-    index_mode = "--index" in args
-    nth = 0
-    if "--nth" in args:
-        nth = int(args[args.index("--nth") + 1])
+    contains = "--contains" in flags
+    want_clickable = "--clickable" in flags
+    index_mode = "--index" in flags
+    box_mode = "--box" in flags
 
     try:
         root = ET.parse(path).getroot()
@@ -93,7 +129,10 @@ def main(argv):
     found = 0
     hidden = 0
     for node in root.iter("node"):
-        if not matches(node, text, contains):
+        if attr is not None:
+            if node.get(attr) != "true":
+                continue
+        elif not matches(node, text, contains):
             continue
         target = node
         if want_clickable:
@@ -112,12 +151,15 @@ def main(argv):
             return 0
         if found == nth:
             left, top, right, bottom = box
-            print("%d %d" % ((left + right) // 2, (top + bottom) // 2))
+            if box_mode:
+                print("%d %d %d %d" % box)
+            else:
+                print("%d %d" % ((left + right) // 2, (top + bottom) // 2))
             return 0
         found += 1
     if hidden:
         sys.stderr.write("ui-find: %r matched %d node(s) with nothing of them on screen\n"
-                         % (text, hidden))
+                         % (text if text is not None else attr, hidden))
     return 1
 
 

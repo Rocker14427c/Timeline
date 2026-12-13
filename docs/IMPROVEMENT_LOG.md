@@ -129,6 +129,16 @@ bottom edge, which is the navigation bar, so the gesture changed tabs. It now us
 and "jump forward 70 seconds" moved the clock by 11 to 70 depending on when it was issued - the accrual
 assertion wanted at least 60 seconds of charged time and failed for that reason alone.
 
+**A swipe written as a fraction of the display is a guess about where the scroll view is.** The new-task
+sheet's `-scrolled` capture dragged from 80% of the display height to 40%, and on a bottom-sheet dialog 80%
+is in the sheet's fixed footer, below the scroll view: the drag scrolled nothing, the tree came back
+identical, and the capture's own report said the sheet "reports a container that can scroll vertically" -
+which is the honest reading, that the gesture had never landed inside it. `tools/ui-find.py` gained
+`--attr NAME`, because no label identifies a scroll container, and `--box`, because a swipe needs a rectangle
+and not a point. The capture now drags inside the scroller the dump names, keeping an eighth of its height at
+each end so the gesture neither starts nor finishes outside it, and falls back to the display fraction only
+when nothing in the sheet can scroll vertically. The warning prints the rectangle it dragged inside.
+
 **Two steps reported success while delivering nothing.** The evidence step pushes the run's logs to the
 branch, which is the only channel a device result can arrive through, and three runs finishing eight minutes
 apart all rewrote the same files: the second and third hit a rebase conflict, retried the identical failing
