@@ -15,7 +15,7 @@ Auto-selecting single ABI arm64-v8a
 AVD created by avdmanager
 AVDs visible to the emulator: tracker-test 
 config.ini: hw.cpu.arch=arm64 image.sysdir.1=system-images/android-34/google_apis/arm64-v8a/
-emulator pid 3872 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -no-updates)
+emulator pid 3657 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -no-updates)
 the emulator process exited while booting
 INFO         | Android emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
 INFO         | Graphics backend: gfxstream
@@ -23,10 +23,10 @@ INFO         | Found systemPath /Users/runner/Library/Android/sdk/system-images/
 unknown option: -no-updates
 please use -help for a list of valid options
 the emulator rejected -no-updates; dropping it and retrying
-emulator pid 4080 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
+emulator pid 3690 (gpu swiftshader_indirect, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
 the emulator process exited while booting
 INFO         | Disabling sparse binding feature support
-INFO         | Sending adb public key [QAAAAOMJZ0Q1fGvE+NXFoKAstDd+lm75eFVBGYky7KFy8S0mgvJ16KKejX3rPbHxFBjCO1dbHSIQKnc3Be+DxOrqFiqHBiWKM/VpmNh5+Sj9m2MQTUhBnlgz1i/X/QhDm2rtZYwUCwuxFV7QRE+FcxS8zVrGTHCpiSkbPXHkkr35nr4WpOEQiIZ8h8M/21r4+xNAiE1wZruuVSkYkRkP9TiiWgjslWgYbmYeS/MLc7hQeg/s2MKTvg/QIJsN9EQht1Wf9glQ9rhEAZsVeynM/J3xbZD+SMLdNGSnNTGHmJQEAHzviPbT9oPKyFCgyH0rpYjHHo33r0/ziBjqhpCs8xMZPa2nih/FF+GIAc4ZekeI5Sj3S2koU7jrMGAETF9PmFNbGlcR8h0G8HGB8SmIwQsO/+6dBbmTaUL0IxEtvsnHHDswRvwsJH4ao4sKfR0jCmxuXIVlpTQa1evusosHshcju4lz57gc4XnLS52tIpwWfsYcwZjhv1AzHD9u84ffb2vgWfjf3iwyDRISLD8sRNz1A3M9IWSO7kR+8WGhjTnioICSWz4wUddMB39UQaEB+QE1AHNIk15/omM1zJShbCjicJ2kRU7XnEiBra7ca1jndo/qeQ8ckKmtVKDvqUTYlUgTEb8xDHqg4F+E77ByIY1qbHRKmwyK6RLJrz/1HJHJo3nNSOsJmQEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAAPEQ17TvH8ri1MtvPrfWPI5Sa529xncubObWp2x7vYl4BhiZSk+JfSwhMC0L6Fi6JL3FDDohwrd1OBK4pId3zcBNinJyiIYB0SShppy2hJsMXt8+7YzQ4/rTeDphwY1t6jF8mDHZQsOrceeqLzoIXncAiuLB+uSn2jtVXuiAVEKLXGQBkVe7vBv/6dRTOqZbotQkEr3HiZEV4rRSP6d2z9C/Yh7QMvJE25PMY0yFD5IeY+3bekH5GnptWWx29M/gWfTLLetnZewY9agzvUGPCfSjBA0udreE/1bh4Mr69ilHZTR66CEZ5SaqeEVKFp3/bo89PRE/2Tg9RC31euxFb61TZafIEdm2N3XLrPiS8zMzi/HmkDbFs9+zuQkxTBhkBZLSwj2reehbxxiLtmyLogsbxKSUNPXAR+EHaH6IGL5phIIsqIXmgBpKnTIm5HtdYbbEyAPaFlOV6HH2p5U8GsPdlsGcOF3FN7JLzGOiPkHRGqZ7ODVmslf/4tSMlS146ObvmS9OF6Ppas9jnQZu66ibelTaGzGZ5FO82tDjkBQ43+OJGpfSjv0zyGfm6z/rullL+/jucsiaZXuE6XZdyd9UYShHBt8tLgXMg3UzMp3xVE1v2qKIsd61oazRnGMvlmqs0ngPtRFo+poFysa7teLt88uWwLuLKU8Pm1HmSM/Kn3nctwEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=a003600.virtio_mmio
 INFO         |   androidboot.dalvik.vm.heapsize=576m
@@ -38,7 +38,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=196609
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAAOMJZ0Q1fGvE+NXFoKAstDd+lm75eFVBGYky7KFy8S0mgvJ16KKejX3rPbHxFBjCO1dbHSIQKnc3Be+DxOrqFiqHBiWKM/VpmNh5+Sj9m2MQTUhBnlgz1i/X/QhDm2rtZYwUCwuxFV7QRE+FcxS8zVrGTHCpiSkbPXHkkr35nr4WpOEQiIZ8h8M/21r4+xNAiE1wZruuVSkYkRkP9TiiWgjslWgYbmYeS/MLc7hQeg/s2MKTvg/QIJsN9EQht1Wf9glQ9rhEAZsVeynM/J3xbZD+SMLdNGSnNTGHmJQEAHzviPbT9oPKyFCgyH0rpYjHHo33r0/ziBjqhpCs8xMZPa2nih/FF+GIAc4ZekeI5Sj3S2koU7jrMGAETF9PmFNbGlcR8h0G8HGB8SmIwQsO/+6dBbmTaUL0IxEtvsnHHDswRvwsJH4ao4sKfR0jCmxuXIVlpTQa1evusosHshcju4lz57gc4XnLS52tIpwWfsYcwZjhv1AzHD9u84ffb2vgWfjf3iwyDRISLD8sRNz1A3M9IWSO7kR+8WGhjTnioICSWz4wUddMB39UQaEB+QE1AHNIk15/omM1zJShbCjicJ2kRU7XnEiBra7ca1jndo/qeQ8ckKmtVKDvqUTYlUgTEb8xDHqg4F+E77ByIY1qbHRKmwyK6RLJrz/1HJHJo3nNSOsJmQEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAPEQ17TvH8ri1MtvPrfWPI5Sa529xncubObWp2x7vYl4BhiZSk+JfSwhMC0L6Fi6JL3FDDohwrd1OBK4pId3zcBNinJyiIYB0SShppy2hJsMXt8+7YzQ4/rTeDphwY1t6jF8mDHZQsOrceeqLzoIXncAiuLB+uSn2jtVXuiAVEKLXGQBkVe7vBv/6dRTOqZbotQkEr3HiZEV4rRSP6d2z9C/Yh7QMvJE25PMY0yFD5IeY+3bekH5GnptWWx29M/gWfTLLetnZewY9agzvUGPCfSjBA0udreE/1bh4Mr69ilHZTR66CEZ5SaqeEVKFp3/bo89PRE/2Tg9RC31euxFb61TZafIEdm2N3XLrPiS8zMzi/HmkDbFs9+zuQkxTBhkBZLSwj2reehbxxiLtmyLogsbxKSUNPXAR+EHaH6IGL5phIIsqIXmgBpKnTIm5HtdYbbEyAPaFlOV6HH2p5U8GsPdlsGcOF3FN7JLzGOiPkHRGqZ7ODVmslf/4tSMlS146ObvmS9OF6Ppas9jnQZu66ibelTaGzGZ5FO82tDjkBQ43+OJGpfSjv0zyGfm6z/rullL+/jucsiaZXuE6XZdyd9UYShHBt8tLgXMg3UzMp3xVE1v2qKIsd61oazRnGMvlmqs0ngPtRFo+poFysa7teLt88uWwLuLKU8Pm1HmSM/Kn3nctwEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=tracker-test
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -60,16 +60,15 @@ INFO         |   androidboot.veritymode=enforcing
 HVF error: HV_UNSUPPORTED
 qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
 WARNING      | QEMU main loop exits abnormally with code 1
-INFO         | Wait for emulator (pid 4080) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3690) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
-INFO         | Wait for emulator (pid 4080) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3690) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 INFO         | removeAll
 retrying with -gpu host
-emulator pid 4133 (gpu host, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
-ci/emulator-boot.sh: line 198:  4133 Killed: 9               nohup "$EMULATOR" -avd "$AVD_NAME" -gpu "$1" -accel on "${EMU_OPTS[@]}" > "$EMULATOR_LOG" 2>&1
+emulator pid 3883 (gpu host, opts: -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics)
 the emulator process exited while booting
-INFO         | Sending adb public key [QAAAAOMJZ0Q1fGvE+NXFoKAstDd+lm75eFVBGYky7KFy8S0mgvJ16KKejX3rPbHxFBjCO1dbHSIQKnc3Be+DxOrqFiqHBiWKM/VpmNh5+Sj9m2MQTUhBnlgz1i/X/QhDm2rtZYwUCwuxFV7QRE+FcxS8zVrGTHCpiSkbPXHkkr35nr4WpOEQiIZ8h8M/21r4+xNAiE1wZruuVSkYkRkP9TiiWgjslWgYbmYeS/MLc7hQeg/s2MKTvg/QIJsN9EQht1Wf9glQ9rhEAZsVeynM/J3xbZD+SMLdNGSnNTGHmJQEAHzviPbT9oPKyFCgyH0rpYjHHo33r0/ziBjqhpCs8xMZPa2nih/FF+GIAc4ZekeI5Sj3S2koU7jrMGAETF9PmFNbGlcR8h0G8HGB8SmIwQsO/+6dBbmTaUL0IxEtvsnHHDswRvwsJH4ao4sKfR0jCmxuXIVlpTQa1evusosHshcju4lz57gc4XnLS52tIpwWfsYcwZjhv1AzHD9u84ffb2vgWfjf3iwyDRISLD8sRNz1A3M9IWSO7kR+8WGhjTnioICSWz4wUddMB39UQaEB+QE1AHNIk15/omM1zJShbCjicJ2kRU7XnEiBra7ca1jndo/qeQ8ckKmtVKDvqUTYlUgTEb8xDHqg4F+E77ByIY1qbHRKmwyK6RLJrz/1HJHJo3nNSOsJmQEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAAPEQ17TvH8ri1MtvPrfWPI5Sa529xncubObWp2x7vYl4BhiZSk+JfSwhMC0L6Fi6JL3FDDohwrd1OBK4pId3zcBNinJyiIYB0SShppy2hJsMXt8+7YzQ4/rTeDphwY1t6jF8mDHZQsOrceeqLzoIXncAiuLB+uSn2jtVXuiAVEKLXGQBkVe7vBv/6dRTOqZbotQkEr3HiZEV4rRSP6d2z9C/Yh7QMvJE25PMY0yFD5IeY+3bekH5GnptWWx29M/gWfTLLetnZewY9agzvUGPCfSjBA0udreE/1bh4Mr69ilHZTR66CEZ5SaqeEVKFp3/bo89PRE/2Tg9RC31euxFb61TZafIEdm2N3XLrPiS8zMzi/HmkDbFs9+zuQkxTBhkBZLSwj2reehbxxiLtmyLogsbxKSUNPXAR+EHaH6IGL5phIIsqIXmgBpKnTIm5HtdYbbEyAPaFlOV6HH2p5U8GsPdlsGcOF3FN7JLzGOiPkHRGqZ7ODVmslf/4tSMlS146ObvmS9OF6Ppas9jnQZu66ibelTaGzGZ5FO82tDjkBQ43+OJGpfSjv0zyGfm6z/rullL+/jucsiaZXuE6XZdyd9UYShHBt8tLgXMg3UzMp3xVE1v2qKIsd61oazRnGMvlmqs0ngPtRFo+poFysa7teLt88uWwLuLKU8Pm1HmSM/Kn3nctwEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=a003600.virtio_mmio
 INFO         |   androidboot.dalvik.vm.heapsize=576m
@@ -81,7 +80,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=131072
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAAOMJZ0Q1fGvE+NXFoKAstDd+lm75eFVBGYky7KFy8S0mgvJ16KKejX3rPbHxFBjCO1dbHSIQKnc3Be+DxOrqFiqHBiWKM/VpmNh5+Sj9m2MQTUhBnlgz1i/X/QhDm2rtZYwUCwuxFV7QRE+FcxS8zVrGTHCpiSkbPXHkkr35nr4WpOEQiIZ8h8M/21r4+xNAiE1wZruuVSkYkRkP9TiiWgjslWgYbmYeS/MLc7hQeg/s2MKTvg/QIJsN9EQht1Wf9glQ9rhEAZsVeynM/J3xbZD+SMLdNGSnNTGHmJQEAHzviPbT9oPKyFCgyH0rpYjHHo33r0/ziBjqhpCs8xMZPa2nih/FF+GIAc4ZekeI5Sj3S2koU7jrMGAETF9PmFNbGlcR8h0G8HGB8SmIwQsO/+6dBbmTaUL0IxEtvsnHHDswRvwsJH4ao4sKfR0jCmxuXIVlpTQa1evusosHshcju4lz57gc4XnLS52tIpwWfsYcwZjhv1AzHD9u84ffb2vgWfjf3iwyDRISLD8sRNz1A3M9IWSO7kR+8WGhjTnioICSWz4wUddMB39UQaEB+QE1AHNIk15/omM1zJShbCjicJ2kRU7XnEiBra7ca1jndo/qeQ8ckKmtVKDvqUTYlUgTEb8xDHqg4F+E77ByIY1qbHRKmwyK6RLJrz/1HJHJo3nNSOsJmQEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAPEQ17TvH8ri1MtvPrfWPI5Sa529xncubObWp2x7vYl4BhiZSk+JfSwhMC0L6Fi6JL3FDDohwrd1OBK4pId3zcBNinJyiIYB0SShppy2hJsMXt8+7YzQ4/rTeDphwY1t6jF8mDHZQsOrceeqLzoIXncAiuLB+uSn2jtVXuiAVEKLXGQBkVe7vBv/6dRTOqZbotQkEr3HiZEV4rRSP6d2z9C/Yh7QMvJE25PMY0yFD5IeY+3bekH5GnptWWx29M/gWfTLLetnZewY9agzvUGPCfSjBA0udreE/1bh4Mr69ilHZTR66CEZ5SaqeEVKFp3/bo89PRE/2Tg9RC31euxFb61TZafIEdm2N3XLrPiS8zMzi/HmkDbFs9+zuQkxTBhkBZLSwj2reehbxxiLtmyLogsbxKSUNPXAR+EHaH6IGL5phIIsqIXmgBpKnTIm5HtdYbbEyAPaFlOV6HH2p5U8GsPdlsGcOF3FN7JLzGOiPkHRGqZ7ODVmslf/4tSMlS146ObvmS9OF6Ppas9jnQZu66ibelTaGzGZ5FO82tDjkBQ43+OJGpfSjv0zyGfm6z/rullL+/jucsiaZXuE6XZdyd9UYShHBt8tLgXMg3UzMp3xVE1v2qKIsd61oazRnGMvlmqs0ngPtRFo+poFysa7teLt88uWwLuLKU8Pm1HmSM/Kn3nctwEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=tracker-test
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -103,9 +102,9 @@ INFO         |   androidboot.veritymode=enforcing
 HVF error: HV_UNSUPPORTED
 qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
 WARNING      | QEMU main loop exits abnormally with code 1
-INFO         | Wait for emulator (pid 4133) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3883) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
-INFO         | Wait for emulator (pid 4133) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3883) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 INFO         | removeAll
 INFO         | Activated packet streamer for bluetooth emulation
