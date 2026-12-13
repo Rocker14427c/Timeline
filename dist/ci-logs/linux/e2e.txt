@@ -2,18 +2,18 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 1189 ms
+Install command complete in 429 ms
 Wed Jan 28 12:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 4157 (<= 60000)
+ok: c:sleep = 3997 (<= 60000)
 ok: minutes = 1440
 shot: 01-first-day-live-from-install
 == the first day ends at the boundary and the next starts Sleep-first ==
 Thu Jan 29 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 836 (<= 60000)
+ok: c:sleep = 449 (<= 60000)
 shot: 02-sleep-started-at-midnight
 == task selection updates one shared active task state ==
 note: tapped Study at 540 2041 but the active task did not become study
@@ -21,7 +21,32 @@ note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
-ok: tapped Study at 540 793 (attempt 6)
+ok: tapped Study at 540 779 (attempt 6)
 ok: active = study
-Thu Jan 29 00:01:00 UTC 2026
-FAIL: Study did not accrue from timestamps
+Thu Jan 29 00:01:32 UTC 2026
+ok: Study accrued 70667ms after a wall-clock advance
+shot: 03-study-countdown
+== manual task switch remains synchronized; task completion falls back to Other ==
+ok: tapped Walk at 540 1865 (attempt 1)
+ok: active = walk
+Thu Jan 29 00:36:36 UTC 2026
+ok: c:walk = 1800000
+ok: active = other
+shot: 04-auto-fallback-to-other
+== exhausting Other locks an unresolved day ==
+Thu Jan 29 02:36:38 UTC 2026
+ok: phase = 2
+ok: active = 
+ok: c:other = 7200000
+shot: 05-user-left
+== midnight starts a fresh day, still with Sleep first ==
+Fri Jan 30 00:00:00 UTC 2026
+ok: phase = 1
+ok: active = sleep
+ok: c:sleep = 528 (<= 60000)
+ok: c:other = 0
+shot: 06-new-day
+== reboot recovery preserves the active task and charges downtime to Other ==
+ok: tapped Study at 540 2041 (attempt 1)
+ok: active = study
+FAIL: c:study expected '11' got '0'
