@@ -178,6 +178,15 @@ pushed off the display by a broken overlay instead fired on every row of every l
 a list, which overlap the navigation bar in their own coordinates while the part the user can see does
 not.
 
+Clipping opened a hole of its own, which is now closed. Dropping everything an ancestor clips away also
+drops content that a *non-scrollable* ancestor has cut off, and that content is genuinely unreachable - no
+gesture reveals it - which is the worst case the off-display rules exist to find. The walk therefore drops a
+clipped node only when an ancestor can actually scroll (`canScrollVertically`/`canScrollHorizontally`, not
+merely being a `ScrollView` by class: one whose content fits cannot reveal anything), and otherwise emits it
+with `unreachable="true"`. The gate reports those as `unreachable-content`, once per node, and judges nothing
+else about it - the fixture's unreachable node is also only 40dp tall, and reporting its size too would bury
+the fact that it cannot be seen at all.
+
 So the dump now carries the rectangle each ancestor is visible through and drops anything that does not
 intersect it, and it reports two rectangles per node: `bounds`, the view's own, as uiautomator gives it,
 and `visible-bounds`, what survives the clipping. The gate judges position by the second and size by the

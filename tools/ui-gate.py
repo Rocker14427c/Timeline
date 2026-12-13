@@ -29,6 +29,13 @@ Rules (each one is a failure, not a warning):
                     platform's own minimum, and it is what makes a row usable with a thumb.
   zero-size         a clickable node with no area at all, which usually means it was laid out
                     before its content was measured, or its parent gave it no space.
+  unreachable-content
+                    a node the dump marks `unreachable="true"`: nothing of it is on screen and no
+                    ancestor can scroll to reveal it, so no gesture the user makes will ever show
+                    it. The dump drops the harmless case - content below the fold of something
+                    scrollable - and reports only this one, because clipping would otherwise hide
+                    the exact defect the off-display rules exist to find. Only LayoutCheck emits the
+                    attribute; a uiautomator dump never carries it.
 
 Usage:
     tools/ui-gate.py <capture-dir> [--report FILE] [--min-touch-dp 48] [--self-test]
@@ -138,6 +145,15 @@ def check_dump(meta, screen, xml_text):
         return [Finding("unparsable", screen, config, {}, "hierarchy dump did not parse: %s" % error)]
 
     for node in root.iter("node"):
+        if node.get("unreachable") == "true":
+            # Judged before the clickable filter: a clipped label is as lost as a clipped button,
+            # and the walk that marked it already established that no ancestor can scroll it into
+            # view. Nothing else is reported for it, so one node cannot produce two findings for
+            # what is a single fact.
+            findings.append(Finding("unreachable-content", screen, config, node,
+                                    "bounds %s are clipped away by an ancestor that cannot scroll, "
+                                    "so no gesture reveals it" % (node.get("bounds"),)))
+            continue
         if not is_clickable(node):
             continue
         bounds = parse_bounds(node)
@@ -404,7 +420,8 @@ FIXTURES["clipped-list-row"] = (
     "customize",
     """<?xml version='1.0' encoding='UTF-8'?>
 <hierarchy rotation="0">
-  <node class="android.widget.ScrollView" bounds="[0,96][1080,1824]" clickable="false">
+  <node class="android.widget.ScrollView" bounds="[0,96][1080,1824]" clickable="false"
+        scrollable="true">
     <node class="android.widget.LinearLayout" text="Walk" bounds="[48,1700][1032,1900]"
           visible-bounds="[48,1700][1032,1824]" clickable="true"/>
     <node class="android.widget.ImageView" text="More actions" bounds="[48,1780][240,1980]"
@@ -474,11 +491,37 @@ FIXTURES["overlay-backdrop"] = (
 </hierarchy>""",
 )
 
+FIXTURES["clipped-unreachable"] = (
+    {
+        "name": "320x568-f2.0-light",
+        "px": [640, 1136],
+        "dpi": 320,
+        "fontScale": 2.0,
+        "statusBar": [0, 0, 640, 48],
+        "navBar": [0, 1088, 640, 1136],
+    },
+    "today",
+    """<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" bounds="[0,48][640,1088]" clickable="false">
+    <node class="android.widget.LinearLayout" text="Streak" bounds="[32,300][608,420]"
+          visible-bounds="[32,300][608,420]" clickable="true"/>
+    <node class="android.widget.TextView" text="Add a note" bounds="[32,1060][200,1140]"
+          visible-bounds="[0,0][0,0]" unreachable="true" clickable="true"/>
+  </node>
+  <node class="android.widget.TextView" text="Add task" bounds="[32,980][608,1076]"
+        visible-bounds="[32,980][608,1076]" clickable="true"/>
+</hierarchy>""",
+)
+
 EXPECTED = {
     "onboarding-offscreen": {"outside-display": 2, "system-bar": 1},
     "overlay-backdrop": {"system-bar": 1},
     "settings-squeezed-row": {"touch-target": 1},
     "clipped-list-row": {"system-bar": 1},
+    # One finding, not two: the unreachable node is also 40dp tall, and reporting its size as well
+    # would bury the fact that it cannot be seen at all.
+    "clipped-unreachable": {"unreachable-content": 1},
     "clean-screen": {},
 }
 
@@ -520,6 +563,15 @@ def self_test():
     if len(clipped) != 1 or "Add task" not in labels[0]:
         failures.append("the clipped fixture flagged %s, expected only the Add task footer"
                         % (labels or "nothing"))
+
+    # Content a scroll cannot reveal is reported once, by name, and not also as a small target.
+    meta, screen, xml_text = FIXTURES["clipped-unreachable"]
+    lost = check_dump(meta, screen, xml_text)
+    labels = [f.label({}) for f in lost]
+    if len(lost) != 1 or "Add a note" not in labels[0] \
+            or lost[0].rule != "unreachable-content":
+        failures.append("the unreachable fixture reported %s, expected one unreachable-content "
+                        "finding naming Add a note" % ([str(f) for f in lost] or "nothing"))
     if failures:
         print("\nSELF-TEST FAILED")
         for failure in failures:
@@ -527,7 +579,7 @@ def self_test():
         return 1
     print("\nself-test passed: the rules flag the shipped B1 and B2 layouts, keep a full-screen "
           "backdrop exempt without blinding the bar rule, judge a clipped row by the part of it that "
-          "is on screen, and pass a clean screen")
+          "is on screen, report content no scroll can reveal, and pass a clean screen")
     return 0
 
 

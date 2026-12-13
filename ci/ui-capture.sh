@@ -385,6 +385,17 @@ while IFS='|' read -r name width height dpi font night <&3; do
         > /dev/null 2>&1 < /dev/null
       sleep 1
       capture "$dir" "sheet-new-task-scrolled" optional
+      # Say what the swipe found. A tree unchanged by a scroll is either a sheet with nothing below
+      # the fold - a passing result - or a gesture that went nowhere, which is a broken capture, and
+      # the two look identical in the log. The dump can tell them apart, because it now reports
+      # whether a container can actually scroll rather than merely being a ScrollView by class.
+      if [ -f "$dir/sheet-new-task.xml" ]; then
+        if grep -q 'scrollable="true"' "$dir/sheet-new-task.xml"; then
+          warn "the new-task sheet reports a container that can scroll, so the swipe that left its tree unchanged did not scroll it"
+        else
+          note "  the new-task sheet has nothing below the fold: no container in it can scroll"
+        fi
+      fi
       dismiss
     else
       warn "Add task not tappable on Customize"
