@@ -181,9 +181,13 @@ not.
 Clipping opened a hole of its own, which is now closed. Dropping everything an ancestor clips away also
 drops content that a *non-scrollable* ancestor has cut off, and that content is genuinely unreachable - no
 gesture reveals it - which is the worst case the off-display rules exist to find. The walk therefore drops a
-clipped node only when an ancestor can actually scroll (`canScrollVertically`/`canScrollHorizontally`, not
-merely being a `ScrollView` by class: one whose content fits cannot reveal anything), and otherwise emits it
-with `unreachable="true"`. The gate reports those as `unreachable-content`, once per node, and judges nothing
+clipped node only when an ancestor can actually scroll *in the direction that would reveal it* - a row below
+a list's viewport needs an ancestor that scrolls vertically, a chip past a grid's right edge one that scrolls
+sideways, and a node clipped vertically inside something that only scrolls horizontally is as lost as one
+inside a container that cannot scroll at all. Scrollability is measured with `canScrollVertically` and
+`canScrollHorizontally` rather than the container's class, because a `ScrollView` whose content fits cannot
+reveal anything. Nodes that nothing can reveal are emitted with `unreachable="true"`, and containers carry
+`scroll-y` / `scroll-x` so a reader of the dump can tell the two axes apart. The gate reports those as `unreachable-content`, once per node, and judges nothing
 else about it - the fixture's unreachable node is also only 40dp tall, and reporting its size too would bury
 the fact that it cannot be seen at all.
 

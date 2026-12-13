@@ -6,6 +6,9 @@ set -euo pipefail
 PKG=com.timeline24.tracker
 PREF=/data/data/$PKG/shared_prefs/tracker_state.xml
 APK=dist/24h-activity-tracker.apk
+# The shared dump path, which asks the app to walk its own topmost window before falling back to
+# uiautomator. This script used to call `uiautomator dump` directly and could not read Today at all.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dump-helpers.sh"
 mkdir -p dist/screenshots
 
 # The app stores one versioned JSON payload in mirrored SharedPreferences. Parse the
@@ -94,14 +97,18 @@ shot 02-sleep-started-at-midnight
 # Use the app's visible task cards (not a test-only code path) to switch to Study.
 # Scroll below the live widget preview, then tap the lowest visible exact task label.
 find_and_tap_task() {
-  local label="$1" task_id="$2" width height
+  local label="$1" task_id="$2" width height tree bounds
   width=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
   height=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
   [ -n "$width" ] || width=1080; [ -n "$height" ] || height=1920
   for attempt in 1 2 3 4; do
-    adb shell uiautomator dump /sdcard/timeline-window.xml >/dev/null 2>&1 || true
-    local bounds
-    bounds=$(adb exec-out cat /sdcard/timeline-window.xml | python3 -c '
+    # Today repaints a countdown once a second, so its window never goes idle, and `uiautomator dump`
+    # then leaves behind a file holding its own complaint. Four attempts each produced a Python parse
+    # error and this function reported a label missing from a screen that was displaying it.
+    tree=$(mktemp)
+    bounds=""
+    if dump_hierarchy "$tree"; then
+      bounds=$(python3 -c '
 import sys,xml.etree.ElementTree as ET,re
 label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
 found=[]
@@ -112,7 +119,9 @@ for n in root.iter("node"):
    x1,y1,x2,y2=map(int,m.groups()); cy=(y1+y2)//2
    if int(h*0.55) < cy < h-150: found.append((cy,(x1+x2)//2,cy))
 if found: print("%d %d" % (max(found)[1], max(found)[2]))
-' "$label" "$height" || true)
+' "$label" "$height" < "$tree" || true)
+    fi
+    rm -f "$tree" "$tree.err"
     if [ -n "$bounds" ]; then
       adb shell input tap $bounds
       sleep 1

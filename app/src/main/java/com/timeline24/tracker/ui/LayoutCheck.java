@@ -72,7 +72,7 @@ public final class LayoutCheck {
       root = activity.getWindow().getDecorView();
     }
     if (root == null) return null;
-    appendView(xml, root, 1, null, false);
+    appendView(xml, root, 1, null, false, false);
     xml.append("</hierarchy>\n");
     java.io.Writer writer = null;
     try {
@@ -104,7 +104,7 @@ public final class LayoutCheck {
    * screen coordinates, or null for the root.
    */
   private static void appendView(StringBuilder out, View view, int depth, Rect clip,
-      boolean insideScroller) {
+      boolean insideVScroll, boolean insideHScroll) {
     if (view == null || view.getVisibility() != View.VISIBLE) return;
     int[] origin = new int[2];
     view.getLocationOnScreen(origin);
@@ -124,22 +124,29 @@ public final class LayoutCheck {
       }
     }
     if (unreachable) {
-      if (insideScroller) {
+      // Which way the ancestor clipped it decides whether a gesture can bring it back: a row below a
+      // list's viewport is revealed by scrolling that list, a chip past a grid's right edge by
+      // scrolling the grid sideways. A node clipped vertically inside something that only scrolls
+      // horizontally is exactly as lost as one clipped by a container that cannot scroll at all, and
+      // treating those alike would have dropped it from the dump and called it reachable.
+      boolean vertical = top >= clip.bottom || bottom <= clip.top;
+      boolean horizontal = left >= clip.right || right <= clip.left;
+      if ((vertical && insideVScroll) || (horizontal && insideHScroll)) {
         // Below the fold of something the user can scroll: off screen now, reachable in a moment.
         // Reporting these as violations was 400 of the 404 findings in the first complete gate run.
         return;
       }
-      // Clipped by an ancestor that cannot scroll, so no gesture reveals it. Dropping this node too
-      // would have left the dump unable to describe the very thing the off-display rules exist to
-      // find: the clip becomes the reason a control cannot be reached instead of the display edge.
-      // Its descendants are unreachable for the same reason, so they are not walked.
+      // Nothing reveals it. Dropping this node too would have left the dump unable to describe the
+      // very thing the off-display rules exist to find: the clip becomes the reason a control cannot
+      // be reached instead of the display edge. Its descendants are lost for the same reason, so
+      // they are not walked.
       visible.setEmpty();
     }
     // What the user can actually scroll, not what class the container happens to be: a ScrollView
     // whose content fits cannot reveal anything, and its clipped children are unreachable.
-    boolean scroller = view instanceof ScrollView || view instanceof AbsListView
-        || view.canScrollVertically(1) || view.canScrollVertically(-1)
-        || view.canScrollHorizontally(1) || view.canScrollHorizontally(-1);
+    boolean scrollY = view.canScrollVertically(1) || view.canScrollVertically(-1);
+    boolean scrollX = view.canScrollHorizontally(1) || view.canScrollHorizontally(-1);
+    boolean scroller = view instanceof ScrollView || view instanceof AbsListView || scrollY || scrollX;
     String text = "";
     if (view instanceof TextView) {
       CharSequence value = ((TextView) view).getText();
@@ -178,12 +185,15 @@ public final class LayoutCheck {
     // Only on the nodes it describes: an attribute on every node would grow each dump by kilobytes
     // to say "false" two hundred times.
     if (unreachable) out.append(attribute("unreachable", true));
+    if (scrollY) out.append(attribute("scroll-y", true));
+    if (scrollX) out.append(attribute("scroll-x", true));
     if (!unreachable && view instanceof ViewGroup && ((ViewGroup) view).getChildCount() > 0) {
       out.append(">\n");
       ViewGroup group = (ViewGroup) view;
       Rect childClip = visible.isEmpty() ? clip : visible;
       for (int i = 0; i < group.getChildCount(); i++) {
-        appendView(out, group.getChildAt(i), depth + 1, childClip, insideScroller || scroller);
+        appendView(out, group.getChildAt(i), depth + 1, childClip, insideVScroll || scrollY,
+            insideHScroll || scrollX);
       }
       out.append(indent).append("</node>\n");
     } else {

@@ -35,7 +35,9 @@ Rules (each one is a failure, not a warning):
                     it. The dump drops the harmless case - content below the fold of something
                     scrollable - and reports only this one, because clipping would otherwise hide
                     the exact defect the off-display rules exist to find. Only LayoutCheck emits the
-                    attribute; a uiautomator dump never carries it.
+                    attribute; a uiautomator dump never carries it. The dump also reports
+                    `scroll-x` and `scroll-y` on containers that can actually scroll, which is what
+                    separates a node some swipe could reveal from one nothing can.
 
 Usage:
     tools/ui-gate.py <capture-dir> [--report FILE] [--min-touch-dp 48] [--self-test]
