@@ -32,6 +32,8 @@ APP_DUMP_ROOT="/data/media/0/Android/data/$PKG/files/hierarchy.xml"
 PX_W=1080
 PX_H=2400
 DUMP_SOURCE=uiautomator
+PREV_HASH=""
+PREV_NAME="" 
 
 # adb is not on PATH on every runner: the Linux image keeps it under the SDK, and a step that calls
 # a bare `adb` fails silently per call, which reads as "the app is not running" rather than "adb was
@@ -86,6 +88,10 @@ apply_config() {  # $1=name $2=w $3=h $4=dpi $5=font $6=night
   # for 1080x2400 starts off-screen on the 640x1136 configuration and does nothing.
   PX_W="$2"
   PX_H="$3"
+  # The identical-tree check compares a capture with the one before it, which is only meaningful
+  # within a configuration: a different display size changes every bounds string in the tree.
+  PREV_HASH=""
+  PREV_NAME=""
   $ADB shell wm size "$2x$3" > /dev/null 2>&1 < /dev/null
   $ADB shell wm density "$4" > /dev/null 2>&1
   $ADB shell settings put system font_scale "$5" > /dev/null 2>&1
@@ -182,9 +188,19 @@ dump_hierarchy() {  # $1 = destination file
 }
 
 capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
-  local dir="$1" name="$2" kind="${3:-required}"
+  local dir="$1" name="$2" kind="${3:-required}" hash
   $ADB exec-out screencap -p > "$dir/$name.png" 2>/dev/null < /dev/null
   if dump_hierarchy "$dir/$name.xml"; then
+    # Two captures in a row with an identical tree mean the tap before the second one did nothing, or
+    # the dump came from somewhere other than the screen it is named after. Both have happened, and
+    # both were reported as a successful capture of a screen that was never on the device.
+    hash=$(sha256sum "$dir/$name.xml" 2>/dev/null | cut -c1-16)
+    if [ -n "$PREV_HASH" ] && [ "$hash" = "$PREV_HASH" ]; then
+      warn "$name has a tree identical to the previous capture ($PREV_NAME)"
+      printf '::warning title=ui capture::%s has a tree identical to %s, so the screen may not have changed\n' \
+        "$name" "$PREV_NAME"
+    fi
+    PREV_HASH="$hash"; PREV_NAME="$name"
     CAPTURED=$((CAPTURED + 1))
     note "  captured $name ($(wc -c < "$dir/$name.png") bytes png, $(wc -c < "$dir/$name.xml") bytes hierarchy from $DUMP_SOURCE)"
     return 0
@@ -205,31 +221,40 @@ capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
 # which callers treat as "this sheet does not exist on this screen" rather than as a failure.
 tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name, $4 = "scroll" to opt in
   # Scrolling is opt-in. A label that is legitimately absent - the tour's last page has no Next, an
-  # optional sheet may not exist - must cost one dump, not four dumps and four swipes, or the capture
-  # spends its whole budget proving that things are not there.
-  local label="$1" dir="$2" dump="${3:-}" coords attempt fixed="${3:-}"
+  # optional sheet may not exist - must cost one dump, not four dumps and four swipes, or the whole
+  # capture budget goes on proving that things are not there.
+  local label="$1" dir="$2" dump="${3:-}" fixed="${3:-}" coords cx cy attempt
   local attempts=1
   [ "${4:-}" = "scroll" ] && attempts=4
+
   for attempt in $(seq 1 "$attempts"); do
     if [ -z "$dump" ]; then
-      # The same source as the captures. With uiautomator alone no label could be found on the tour or
-      # on Today, so the tour could not be advanced or dismissed and every screen after it was captured
-      # with the tour still up - three "Today" dumps that were byte-identical to the tour's.
+      # The same source the captures use. With uiautomator alone no label could be found on the tour
+      # or on Today, so the tour could never be advanced or dismissed and every screen after it was
+      # captured with the tour still up - three "Today" dumps identical to the tour's own.
       dump="$dir/.find.xml"
       dump_hierarchy "$dump" || dump=""
     fi
-    if [ -z "$dump" ]; then continue; fi
+    [ -z "$dump" ] && continue
+
     coords=$(python3 "$FIND" "$dump" "$label" --clickable 2>/dev/null)
-    if [ -z "$coords" ]; then
-      coords=$(python3 "$FIND" "$dump" "$label" --clickable --contains 2>/dev/null)
-    fi
+    [ -z "$coords" ] && coords=$(python3 "$FIND" "$dump" "$label" --clickable --contains 2>/dev/null)
+
     if [ -n "$coords" ]; then
-      $ADB shell input tap $coords > /dev/null 2>&1 < /dev/null
-      sleep 2
-      return 0
+      cx="${coords%% *}"; cy="${coords##* }"
+      if [ "$cx" -ge 0 ] && [ "$cx" -le "$PX_W" ] && [ "$cy" -ge 0 ] && [ "$cy" -le "$PX_H" ]; then
+        $ADB shell input tap "$coords" > /dev/null 2>&1 < /dev/null
+        sleep 2
+        return 0
+      fi
+      # The app's own dump walks the view tree, so it contains rows a scroll view laid out below the
+      # fold, which the accessibility tree uiautomator reports does not. Tapping those coordinates is
+      # a silent no-op that returns success and then captures a screen that never changed.
+      warn "label '$label' is off-screen at $coords on a ${PX_W}x${PX_H} display"
     fi
-    # A scroll view only lays out what is visible, so a row below the fold is not in the dump at all
-    # and reads as "not tappable". Scroll and look again: four settings rows were skipped this way.
+
+    # Found below the fold, or not found at all: either way it is not reachable from here, and
+    # scrolling is the only way to reach the rest of a list.
     [ -n "$fixed" ] && break
     [ "$attempts" -eq 1 ] && break
     $ADB shell input swipe $((PX_W / 2)) $((PX_H * 7 / 10)) $((PX_W / 2)) $((PX_H * 3 / 10)) 250 \
