@@ -299,20 +299,23 @@ jobs:
         # run against the same booted emulator never did. The gate's own condition was fixed this way
         # once already, for exactly this reason, and the fix had not been applied to the steps after it.
         if: always() && steps.boot.outputs.booted == 'yes'
-        # Advisory until its result has been read once. It has now run three times and reported
-        # "success" three times - which is what continue-on-error reports whether the script passed
-        # or failed, so those three results say nothing. Flip to blocking once a committed log shows
-        # it passing.
-        continue-on-error: true
-        # And bounded, because an advisory step that hangs is worse than one that fails: it would
-        # eat the rest of the job and the evidence step behind it would never run, which is the only
-        # channel this project can read a device result through. Its adb calls carry no timeout of
-        # their own, unlike every other device script here.
+        # Blocking, and the condition for that was a committed log showing a complete pass, because an
+        # advisory step reports "success" whether the script passed or failed: this one did so three
+        # times while dist/ci-logs/linux/e2e.txt carried a failure nobody had read. That log now ends
+        # with EMULATOR SMOKE CHECKS PASSED and every section satisfied, so a failure here is a real
+        # finding rather than an assertion that has never been met. The log stays committed either way -
+        # a blocking step that fails still has to show what it tripped on, and the release job does not
+        # depend on this lane, so a flaky device cannot hold an APK.
+        # And bounded, because a step that hangs is worse than one that fails: it would eat the rest of
+        # the job and the evidence step behind it would never run, which is the only channel this
+        # project can read a device result through. Its adb calls carry no timeout of their own, unlike
+        # every other device script here.
         timeout-minutes: 12
         run: |
-          # Its output has to survive the run. Job logs cannot be fetched from here and
-          # continue-on-error hides the exit status, so a result that is not committed is a result
-          # nobody has ever seen. Tee it into this lane's evidence directory, which the next step
+          # Its output has to survive the run. Job logs cannot be fetched from here, so a result that
+          # is not committed is a result nobody has ever seen - and this step being blocking does not
+          # change that, because a red run says only that the script exited non-zero, not which
+          # assertion it tripped on. Tee it into this lane's evidence directory, which the next step
           # commits, and put the real status in an annotation.
           mkdir -p dist/ci-logs/linux
           set +e

@@ -129,6 +129,25 @@ bottom edge, which is the navigation bar, so the gesture changed tabs. It now us
 and "jump forward 70 seconds" moved the clock by 11 to 70 depending on when it was issued - the accrual
 assertion wanted at least 60 seconds of charged time and failed for that reason alone.
 
+**The reboot test measured a ten-month clock jump, not a reboot.** With every other assertion passing, the
+reboot section reported `c:study expected '11' got '0'`, which reads as a reboot losing a day's progress and
+was not one. An emulator's clock returns to host time across `adb reboot`, and the script had set it to a date
+written into the file, so the reboot moved the clock forward by that whole distance: the app settled across
+every midnight in between - the loop that does it is capped at 48 - and by the time the assertion ran, a new
+day had legitimately started with its counters at zero. The state was correct and the test had destroyed the
+thing it was checking before it looked at it. The date now comes from today, which puts the post-reboot clock
+*behind* the app's state instead of ahead of it, and a backwards adjustment is the one case the engine already
+refuses to charge for.
+
+That section now claims only what a device can show: the active task and its recorded progress survive a real
+reboot. Charging downtime to Other needs a clock that moved forward while the device was down, which this
+emulator cannot give, and asserting it on the device was how the script came to test the clock instead of the
+app. The rule is verified where the clock can be controlled - `RoutineEngineTest.timestampAndRebootSettlement`
+settles with `boot=true` and asserts both that the active task's progress is preserved and that twenty minutes
+lands in Other. The script also settles once at the post-reboot clock before measuring a resume, because until
+it does, its last settle is in this clock's future, every gap it computes is negative, and a 70-second jump
+charges nothing - which looks exactly like a task failing to resume after boot.
+
 **A swipe written as a fraction of the display is a guess about where the scroll view is.** The new-task
 sheet's `-scrolled` capture dragged from 80% of the display height to 40%, and on a bottom-sheet dialog 80%
 is in the sheet's fixed footer, below the scroll view: the drag scrolled nothing, the tree came back

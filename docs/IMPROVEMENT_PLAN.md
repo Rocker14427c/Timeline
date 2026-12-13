@@ -101,13 +101,19 @@ somewhere; only a person can say whether the app is usable this way.
 - **No physical device has run this build.** Everything above comes from one Linux emulator lane. The macOS
   lane cannot virtualise (`kern.hv_support` is `0`) and produces diagnostics only; it should either be removed
   or kept explicitly as a log of that fact, because a lane that always fails teaches people to ignore failures.
-- **The end-to-end lane is advisory, and its result is now readable.** It runs whenever the emulator boots -
-  it used to be skipped whenever the gate failed, because a failing step silently skips everything after it -
-  and its output is committed to `dist/ci-logs/linux/e2e.txt`. Reading that log for the first time showed it
-  had been failing on its first assertion the whole time it reported success, because `continue-on-error`
-  reports success either way. Its contract is now corrected and its clock jumps are second-accurate. It should
-  become blocking the first time that log shows it passing end to end; until then, blocking on a script whose
-  assertions have never all been satisfied would only prove that it fails.
+- **The end-to-end lane is blocking, and it passes.** It runs whenever the emulator boots - it used to be
+  skipped whenever the gate failed, because a failing step silently skips everything after it - and its output
+  is committed to `dist/ci-logs/linux/e2e.txt`. Reading that log for the first time showed it had been failing
+  on its first assertion the whole time it reported success, because `continue-on-error` reports success either
+  way. Correcting its contract, making its clock jumps second-accurate, pointing its taps at the shared finder
+  and anchoring its clock to today took four more runs; the log then ended with `EMULATOR SMOKE CHECKS PASSED`
+  and the step became blocking. It stays bounded at 12 minutes and its log stays committed either way, because
+  a blocking step that fails still has to show what it tripped on. The release job does not depend on this lane,
+  so a flaky device can fail a run without holding an APK back.
+  What it can prove is limited by the emulator, not by the script: its clock returns to host time across
+  `adb reboot`, so the lane can show that a reboot preserves the active task and its progress but not that
+  downtime is charged to Other, which needs a clock that moved forward while the device was down. That half is
+  covered on the JVM, where the clock can be controlled.
 - **A screenshot has never been looked at.** The rules read geometry. Colour, alignment, icon legibility and
   whether the charts are readable at 320dp are all unexamined. The PNGs are captured and uploaded as artifacts;
   nothing reads them.
