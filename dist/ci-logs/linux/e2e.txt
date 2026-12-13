@@ -2,18 +2,18 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 890 ms
+Install command complete in 826 ms
 Sun Dec 13 12:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 4227 (<= 60000)
+ok: c:sleep = 4815 (<= 60000)
 ok: minutes = 1440
 shot: 01-first-day-live-from-install
 == the first day ends at the boundary and the next starts Sleep-first ==
 Mon Dec 14 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 890 (<= 60000)
+ok: c:sleep = 2299 (<= 60000)
 shot: 02-sleep-started-at-midnight
 == task selection updates one shared active task state ==
 note: tapped Study at 540 2041 but the active task did not become study
@@ -21,20 +21,20 @@ note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
 note: tapped Study at 540 2041 but the active task did not become study
-ok: tapped Study at 540 793 (attempt 6)
+ok: tapped Study at 540 1222 (attempt 6)
 ok: active = study
-Mon Dec 14 00:01:33 UTC 2026
-ok: Study accrued 71366ms after a wall-clock advance
+Mon Dec 14 00:01:36 UTC 2026
+ok: Study accrued 71688ms after a wall-clock advance
 shot: 03-study-countdown
 == manual task switch remains synchronized; task completion falls back to Other ==
 ok: tapped Walk at 540 1865 (attempt 1)
 ok: active = walk
-Mon Dec 14 00:36:37 UTC 2026
+Mon Dec 14 00:36:42 UTC 2026
 ok: c:walk = 1800000
 ok: active = other
 shot: 04-auto-fallback-to-other
 == exhausting Other locks an unresolved day ==
-Mon Dec 14 02:36:39 UTC 2026
+Mon Dec 14 02:36:45 UTC 2026
 ok: phase = 2
 ok: active = 
 ok: c:other = 7200000
@@ -43,17 +43,17 @@ shot: 05-user-left
 Tue Dec 15 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 934 (<= 60000)
+ok: c:sleep = 2128 (<= 60000)
 ok: c:other = 0
 shot: 06-new-day
 == reboot recovery preserves the active task and its progress ==
 ok: tapped Study at 540 2041 (attempt 1)
 ok: active = study
-ok: c:study = 8
+ok: c:study = 7
 ok: active = study
 ok: reboot recovery retained Study and its progress
-Sun Dec 13 09:56:21 UTC 2026
-ok: Study resumed accruing after reboot (81327ms total)
+Sun Dec 13 10:12:58 UTC 2026
+ok: Study resumed accruing after reboot (75363ms total)
 shot: 07-after-reboot
 
 EMULATOR SMOKE CHECKS PASSED ✅
