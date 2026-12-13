@@ -2,6 +2,50 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 1502 ms
+Install command complete in 450 ms
 Wed Jan 28 12:00:00 UTC 2026
-FAIL: phase expected '0' got '1'
+ok: phase = 1
+ok: active = sleep
+ok: c:sleep = 3970 (<= 60000)
+ok: minutes = 1440
+shot: 01-first-day-live-from-install
+== the first day ends at the boundary and the next starts Sleep-first ==
+Thu Jan 29 00:00:00 UTC 2026
+ok: phase = 1
+ok: active = sleep
+ok: c:sleep = 917 (<= 60000)
+shot: 02-sleep-started-at-midnight
+== task selection updates one shared active task state ==
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
+                                                ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/xml/etree/ElementTree.py", line 1352, in XML
+    parser.feed(text)
+    ~~~~~~~~~~~^^^^^^
+xml.etree.ElementTree.ParseError: syntax error: line 1, column 0
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
+                                                ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/xml/etree/ElementTree.py", line 1352, in XML
+    parser.feed(text)
+    ~~~~~~~~~~~^^^^^^
+xml.etree.ElementTree.ParseError: syntax error: line 1, column 0
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
+                                                ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/xml/etree/ElementTree.py", line 1352, in XML
+    parser.feed(text)
+    ~~~~~~~~~~~^^^^^^
+xml.etree.ElementTree.ParseError: syntax error: line 1, column 0
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+    label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
+                                                ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/xml/etree/ElementTree.py", line 1352, in XML
+    parser.feed(text)
+    ~~~~~~~~~~~^^^^^^
+xml.etree.ElementTree.ParseError: syntax error: line 1, column 0
+Unable to find visible task label: Study

@@ -1,43 +1,44 @@
 Success
-Install command complete in 618 ms
+Install command complete in 757 ms
 config 411x914-f1.0-dark: 1080x2400px @420dpi font=1.0 night=yes
-  captured onboarding-1 (70556 bytes png, 45499 bytes hierarchy from app)
-  captured onboarding-2 (88178 bytes png, 45926 bytes hierarchy from app)
-  captured onboarding-3 (74926 bytes png, 45902 bytes hierarchy from app)
-  captured onboarding-4 (69869 bytes png, 45870 bytes hierarchy from app)
-  captured onboarding-5 (148010 bytes png, 53530 bytes hierarchy from app)
-  captured today-fresh (199377 bytes png, 38948 bytes hierarchy from app)
-  captured today (200278 bytes png, 38948 bytes hierarchy from app)
-  captured customize (193856 bytes png, 33772 bytes hierarchy from app)
-  captured history (138956 bytes png, 27029 bytes hierarchy from app)
-  captured settings (215372 bytes png, 38506 bytes hierarchy from app)
-  captured today-live (198234 bytes png, 38948 bytes hierarchy from app)
+  captured onboarding-1 (69822 bytes png, 45499 bytes hierarchy from app)
+  captured onboarding-2 (87465 bytes png, 45926 bytes hierarchy from app)
+  captured onboarding-3 (74170 bytes png, 45902 bytes hierarchy from app)
+  captured onboarding-4 (69091 bytes png, 45870 bytes hierarchy from app)
+  captured onboarding-5 (147740 bytes png, 53530 bytes hierarchy from app)
+  captured today-fresh (199044 bytes png, 38948 bytes hierarchy from app)
+  captured today (198833 bytes png, 38948 bytes hierarchy from app)
+  captured customize (193557 bytes png, 33772 bytes hierarchy from app)
+  captured history (138628 bytes png, 27029 bytes hierarchy from app)
+  captured settings (215096 bytes png, 38506 bytes hierarchy from app)
+  captured today-live (195987 bytes png, 38948 bytes hierarchy from app)
   captured picker-theme (138355 bytes png, 8055 bytes hierarchy from app)
-  captured picker-accent (176737 bytes png, 14534 bytes hierarchy from app)
+  captured picker-accent (172784 bytes png, 14534 bytes hierarchy from app)
   captured picker-time-format (153256 bytes png, 7696 bytes hierarchy from app)
   captured picker-week-start (151429 bytes png, 7292 bytes hierarchy from app)
-  captured sheet-day-boundary (196243 bytes png, 5948 bytes hierarchy from app)
-  captured sheet-new-task (119237 bytes png, 18253 bytes hierarchy from app)
+  captured sheet-day-boundary (178862 bytes png, 5948 bytes hierarchy from app)
+  captured sheet-new-task (117499 bytes png, 18253 bytes hierarchy from app)
 WARN sheet-new-task-scrolled has a tree identical to the previous capture (sheet-new-task)
 ::warning title=ui capture::sheet-new-task-scrolled has a tree identical to sheet-new-task, so the screen may not have changed
-  captured sheet-new-task-scrolled (117499 bytes png, 18253 bytes hierarchy from app)
-  captured sheet-edit-task (110983 bytes png, 19394 bytes hierarchy from app)
+  captured sheet-new-task-scrolled (119237 bytes png, 18253 bytes hierarchy from app)
+WARN the new-task sheet reports a container that can scroll, so the swipe that left its tree unchanged did not scroll it
+  captured sheet-edit-task (111095 bytes png, 19394 bytes hierarchy from app)
 config 411x914-f1.0-light: 1080x2400px @420dpi font=1.0 night=no
   captured onboarding-1 (70714 bytes png, 45499 bytes hierarchy from app)
   captured onboarding-2 (88290 bytes png, 45926 bytes hierarchy from app)
   captured onboarding-3 (75062 bytes png, 45902 bytes hierarchy from app)
   captured onboarding-4 (69972 bytes png, 45870 bytes hierarchy from app)
   captured onboarding-5 (148110 bytes png, 53530 bytes hierarchy from app)
-  captured today-fresh (209379 bytes png, 38948 bytes hierarchy from app)
-  captured today (199113 bytes png, 38948 bytes hierarchy from app)
-  captured customize (193909 bytes png, 33772 bytes hierarchy from app)
+  captured today-fresh (209239 bytes png, 38948 bytes hierarchy from app)
+  captured today (209017 bytes png, 38948 bytes hierarchy from app)
+  captured customize (193869 bytes png, 33772 bytes hierarchy from app)
   captured history (139136 bytes png, 27029 bytes hierarchy from app)
   captured settings (215371 bytes png, 38506 bytes hierarchy from app)
 config 360x640-f2.0-dark: 1080x1920px @480dpi font=2.0 night=yes
   captured onboarding-1 (138055 bytes png, 19623 bytes hierarchy from app)
-  captured onboarding-2 (144093 bytes png, 20050 bytes hierarchy from app)
-  captured onboarding-3 (144983 bytes png, 20026 bytes hierarchy from app)
-  captured onboarding-4 (135124 bytes png, 19994 bytes hierarchy from app)
+  captured onboarding-2 (144156 bytes png, 20050 bytes hierarchy from app)
+  captured onboarding-3 (143978 bytes png, 20026 bytes hierarchy from app)
+  captured onboarding-4 (135188 bytes png, 19994 bytes hierarchy from app)
   captured onboarding-5 (134958 bytes png, 21991 bytes hierarchy from app)
   captured today-fresh (97143 bytes png, 13068 bytes hierarchy from app)
   today matches today-fresh, which is what this capture is here to show
@@ -51,24 +52,25 @@ config 320x568-f2.0-light: 640x1136px @320dpi font=2.0 night=no
   captured onboarding-3 (83199 bytes png, 19855 bytes hierarchy from app)
   captured onboarding-4 (75071 bytes png, 19823 bytes hierarchy from app)
   captured onboarding-5 (81330 bytes png, 19819 bytes hierarchy from app)
-  captured today-fresh (56862 bytes png, 12967 bytes hierarchy from app)
+  captured today-fresh (56811 bytes png, 12967 bytes hierarchy from app)
   today matches today-fresh, which is what this capture is here to show
-  captured today (56862 bytes png, 12967 bytes hierarchy from app)
+  captured today (56811 bytes png, 12967 bytes hierarchy from app)
   captured customize (75554 bytes png, 13649 bytes hierarchy from app)
   captured history (96439 bytes png, 13718 bytes hierarchy from app)
   captured settings (52618 bytes png, 15302 bytes hierarchy from app)
   captured today-live (56549 bytes png, 12968 bytes hierarchy from app)
   captured picker-theme (52793 bytes png, 7963 bytes hierarchy from app)
 WARN label 'Accent colour' is off-screen at 320 2301 on a 640x1136 display
-WARN label 'Accent colour' is off-screen at 320 1617 on a 640x1136 display
-  captured picker-accent (36255 bytes png, 11547 bytes hierarchy from app)
+WARN label 'Accent colour' is off-screen at 320 1576 on a 640x1136 display
+  captured picker-accent (66538 bytes png, 14354 bytes hierarchy from app)
 WARN settings row not tappable: Time format
 WARN settings row not tappable: Week starts on
-WARN settings row not tappable: Day starts at
-  captured sheet-new-task (50140 bytes png, 10140 bytes hierarchy from app)
+  captured sheet-day-boundary (100812 bytes png, 5878 bytes hierarchy from app)
+  captured sheet-new-task (50004 bytes png, 10140 bytes hierarchy from app)
 WARN sheet-new-task-scrolled has a tree identical to the previous capture (sheet-new-task)
 ::warning title=ui capture::sheet-new-task-scrolled has a tree identical to sheet-new-task, so the screen may not have changed
-  captured sheet-new-task-scrolled (50003 bytes png, 10140 bytes hierarchy from app)
+  captured sheet-new-task-scrolled (50176 bytes png, 10140 bytes hierarchy from app)
+WARN the new-task sheet reports a container that can scroll, so the swipe that left its tree unchanged did not scroll it
 
-captured 54 screen(s); required failures: 0
+captured 55 screen(s); required failures: 0
 ui capture complete: dist/ui
