@@ -1,0 +1,308 @@
+ok: package name
+FAIL: minSdk 26
+ok: targetSdk 34
+ok: versionCode 7 is the one the manifest declares
+ok: versionName 1.4.0 is the one the manifest declares
+ok: launcher activity
+FAIL: BOOT_COMPLETED permission
+ok: no INTERNET permission (fully offline)
+ok: no SCHEDULE_EXACT_ALARM permission (alarm feature removed)
+ok: no USE_EXACT_ALARM permission (alarm feature removed)
+FAIL: widget provider registered
+FAIL: list RemoteViewsService registered
+ok: service guarded by BIND_REMOTEVIEWS
+FAIL: system events receiver registered
+ok: DATE_CHANGED (midnight safety net) declared
+ok: TIME_SET declared
+ok: widget_info packaged
+ok: widget initialLayout
+ok: widget minWidth
+ok: updatePeriodMillis safety net armed
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id header_root missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id header_dot missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id header_title missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id header_status missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id header_countdown missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id header_refresh missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id banner missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id banner_left missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id banner_right missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id list missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id list_loading missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id preview_row_host missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id item_root missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id row_card missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id iconbtn missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id glow missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id icbg missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id ico missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id badge missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id name missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id pill missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id used missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id rem missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id progress_container missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id split_progress missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id bar_walk missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id bar_study missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id bar_eat missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id bar_sleep missing
+ci/apk-static-checks.sh: line 125: echo: write error: Broken pipe
+FAIL: resource id bar_other missing
+ci/apk-static-checks.sh: line 130: echo: write error: Broken pipe
+FAIL: layout widget_root
+ci/apk-static-checks.sh: line 130: echo: write error: Broken pipe
+FAIL: layout widget_row
+ci/apk-static-checks.sh: line 130: echo: write error: Broken pipe
+FAIL: layout widget_preview
+ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
+FAIL: drawable bar_walk
+ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
+FAIL: drawable ic_walk
+ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
+FAIL: drawable icbg_walk_glow
+ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
+FAIL: drawable bar_study
+ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
+FAIL: drawable ic_study
+ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
+FAIL: drawable icbg_study_glow
+ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
+FAIL: drawable bar_eat
+ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
+FAIL: drawable ic_eat
+ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
+FAIL: drawable icbg_eat_glow
+ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
+FAIL: drawable bar_sleep
+ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
+FAIL: drawable ic_sleep
+ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
+FAIL: drawable icbg_sleep_glow
+ci/apk-static-checks.sh: line 133: echo: write error: Broken pipe
+FAIL: drawable bar_other
+ci/apk-static-checks.sh: line 134: echo: write error: Broken pipe
+FAIL: drawable ic_other
+ci/apk-static-checks.sh: line 135: echo: write error: Broken pipe
+FAIL: drawable icbg_other_glow
+ci/apk-static-checks.sh: line 137: echo: write error: Broken pipe
+FAIL: drawable ic_refresh missing
+ok: header refresh affordance is wired to an immediate tracker refresh
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class Tracker missing from dex
+FAIL: class Fmt missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class RoutineCodec missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class WidgetRenderer missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class WidgetService missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class MainWidgetProvider missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class TickReceiver missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class TapReceiver missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class SystemEventsReceiver missing from dex
+ci/apk-static-checks.sh: line 152: echo: write error: Broken pipe
+FAIL: class MainActivity missing from dex
+ci/apk-static-checks.sh: line 156: echo: write error: Broken pipe
+FAIL: core class TrackerEngine missing from dex
+ci/apk-static-checks.sh: line 156: echo: write error: Broken pipe
+FAIL: core class RoutineEngine missing from dex
+ok: APK signature valid
+artifact: dist/24h-activity-tracker.apk
+  versionCode=7 versionName=1.4.0
+  296057 bytes, sha256 91abec90af362e8a131ff949886915a0a1c919819136aac488bbd708f7e928ab
+  failures: 66
+
+=== aapt2 dump badging ===
+package: name='com.timeline24.tracker' versionCode='7' versionName='1.4.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='com.timeline24.tracker.SEND_TICK'
+application-label:'24H Tracker'
+application-label-hi:'24H ट्रैकर'
+application-icon-160:'res/mipmap-anydpi-v26/ic_launcher.xml'
+application-icon-65534:'res/mipmap-anydpi-v26/ic_launcher.xml'
+application: label='24H Tracker' icon='res/mipmap-anydpi-v26/ic_launcher.xml'
+launchable-activity: name='com.timeline24.tracker.MainActivity'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+  uses-feature: name='android.hardware.screen.portrait'
+  uses-implied-feature: name='android.hardware.screen.portrait' reason='one or more activities have specified a portrait orientation'
+provides-component:'app-widget'
+main
+other-receivers
+other-services
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+supports-any-density: 'true'
+locales: '--_--' 'hi'
+densities: '160' '65534'
+
+=== aapt2 dump resources (id/drawable/layout/xml only) ===
+
+=== AndroidManifest components ===
+      E: uses-permission (line=9)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.RECEIVE_BOOT_COMPLETED" (Raw: "android.permission.RECEIVE_BOOT_COMPLETED")
+      E: uses-permission (line=13)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" (Raw: "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+      E: uses-permission (line=15)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.POST_NOTIFICATIONS" (Raw: "android.permission.POST_NOTIFICATIONS")
+      E: uses-permission (line=17)
+        A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.permission.VIBRATE" (Raw: "android.permission.VIBRATE")
+      E: permission (line=20)
+      E: uses-permission (line=23)
+          E: activity (line=44)
+          E: receiver (line=60)
+          E: service (line=65)
+            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_QUICK_SETTINGS_TILE" (Raw: "android.permission.BIND_QUICK_SETTINGS_TILE")
+                    A: http://schemas.android.com/apk/res/android:name(0x01010003)="android.service.quicksettings.action.QS_TILE" (Raw: "android.service.quicksettings.action.QS_TILE")
+          E: receiver (line=76)
+          E: service (line=88)
+            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="android.permission.BIND_REMOTEVIEWS" (Raw: "android.permission.BIND_REMOTEVIEWS")
+          E: receiver (line=93)
+            A: http://schemas.android.com/apk/res/android:permission(0x01010006)="com.timeline24.tracker.SEND_TICK" (Raw: "com.timeline24.tracker.SEND_TICK")
+          E: receiver (line=98)
+          E: receiver (line=102)
+
+=== widget_info.xml ===
+N: android=http://schemas.android.com/apk/res/android (line=2)
+  E: appwidget-provider (line=2)
+    A: http://schemas.android.com/apk/res/android:description(0x01010020)=@0x7f0a0136
+    A: http://schemas.android.com/apk/res/android:minWidth(0x0101013f)=250.000000dp
+    A: http://schemas.android.com/apk/res/android:minHeight(0x01010140)=250.000000dp
+    A: http://schemas.android.com/apk/res/android:updatePeriodMillis(0x01010250)=1800000
+    A: http://schemas.android.com/apk/res/android:initialLayout(0x01010251)=@0x7f080001
+    A: http://schemas.android.com/apk/res/android:resizeMode(0x01010363)=0x00000003
+    A: http://schemas.android.com/apk/res/android:minResizeWidth(0x01010395)=110.000000dp
+    A: http://schemas.android.com/apk/res/android:minResizeHeight(0x01010396)=110.000000dp
+    A: http://schemas.android.com/apk/res/android:widgetCategory(0x010103c4)=0x00000001
+    A: http://schemas.android.com/apk/res/android:previewLayout(0x01010627)=@0x7f080000
+    A: http://schemas.android.com/apk/res/android:targetCellWidth(0x01010634)=4
+    A: http://schemas.android.com/apk/res/android:targetCellHeight(0x01010635)=4
+
+=== apksigner verify ===
+rc=0
+ok: package name
+FAIL: minSdk 26
+ok: targetSdk 34
+ok: versionCode 7 is the one the manifest declares
+ok: versionName 1.4.0 is the one the manifest declares
+ok: launcher activity
+FAIL: BOOT_COMPLETED permission
+ok: no INTERNET permission (fully offline)
+ok: no SCHEDULE_EXACT_ALARM permission (alarm feature removed)
+ok: no USE_EXACT_ALARM permission (alarm feature removed)
+FAIL: widget provider registered
+FAIL: list RemoteViewsService registered
+ok: service guarded by BIND_REMOTEVIEWS
+FAIL: system events receiver registered
+ok: DATE_CHANGED (midnight safety net) declared
+ok: TIME_SET declared
+ok: widget_info packaged
+ok: widget initialLayout
+ok: widget minWidth
+ok: updatePeriodMillis safety net armed
+FAIL: resource id header_root missing
+FAIL: resource id header_dot missing
+FAIL: resource id header_title missing
+FAIL: resource id header_status missing
+FAIL: resource id header_countdown missing
+FAIL: resource id header_refresh missing
+FAIL: resource id banner missing
+FAIL: resource id banner_left missing
+FAIL: resource id banner_right missing
+FAIL: resource id list missing
+FAIL: resource id list_loading missing
+FAIL: resource id preview_row_host missing
+FAIL: resource id item_root missing
+FAIL: resource id row_card missing
+FAIL: resource id iconbtn missing
+FAIL: resource id glow missing
+FAIL: resource id icbg missing
+FAIL: resource id ico missing
+FAIL: resource id badge missing
+FAIL: resource id name missing
+FAIL: resource id pill missing
+FAIL: resource id used missing
+FAIL: resource id rem missing
+FAIL: resource id progress_container missing
+FAIL: resource id split_progress missing
+FAIL: resource id bar_walk missing
+FAIL: resource id bar_study missing
+FAIL: resource id bar_eat missing
+FAIL: resource id bar_sleep missing
+FAIL: resource id bar_other missing
+FAIL: layout widget_root
+FAIL: layout widget_row
+FAIL: layout widget_preview
+FAIL: drawable bar_walk
+FAIL: drawable ic_walk
+FAIL: drawable icbg_walk_glow
+FAIL: drawable bar_study
+FAIL: drawable ic_study
+FAIL: drawable icbg_study_glow
+FAIL: drawable bar_eat
+FAIL: drawable ic_eat
+FAIL: drawable icbg_eat_glow
+FAIL: drawable bar_sleep
+FAIL: drawable ic_sleep
+FAIL: drawable icbg_sleep_glow
+FAIL: drawable bar_other
+FAIL: drawable ic_other
+FAIL: drawable icbg_other_glow
+FAIL: drawable ic_refresh missing
+ok: header refresh affordance is wired to an immediate tracker refresh
+FAIL: class Tracker missing from dex
+FAIL: class Fmt missing from dex
+FAIL: class RoutineCodec missing from dex
+FAIL: class WidgetRenderer missing from dex
+FAIL: class WidgetService missing from dex
+FAIL: class MainWidgetProvider missing from dex
+FAIL: class TickReceiver missing from dex
+FAIL: class TapReceiver missing from dex
+FAIL: class SystemEventsReceiver missing from dex
+FAIL: class MainActivity missing from dex
+FAIL: core class TrackerEngine missing from dex
+FAIL: core class RoutineEngine missing from dex
+ok: APK signature valid
+
+failures: 66
+
+STATIC CHECKS FAILED (66)

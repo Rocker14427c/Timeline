@@ -2,32 +2,32 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 653 ms
+Install command complete in 911 ms
 Sun Dec 13 12:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 4111 (<= 60000)
+ok: c:sleep = 4223 (<= 60000)
 ok: minutes = 1440
 shot: 01-first-day-live-from-install
 == the first day ends at the boundary and the next starts Sleep-first ==
 Mon Dec 14 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 932 (<= 60000)
+ok: c:sleep = 1360 (<= 60000)
 shot: 02-sleep-started-at-midnight
 == task selection updates one shared active task state ==
-note: tapped Study at 540 2006 but the active task did not become study
-note: tapped Study at 540 2006 but the active task did not become study
-note: tapped Study at 540 2006 but the active task did not become study
-note: tapped Study at 540 2006 but the active task did not become study
-note: tapped Study at 540 2006 but the active task did not become study
-ok: tapped Study at 540 733 (attempt 6)
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+ok: tapped Study at 540 1208 (attempt 6)
 ok: active = study
-Mon Dec 14 00:01:33 UTC 2026
-ok: Study accrued 71281ms after a wall-clock advance
+Mon Dec 14 00:01:34 UTC 2026
+ok: Study accrued 71571ms after a wall-clock advance
 shot: 03-study-countdown
 == manual task switch remains synchronized; task completion falls back to Other ==
-ok: tapped Walk at 540 1795 (attempt 1)
+ok: tapped Walk at 540 1865 (attempt 1)
 ok: active = walk
 Mon Dec 14 00:36:38 UTC 2026
 ok: c:walk = 1800000
@@ -43,17 +43,17 @@ shot: 05-user-left
 Tue Dec 15 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 531 (<= 60000)
+ok: c:sleep = 623 (<= 60000)
 ok: c:other = 0
 shot: 06-new-day
 == reboot recovery preserves the active task and its progress ==
-ok: tapped Study at 540 2006 (attempt 1)
+ok: tapped Study at 540 2041 (attempt 1)
 ok: active = study
-ok: c:study = 9
+ok: c:study = 23
 ok: active = study
 ok: reboot recovery retained Study and its progress
-Sun Dec 13 11:37:52 UTC 2026
-ok: Study resumed accruing after reboot (75383ms total)
+Sun Dec 13 11:58:09 UTC 2026
+ok: Study resumed accruing after reboot (75287ms total)
 shot: 07-after-reboot
 
 EMULATOR SMOKE CHECKS PASSED ✅
