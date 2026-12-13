@@ -65,13 +65,21 @@ adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 adb shell setprop persist.sys.timezone UTC || true
 adb shell settings put global time_zone UTC || true
-# Start mid-day. A fresh install now begins its first day at the moment it is installed and ends it
+# Mid-day today, and not a date written into the script. The emulator's clock returns to host time
+# across `adb reboot`, so a test date months away from today means the reboot moves the clock forward
+# by that whole distance; the app then settles across every midnight in between - the loop is capped
+# at 48 of them - and the day the reboot section was verifying is gone. That is what "c:study expected
+# 11 got 0" was: not a reboot that lost progress, but a new day that had legitimately started. Anchored
+# to today, the post-reboot clock lands behind the app's state instead of ahead of it, and a backwards
+# adjustment is the one case the engine already refuses to charge for.
+#
+# A fresh install now begins its first day at the moment it is installed and ends it
 # at the next day boundary - RoutineEngine.beginFirstDay. This block used to assert the opposite,
 # because it was written against the shipped behaviour, where a new install sat in WAITING until
 # midnight and a person who installed at noon had a tracker that did nothing for twelve hours. The
 # app changed and the script did not, and nobody noticed because the step is advisory and
 # continue-on-error reports success either way.
-dev_set_epoch "$(date -u -d '2026-01-28 12:00:00' +%s)"
+dev_set_epoch "$(date -u -d '12:00:00' +%s)"
 adb shell pm clear "$PKG" >/dev/null
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
 sleep 3
@@ -177,7 +185,7 @@ expect_at_most c:sleep 60000
 expect c:other 0
 shot 06-new-day
 
-echo "== reboot recovery preserves the active task and charges downtime to Other =="
+echo "== reboot recovery preserves the active task and its progress =="
 find_and_tap_task Study study
 expect active study
 before_study=$(getp c:study); before_other=$(getp c:other)
@@ -190,7 +198,17 @@ expect c:study "$before_study"
 expect active study
 after_other=$(getp c:other)
 if [ "$after_other" -lt "$before_other" ]; then echo "FAIL: reboot recovery lost Other time"; exit 1; fi
-echo "ok: reboot recovery retained Study and settled idle time into Other"
+# What this proves on a device is preservation: the active task and its recorded progress survive a real
+# reboot. It cannot also prove that downtime is charged to Other, because that needs a clock that moved
+# forward while the device was down, and the emulator's clock comes back at host time instead - so the
+# gap is backwards and the engine correctly charges nothing for it. That half of the rule is verified
+# where the clock can be controlled: RoutineEngineTest.timestampAndRebootSettlement settles with boot=true
+# and asserts both that the active task's progress is preserved and that twenty minutes lands in Other.
+echo "ok: reboot recovery retained Study and its progress"
+# Settle once at the post-reboot clock before measuring a resume. Until the app has settled here, its
+# last settle is in this clock's future and every gap it computes is negative, so a jump of 70 seconds
+# would charge nothing and look like a task that failed to resume.
+launch_sync
 dev_jump 70
 launch_sync
 after_study=$(getp c:study)
