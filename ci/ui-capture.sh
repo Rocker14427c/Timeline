@@ -216,7 +216,11 @@ tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name, $4 = "scro
       # The app's own dump walks the view tree, so it contains rows a scroll view laid out below the
       # fold, which the accessibility tree uiautomator reports does not. Tapping those coordinates is
       # a silent no-op that returns success and then captures a screen that never changed.
-      warn "label '$label' is off-screen at $coords on a ${PX_W}x${PX_H} display"
+      # Naming the source, because the two disagree: the app's own dump reports the tree as the user
+      # can see it, with what an ancestor clips away left out, while uiautomator reports every node
+      # the layout measured, including rows a scroll view has parked below the viewport. A label
+      # "found off-screen" means one thing from each, and the log did not say which had been read.
+      warn "label '$label' is off-screen at $coords on a ${PX_W}x${PX_H} display (tree from $DUMP_SOURCE)"
     fi
 
     # Found below the fold, or not found at all: either way it is not reachable from here, and

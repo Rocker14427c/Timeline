@@ -344,12 +344,40 @@ public final class Widgets {
     }
     layout.addView(texts, weight(1f));
     if (trailing != null) {
+      capTrailing(c, ds, trailing);
       LinearLayout.LayoutParams trailingParams = new LinearLayout.LayoutParams(
           ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
       trailingParams.leftMargin = ds.dp(Ds.S3);
       layout.addView(trailing, trailingParams);
     }
     return layout;
+  }
+
+  /**
+   * Bounds the trailing column, because a horizontal LinearLayout measures a weighted child last and
+   * a WRAP_CONTENT child first, at whatever width it asks for. A value label like "System default" at
+   * font scale 2.0 on a 320dp row asks for more than the row has, the title column is left with
+   * nothing, and the overflow does not stop at the row's edge: the device gate found the row's own
+   * 18dp chevron at x=660 of a 640px display, clipped away where no gesture could reach it, so the
+   * row lost both its value and the affordance that says it can be tapped. Capped to a share of the
+   * display and ellipsised, the row always fits and the title keeps whatever width is left.
+   */
+  private static void capTrailing(Context c, Ds ds, View trailing) {
+    if (trailing instanceof TextView) {
+      TextView text = (TextView) trailing;
+      // A chip is a choice the user makes, not a value the row reports: its own sizing is deliberate,
+      // and single-lining a long task name to fit a row would hide the thing being chosen.
+      if (text.isClickable()) return;
+      text.setSingleLine(true);
+      text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      text.setMaxWidth(Math.max(ds.dp(64),
+          c.getResources().getDisplayMetrics().widthPixels * 2 / 5));
+      return;
+    }
+    if (trailing instanceof ViewGroup) {
+      ViewGroup group = (ViewGroup) trailing;
+      for (int i = 0; i < group.getChildCount(); i++) capTrailing(c, ds, group.getChildAt(i));
+    }
   }
 
   // ------------------------------------------------------------------ progress
