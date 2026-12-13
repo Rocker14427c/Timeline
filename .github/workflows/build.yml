@@ -36,6 +36,11 @@ jobs:
           python3 tools/ui-gate.py --self-test
           python3 tools/check-ui-layout.py
           python3 tools/check-contrast.py
+          # Proves the APK checks still describe an artifact aapt2 would recognise, and that the ones
+          # asserting a permission is ABSENT can actually fail. They had been failing 66 assertions on
+          # every run while the step reported success, and a negative check whose pattern cannot match
+          # anything passes on any APK whatever. Needs no SDK and no APK, so it runs here.
+          bash ci/apk-static-checks.sh --self-test
 
           # The rules are only meaningful if they still describe the bug, so run them over the
           # shipped v1.3.51 tree as well and require the two results to differ. A missing baseline

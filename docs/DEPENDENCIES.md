@@ -68,6 +68,7 @@ password is never printed** by any script, log or annotation.
 
 | Tool | What it needs | What it proves |
 | --- | --- | --- |
+| `ci/apk-static-checks.sh --self-test` | none | Proves the APK checks match output `aapt2` actually produces, and that the checks asserting a permission is *absent* can fail. Needs no SDK, so it runs on every push |
 | `run-tests.sh` | `javac` only | 46 test methods and 496 assertions across `tools/tests/EngineTest.java` and `tools/tests/RoutineEngineTest.java`, running the engine on a plain JVM with no Android |
 | `tools/check-api.py` | Python 3, standard library | Every project symbol referenced across files actually exists (46 files, 71 types indexed). It attributes inner-class members to the enclosing type and does no type checking, so it is a spelling and existence check, not a compiler |
 | `tools/check-ui-refs.py` | Python 3, standard library | Every `R.string`, `R.drawable`, `R.color`, `R.dimen`, `R.plurals` and `R.array` reference resolves, and the English and Hindi catalogues are aligned (330 strings each) |

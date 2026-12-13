@@ -193,14 +193,35 @@ there and the drag did not move it; or nothing was below the fold, so the two tr
 last case tells `capture()` the duplicate is expected, which retires the only identical pair in the run
 that is identical on purpose - and leaves the warnings that mean something standing alone.
 
-**A third step reported success while delivering nothing, and it had been failing since it was written.**
-`ci/apk-static-checks.sh` reads `aapt2 dump badging` and asserted `versionCode:'[0-9]+'`. aapt2 prints the
-package line as `name='x' versionCode='7' versionName='1.4.0'`, with equals signs - the same script already
-grepped `name='com.timeline24.tracker'` that way - so the version check never matched, `fails` rose on every
-run, and the script exited 1 on every run. The step that ran it ended with `echo "static-checks exit: $?"`,
-whose own status is 0, so the step reported success and the failure went into a job log nobody can fetch. It
-was the third such step, after the evidence step that pushed nothing and exited 0 and the end-to-end lane
-behind `continue-on-error`, and the only one of the three whose failure was constant rather than occasional.
+**A third step reported success while delivering nothing, and it had been failing 66 assertions on every run
+it ever made.** Giving the step the script's exit status - it ended with `echo "static-checks exit: $?"`,
+whose own status is 0 - published the report for the first time, and the report said `failures: 66`. Two
+causes, and neither was in the app.
+
+`set -o pipefail` with `echo "$DUMP" | grep -q PATTERN`. `grep -q` exits the moment it matches, `echo` then
+gets EPIPE writing what is left, and pipefail makes the pipeline's status 141 - so a match read as a failure.
+That was 61 of the 66: every resource id, layout, drawable and dex-class check, all of which had found
+exactly what they were looking for. The log said as much, in `echo: write error: Broken pipe` above each one,
+and the proof that the patterns were sound is that the single resource check against a short variable passed.
+Dumps now go to files, and greps read files: no pipe, nothing to break.
+
+Five were patterns written from memory of aapt2's output instead of from it. `minSdkVersion:'26'` was looked
+for as `sdkVersion:'26'`; `uses-permission: name='X'` as `uses-permission:'X'`; and three components were
+looked for by their fully-qualified names when the manifest declares them dot-relative, so the compiled
+manifest carries `.MainWidgetProvider` and never `com.timeline24.tracker.MainWidgetProvider`. The permission
+patterns mattered most, because three of them assert that a permission is *absent*: a pattern that cannot
+match anything passes on any artifact whatever, so "no INTERNET permission (fully offline)" had been a
+statement about the pattern rather than about the APK.
+
+Which is why the script now has `--self-test`, running in the build job on every push and needing no SDK. A
+good fixture has to pass every check, and a bad one - INTERNET added, versionCode stale, minSdk lowered,
+BOOT_COMPLETED removed, a receiver unregistered, a resource id and a class dropped, the signature broken -
+has to be caught mutation by mutation, so a vacuous negative check now fails the self-test instead of
+blessing every artifact it is ever pointed at. The fixtures are real aapt2 output taken from the run that
+first committed it, because a fixture invented from memory is how the patterns came to be wrong in the first
+place. The self-test found two defects on its first run and one of them was its own: it reset the failure
+counter it shared with the real run before each expectation, so the good fixture's verdict was recorded and
+then discarded, and it printed FAIL while exiting 0. The same defect, one level up. It keeps its own tally.
 
 Three things follow. The step's exit status is now the script's, with the failure in an annotation. Its
 report is teed into `dist/ci-logs/linux/apk-checks.txt`, because the script's own log lives at
