@@ -9,6 +9,7 @@ Three independent layers, each able to fail on its own:
 | Layer | Tool | Runs on | Blocks? |
 | --- | --- | --- | --- |
 | Source rules | `tools/check-ui-layout.py` | The `build` job, no device | Yes |
+| Palette rules | `tools/check-contrast.py` | The `build` job, no device | Yes |
 | Device rules | `tools/ui-gate.py` | The `ui-verify` job, over dumps from a booted emulator | Yes |
 | On-device audit | `ui/LayoutCheck.java` | The user's own phone, long press on the About row in Settings | Reports, does not block |
 
@@ -81,6 +82,45 @@ The last is 320dp wide at twice the font scale: the smallest and largest at once
 
 `--self-test` covers all four rules with fixtures and needs no device, so a broken rule fails before it can
 silently pass a broken screen.
+
+## Layer 1b: palette rules
+
+`tools/check-contrast.py` computes WCAG 2.1 contrast ratios from the same sources the app reads at
+runtime - the `ts*` theme attributes in `res/values/styles.xml`, the colours in `res/values/colors.xml`,
+and the swatches in `core/Palette.java` - for all three themes and all sixteen selectable accents. Body
+text and the label on a filled button are held to 4.5:1; borders, icons and the filled part of a
+progress bar to 3:1. A foreground with an alpha byte is composited over its background first, because
+that is what the eye sees. 68 pairings, all passing.
+
+Nothing had ever measured the palette before this. Run over the shipped v1.3.51 colours, **16 pairings
+fail**; run over the current tree, none do, and CI requires both results.
+
+| Finding in the shipped palette | Was | Now |
+| --- | --- | --- |
+| Muted text on a card, dark theme | 3.26:1 | 4.65:1 |
+| Muted text on the base, light theme | 3.26:1 | 4.60:1 |
+| Outline on a card, dark / light / AMOLED | 1.32 / 1.36 / 1.28:1 | 3.13 / 3.13 / 3.39:1 |
+| Positive text on a card, light theme | 2.56:1 | 4.95:1 |
+| Negative text on a card, light theme | 3.11:1 | 4.61:1 |
+| Default accent on the base, light theme | 2.89:1 | 3.56:1 |
+| Label on coral / emerald / sky / blue / indigo accents | 3.11 / 2.56 / 2.14 / 2.54 / 2.98:1 | 4.6:1 or better |
+
+Two of those were not colour choices but a wrong rule. `Palette.onColor`, which picks the ink for a
+label drawn on an accent, compared *perceived* luminance against a 0.62 threshold; that is not the
+WCAG measure, and it chose the weaker of the two inks for five of the sixteen accents - including coral
+and emerald, two of the three colours every new schedule starts with. It now picks whichever ink has
+the larger measured ratio, which cannot fall below 4.58:1 for any colour, because the black and white
+ratios against one colour multiply to 21.
+
+The task identity colours are a locked contract and were not touched. The light theme could not darken
+`study` and `positive` in place, so it gained `accent_light`, `positive_light` and `negative_light`:
+the same hues at a lightness that clears the ratio, used only where the theme needs text or an accent.
+
+Two pairings are reported but deliberately not required, with the reason printed next to them: the
+empty part of a progress bar against its surface, and a hairline on a raised surface. WCAG asks that
+the *filled* part of an indicator be distinguishable, which `tsAccent` on `tsTrack` checks at 3.10:1 in
+the worst theme. A check that fails on something the standard does not require is how the ones that
+matter get ignored.
 
 ### What the device rules found
 
@@ -165,7 +205,9 @@ Stated plainly, because an audit that implies more coverage than it has is worse
 - **No screen reader testing.** Content descriptions are set and the touch targets are the right size, but
   TalkBack focus order, live-region announcements and heading structure have never been exercised.
 - **No human has looked at a screenshot.** The lanes capture PNGs as artifacts; the rules read geometry, not
-  aesthetics. Colour contrast is derived from the palette, not measured against the rendered pixels.
+  aesthetics. Contrast is measured against the palette the themes declare, not against rendered pixels, so
+  anything that tints, blends or overlays at runtime - a task colour at partial alpha over a card, a scrim,
+  a chart line - is not covered.
 - **Emulator only, and one lane.** `ui-verify` boots a Linux emulator with KVM. The macOS lane cannot
   virtualise at all (`kern.hv_support` is `0` on those runners) and is advisory. No physical device has run
   this build.

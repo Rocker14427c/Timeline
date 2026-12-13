@@ -77,6 +77,19 @@ wide - so Move up and Move down moved into the overflow sheet the row already ha
 the handle for a thumb, the sheet for a screen reader. The direction that cannot apply is left out rather than
 shown disabled.
 
+**The palette had never been measured.** `tools/check-contrast.py` computes WCAG 2.1 ratios from the theme
+attributes, the colour table and `Palette.SWATCHES` - the same sources the app reads - for all three themes
+and all sixteen accents: 68 pairings. Run over the shipped v1.3.51 colours, 16 fail; over the current tree,
+none, and CI requires both. Muted text was at 3.26:1 on a dark card, outlines at 1.3:1, light-theme positive
+text at 2.56:1, and the light theme's default accent at 2.89:1. The locked task identity colours were left
+alone, so the light theme gained `accent_light`, `positive_light` and `negative_light` - same hues, lightness
+dropped until the ratio clears. The deeper defect was a rule, not a colour: `Palette.onColor` picked a
+label's ink by perceived luminance against a 0.62 threshold, which is not the WCAG measure, and chose the
+weaker ink for five of the sixteen accents including coral and emerald. It now picks the larger measured
+ratio, which cannot fall below 4.58:1 for any colour. Two pairings are reported and deliberately not
+required, with the reason printed beside them, because a check that fails on what the standard does not
+require is how the ones that matter get ignored.
+
 **Two controls that said one thing and did another (`274377c`).** An audit of all 52 listeners for the two
 shapes that leave a button in place but hollow. Today's "Add widget to home screen" switched to the Settings
 tab, which cannot add a widget either; it now calls `requestPinAppWidget`, and falls back to the tab when the

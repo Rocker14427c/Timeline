@@ -35,6 +35,7 @@ jobs:
           python3 tools/check-ui-refs.py
           python3 tools/ui-gate.py --self-test
           python3 tools/check-ui-layout.py
+          python3 tools/check-contrast.py
 
           # The rules are only meaningful if they still describe the bug, so run them over the
           # shipped v1.3.51 tree as well and require the two results to differ. A missing baseline
@@ -45,6 +46,19 @@ jobs:
             git archive FETCH_HEAD app/src/main | tar -x -C "$baseline"
             python3 tools/check-ui-layout.py --against "$baseline" || \
               printf '::error title=layout rules::the rules no longer flag the shipped v1.3.51 layout bugs, or the current tree has errors\n'
+            # The same proof for the palette: the shipped colours have to fail the contrast check, or
+            # the check is not measuring the defect it was written for. Sixteen pairings fail there,
+            # none fail here.
+            # `|| contrast=$?`: this step runs under set -e, so a bare command that exits 1 would
+            # end the step before the status could be read, and the proof would never be reported.
+            contrast=0
+            python3 tools/check-contrast.py --root "$baseline" --quiet || contrast=$?
+            if [ "$contrast" -eq 0 ]; then
+              printf '::error title=contrast::the shipped v1.3.51 palette passes the contrast check, so it is not measuring what it was written to measure\n'
+              exit 1
+            elif [ "$contrast" -ne 1 ]; then
+              printf '::notice title=contrast::the shipped palette could not be read (exit %s), so contrast was only checked on this tree\n' "$contrast"
+            fi
           else
             printf '::notice title=layout rules::the v1.3.51 baseline was not fetchable, so the rules were only run over this tree\n'
           fi

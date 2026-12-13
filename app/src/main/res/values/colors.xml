@@ -30,11 +30,11 @@
     <color name="dark_base">#111720</color>
     <color name="dark_card">#1B2431</color>
     <color name="dark_raised">#212C3D</color>
-    <color name="dark_outline">#2C3849</color>
+    <color name="dark_outline">#587193</color>
     <color name="dark_track">#26313F</color>
     <color name="dark_text_primary">#F1F5F9</color>
     <color name="dark_text_secondary">#9AA8BC</color>
-    <color name="dark_text_muted">#65738A</color>
+    <color name="dark_text_muted">#808DA2</color>
 
     <!-- ============================================================== -->
     <!-- Light surfaces (mirrored, accessible equivalents)               -->
@@ -42,11 +42,11 @@
     <color name="light_base">#F4F7FB</color>
     <color name="light_card">#FFFFFF</color>
     <color name="light_raised">#E9EEF6</color>
-    <color name="light_outline">#D5DEEA</color>
+    <color name="light_outline">#708EB7</color>
     <color name="light_track">#E2E8F2</color>
     <color name="light_text_primary">#101826</color>
     <color name="light_text_secondary">#4A5A70</color>
-    <color name="light_text_muted">#7C8AA0</color>
+    <color name="light_text_muted">#637188</color>
 
     <!-- ============================================================== -->
     <!-- AMOLED (true black; saves power on OLED panels)                 -->
@@ -54,7 +54,7 @@
     <color name="amoled_base">#000000</color>
     <color name="amoled_card">#0A0E13</color>
     <color name="amoled_raised">#121821</color>
-    <color name="amoled_outline">#1E2733</color>
+    <color name="amoled_outline">#506888</color>
     <color name="amoled_track">#151C26</color>
 
     <!-- ============================================================== -->
@@ -68,6 +68,18 @@
     <color name="negative">#F06470</color>
     <color name="scrim">#B3000000</color>
     <color name="scrim_light">#66000000</color>
+
+    <!-- ============================================================== -->
+    <!-- Light-theme equivalents of the semantic colours. The dark ones    -->
+    <!-- are the locked task identity colours - study is #F06470 and eat   -->
+    <!-- is #36B779, and the v1.2 contract says they never change - so the -->
+    <!-- light theme cannot darken them in place. These keep the same hue  -->
+    <!-- and drop the lightness until the ratio clears 4.5:1 as text and   -->
+    <!-- 3:1 as an accent, measured by tools/check-contrast.py.            -->
+    <!-- ============================================================== -->
+    <color name="accent_light">#ED4250</color>
+    <color name="positive_light">#257F54</color>
+    <color name="negative_light">#DE1527</color>
 
     <!-- ============================================================== -->
     <!-- Widget themes (RemoteViews cannot read theme attributes, so the -->

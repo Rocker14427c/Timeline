@@ -65,12 +65,14 @@ so - the current state is neither.
 - *Check:* a landscape configuration in the capture matrix, or `android:screenOrientation` in the manifest with
   a note here saying why.
 
-**Contrast.** The palette is chosen for a dark, light and AMOLED theme, and the muted text colour is used for
-summaries and meta lines. Nobody has measured the ratio against the surface it sits on.
+**Contrast — done.** `tools/check-contrast.py` measures 68 pairings across the three themes and all sixteen
+accents, runs in the `build` job on every push, and is required to fail on the shipped v1.3.51 palette (16
+pairings) while passing on this one. It found muted text at 3.26:1, outlines at 1.3:1, light-theme positive
+text at 2.56:1, and an ink-selection rule that chose the weaker of black and white for five accents including
+coral and emerald. All fixed; see `docs/UI_AUDIT.md`.
 
-- *Check:* a script over `core/Palette.java` and `ui/Ds.java` computing WCAG ratios for each text/background
-  pair the design system defines, failing under 4.5:1 for body text and 3:1 for large text. This needs no
-  device and belongs with the other static checks.
+- *What is still open:* the check reads the palette the themes declare, so anything tinted, blended or
+  overlaid at runtime is not covered - a task colour at partial alpha over a card, a scrim, a chart line.
 
 ## 3. Accessibility, which has never been tested
 

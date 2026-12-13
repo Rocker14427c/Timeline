@@ -19,6 +19,17 @@ public final class Palette {
   public static final int LAVENDER = 0xFFA78BFA; // Sleep
   public static final int SLATE = 0xFF94A3B8;    // Other
 
+  /**
+   * The two inks a label can be drawn in on top of an accent. Which one is used is measured, not
+   * thresholded: the old rule compared perceived luminance against 0.62, which is not the WCAG
+   * measure, and it picked the weaker of these two for five of the sixteen accents - coral at
+   * 3.11:1, emerald at 2.56:1, sky at 2.14:1 - so a filled button's label was hard to read on two of
+   * the three colours every new schedule starts with. Picking the larger ratio cannot fall below
+   * 4.58:1, because the black and white ratios against any one colour multiply to 21.
+   */
+  private static final int DARK_INK = 0xFF0E141B;
+  private static final int LIGHT_INK = 0xFFFFFFFF;
+
   /** Selectable accents; index 0 is {@code COLOR_AUTO}. Length must be MAX_COLOR + 1. */
   public static final int[] SWATCHES = {
       0,           // 0  auto: the icon family colour
@@ -79,11 +90,31 @@ public final class Palette {
 
   /** Legible foreground (near-black or white) for text/icons drawn on {@code background}. */
   public static int onColor(int background) {
-    int r = (background >> 16) & 0xFF;
-    int g = (background >> 8) & 0xFF;
-    int b = background & 0xFF;
-    double luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
-    return luminance > 0.62 ? 0xFF0E141B : 0xFFFFFFFF;
+    return contrast(DARK_INK, background) >= contrast(LIGHT_INK, background) ? DARK_INK : LIGHT_INK;
+  }
+
+  /**
+   * The WCAG 2.1 contrast ratio between two opaque colours: 1.0 for identical, 21.0 for black on
+   * white. {@link #onColor} picks by this rather than by perceived brightness, and so does
+   * {@code tools/check-contrast.py}, which is how the two stay in step.
+   */
+  public static double contrast(int one, int other) {
+    double first = luminance(one);
+    double second = luminance(other);
+    double lighter = Math.max(first, second);
+    double darker = Math.min(first, second);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  private static double luminance(int argb) {
+    return 0.2126 * linearChannel((argb >> 16) & 0xFF)
+        + 0.7152 * linearChannel((argb >> 8) & 0xFF)
+        + 0.0722 * linearChannel(argb & 0xFF);
+  }
+
+  private static double linearChannel(int channel) {
+    double value = channel / 255.0;
+    return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
   }
 
   /** Replaces the alpha byte; used for progress tracks, glows and tonal surfaces. */

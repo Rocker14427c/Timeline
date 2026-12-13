@@ -37,7 +37,7 @@
         <item name="android:navigationBarColor">@color/light_base</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:colorAccent">@color/study</item>
+        <item name="android:colorAccent">@color/accent_light</item>
         <item name="android:colorPrimary">@color/light_raised</item>
         <item name="android:colorPrimaryDark">@color/light_base</item>
         <item name="android:colorControlHighlight">#14000000</item>
@@ -49,10 +49,10 @@
         <item name="tsTextPrimary">@color/light_text_primary</item>
         <item name="tsTextSecondary">@color/light_text_secondary</item>
         <item name="tsTextMuted">@color/light_text_muted</item>
-        <item name="tsAccent">@color/study</item>
+        <item name="tsAccent">@color/accent_light</item>
         <item name="tsOnAccent">@color/light_card</item>
-        <item name="tsPositive">@color/positive</item>
-        <item name="tsNegative">@color/negative</item>
+        <item name="tsPositive">@color/positive_light</item>
+        <item name="tsNegative">@color/negative_light</item>
         <item name="tsScrim">@color/scrim_light</item>
         <item name="tsWidgetRow">@color/widget_light_row</item>
     </style>
