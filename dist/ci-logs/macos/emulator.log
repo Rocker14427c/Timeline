@@ -14,7 +14,7 @@ INFO         |   Checking: hasSufficientSystem
 INFO         |      Warning: AVD 'tracker-test' will run more smoothly with 4 CPU cores (currently using 3)
 USER_WARNING | AVD 'tracker-test' will run more smoothly with 4 CPU cores (currently using 3).
 WARNING      | /etc/localtime does not point to zoneinfo-compatible timezone name
-INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 4184
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3023
 INFO         | Initializing gfxstream backend
 INFO         | startOpenglesRendererImpl: gpu info
 INFO         | 
@@ -43,7 +43,7 @@ INFO         | Graphics API Version OpenGL ES 2.0 (2.1 APPLE-23.1.1)
 INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_texture_npot GL_EXT_color_buffer_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
 INFO         | Graphics Device Extensions N/A
 INFO         | Disabling sparse binding feature support
-INFO         | Sending adb public key [QAAAAFXnSbkDIsUDkvbRQPfePFkrtDZkq9IuCLeUN96jIAY02F3io5cnOnlDfZG0t9QPGDGU9Ktjd0/6Hu8ofGDILw9T9m3ESKXMlcMfLE/XlnAQIkoC6QX66LHz6hcBI4joTqj1zBqmYCd+SgkNurTpGmMbYKUmrTIop2Ou9cdrcDGDAmbisIkfWV/n7/jWxem9JWUq+xMimsAu0wa2v2JnYzV9GiqMWMl7BUzjNca2ShxAavj6SfY3af0ueMzGqV7YvdF4VBIE02a+ewjwwa8DpDknrbvna2vMjfyv6uXYqC9QG0c92sXpaa9v94n3XbUliv8QnCOkl5eahKl3SBdXQZSa9rW1RjS/w7oHUWWPXWli/K+U5WrOYJvBZwQWkq1nTnDWw5RRtLmbpPLt5myOpp4L2F3iiUyvmlPpQdH1D8YjylK6FfQfoMy3jVKbLFQSGhO43uX9fFAkYhGUfxSFs1N2zfR88JgUfXmmDnUPJJRJVJIEdznFK7U240HI2FhwPu7opTbJDEv1J3in1yswRqpNoX5LAW6FNnV2+7cI6rlECJrBqYlPdNd4CETL5zDOyqDNc7zNgiumAfbmhHhgsBQF8STMX2HD3EMkZ3D0FSuwCWcevdo01KLhvdReCOdi8/rcul1B6lqJnkqor7/mqOQ8YYRYNAp7le0v53567+PcZ76frwEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAAOvGdHE9TnNV9leX+V35upNlwpbsnYZr9/yt2vtvVzaaumPhDSR3FwphE4BhQ3d+8b+monMGn7/OneYKjnkHJjP/9+xiypeSkbLVEX4S+PQYb5cCKAWKMXmtb9vAjsw5dg0hWctlCYBNqo+6b5dnpeXuUaYlN9DcYg4B4IRbENUyirLgxQf9c/cf6IgfgN0YtlEf6z97lTutKqwve6Dkajw4sKB9UtyL26OiTFlPGyPVuwENQOT6IuORavIscknip9gB+nxViaHohWjTNUwg4v/UyIzjSllITFZF7/db9dhDteBtngV9DGLDovhBJ2axA+N0I0lWPttV4yl6bhHIiM6EcsmxJp9l1TXpl0S7ur6NYv6gRHl705aideDybsE6vcTIbignQfCwU3P1FMIQFjIA71X4zGRDYKj2e1015WxQw3owlwoekijBLuOGlwcM1YH3mrhizDMdvjX7FvjqYIVECbxtTZoiFPZdNhO5crSwjDWwSQnc4DUidbEUgKxN+NS1WUzh6xi3nIOQ8YQWwCoN/txQec11KDZOLDoENTmhwmbkzvJ3JNsj/6v1b+Dyj8uo7LZtijMYzBarF94ASyYWu9GrwxMYIJw32W1S3ceqhBTUygQtDFE42zE8oJXxX43f2SeEf0T9YXcDBSLpT5B2rXnl/uR71nk+WahAiQyiKRAySwEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=a003600.virtio_mmio
 INFO         |   androidboot.dalvik.vm.heapsize=576m
@@ -55,7 +55,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=131072
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAAFXnSbkDIsUDkvbRQPfePFkrtDZkq9IuCLeUN96jIAY02F3io5cnOnlDfZG0t9QPGDGU9Ktjd0/6Hu8ofGDILw9T9m3ESKXMlcMfLE/XlnAQIkoC6QX66LHz6hcBI4joTqj1zBqmYCd+SgkNurTpGmMbYKUmrTIop2Ou9cdrcDGDAmbisIkfWV/n7/jWxem9JWUq+xMimsAu0wa2v2JnYzV9GiqMWMl7BUzjNca2ShxAavj6SfY3af0ueMzGqV7YvdF4VBIE02a+ewjwwa8DpDknrbvna2vMjfyv6uXYqC9QG0c92sXpaa9v94n3XbUliv8QnCOkl5eahKl3SBdXQZSa9rW1RjS/w7oHUWWPXWli/K+U5WrOYJvBZwQWkq1nTnDWw5RRtLmbpPLt5myOpp4L2F3iiUyvmlPpQdH1D8YjylK6FfQfoMy3jVKbLFQSGhO43uX9fFAkYhGUfxSFs1N2zfR88JgUfXmmDnUPJJRJVJIEdznFK7U240HI2FhwPu7opTbJDEv1J3in1yswRqpNoX5LAW6FNnV2+7cI6rlECJrBqYlPdNd4CETL5zDOyqDNc7zNgiumAfbmhHhgsBQF8STMX2HD3EMkZ3D0FSuwCWcevdo01KLhvdReCOdi8/rcul1B6lqJnkqor7/mqOQ8YYRYNAp7le0v53567+PcZ76frwEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAAOvGdHE9TnNV9leX+V35upNlwpbsnYZr9/yt2vtvVzaaumPhDSR3FwphE4BhQ3d+8b+monMGn7/OneYKjnkHJjP/9+xiypeSkbLVEX4S+PQYb5cCKAWKMXmtb9vAjsw5dg0hWctlCYBNqo+6b5dnpeXuUaYlN9DcYg4B4IRbENUyirLgxQf9c/cf6IgfgN0YtlEf6z97lTutKqwve6Dkajw4sKB9UtyL26OiTFlPGyPVuwENQOT6IuORavIscknip9gB+nxViaHohWjTNUwg4v/UyIzjSllITFZF7/db9dhDteBtngV9DGLDovhBJ2axA+N0I0lWPttV4yl6bhHIiM6EcsmxJp9l1TXpl0S7ur6NYv6gRHl705aideDybsE6vcTIbignQfCwU3P1FMIQFjIA71X4zGRDYKj2e1015WxQw3owlwoekijBLuOGlwcM1YH3mrhizDMdvjX7FvjqYIVECbxtTZoiFPZdNhO5crSwjDWwSQnc4DUidbEUgKxN+NS1WUzh6xi3nIOQ8YQWwCoN/txQec11KDZOLDoENTmhwmbkzvJ3JNsj/6v1b+Dyj8uo7LZtijMYzBarF94ASyYWu9GrwxMYIJw32W1S3ceqhBTUygQtDFE42zE8oJXxX43f2SeEf0T9YXcDBSLpT5B2rXnl/uR71nk+WahAiQyiKRAySwEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=tracker-test
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -77,8 +77,8 @@ INFO         |   androidboot.veritymode=enforcing
 HVF error: HV_UNSUPPORTED
 qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
 WARNING      | QEMU main loop exits abnormally with code 1
-INFO         | Wait for emulator (pid 4184) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3023) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
-INFO         | Wait for emulator (pid 4184) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3023) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 INFO         | removeAll
