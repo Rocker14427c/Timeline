@@ -28,6 +28,10 @@ Errors (exit 1):
   small-touch-target    a minimum width or height under 48dp on a builder in Widgets.java that makes
                         its view clickable. 48dp is the platform's own minimum and what ui-gate.py
                         measures against a rendered dump. (B2 class)
+  orientation-settled   the manifest declares no orientation while nothing handles a configuration
+                        change and no -land resources exist, so rotation destroys an open sheet and
+                        whatever was typed into it. Either support landscape or say it is not
+                        supported.
 
 Warnings (reported, not fatal):
 
@@ -266,15 +270,44 @@ def rule_row_summary_long(source, path, root, report, strings, limit):
 def check_tree(root, max_trailing, max_summary):
     report = Report()
     strings = string_table(root)
+    handles_config_change = False
     for path in java_files(root):
         source = read(path)
+        if "onConfigurationChanged" in source:
+            handles_config_change = True
         rule_overlay_in_shell(source, path, root, report, strings)
         rule_overlay_must_scroll(source, path, root, report, strings)
         rule_row_summary_misplaced(source, path, root, report, strings)
         rule_trailing_prose(source, path, root, report, strings, max_trailing)
         rule_small_touch_target(source, path, root, report, strings)
         rule_row_summary_long(source, path, root, report, strings, max_summary)
+    rule_orientation_settled(root, report, handles_config_change)
     return report
+
+
+def rule_orientation_settled(root, report, handles_config_change):
+    """Rotation is either supported on purpose or declared unsupported; it cannot be left to chance.
+
+    An activity with no screenOrientation is recreated by a rotation. A Sheet is a dialog window, so
+    it dies with the activity and takes the text the user was typing with it - every form in this app
+    is a sheet - and the first-run tour restarts at page one because its page counter lives in the
+    view. Locking the orientation is one attribute; laying out and auditing a landscape nobody asked
+    for is not, and silently doing neither is how a build ships that has never been rotated.
+    """
+    manifest = os.path.join(root, APP_RELATIVE, "AndroidManifest.xml")
+    if not os.path.exists(manifest):
+        return
+    text = read(manifest)
+    if "android:screenOrientation" in text or handles_config_change:
+        return
+    res = os.path.join(root, APP_RELATIVE, "res")
+    if os.path.isdir(res) and any(name.endswith("-land") for name in os.listdir(res)):
+        return
+    line = text.count("\n", 0, text.find("<activity")) + 1 if "<activity" in text else 1
+    report.error("orientation-settled", relative(manifest, root), line,
+                 "no android:screenOrientation, no onConfigurationChanged anywhere and no -land "
+                 "resource directory: a rotation recreates the activity, dismisses any open sheet and "
+                 "discards what was typed into it, for a landscape that was never laid out or audited")
 
 
 def print_report(report, title):

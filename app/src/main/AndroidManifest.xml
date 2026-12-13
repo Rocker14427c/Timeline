@@ -31,10 +31,21 @@
         android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true">
 
+        <!-- Portrait, deliberately. Rotation recreates the activity, and a Sheet is a dialog window:
+             it dies with the activity, taking whatever the user had typed into it. Every form in this
+             app is a sheet - new task, rename, note, split parts - so lying down in bed with the phone
+             in a mount, which is exactly how a 24-hour tracker gets used, discarded the name being
+             typed. The first-run tour also restarts at page one, because its page counter lives in the
+             view and not in saved state. Locking removes both. It does not remove the same loss on a
+             split-screen resize, which recreates the activity too; that needs per-sheet state
+             restoration and is recorded as a known gap in docs/IMPROVEMENT_PLAN.md rather than fixed
+             here. Every screen is a vertical scroll, so nothing is being given up that was designed
+             for a landscape that has never been laid out or audited. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

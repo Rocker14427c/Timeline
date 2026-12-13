@@ -77,6 +77,18 @@ wide - so Move up and Move down moved into the overflow sheet the row already ha
 the handle for a thumb, the sheet for a screen reader. The direction that cannot apply is left out rather than
 shown disabled.
 
+**A rotation destroyed whatever was being typed.** The manifest declared no `screenOrientation`, nothing
+implemented `onConfigurationChanged`, and there were no `-land` resources - so the app rotated freely into a
+landscape that had never been laid out, and the rotation recreated the activity. A `Sheet` is a dialog window:
+it dies with the activity, and every form in this app is a sheet, so turning over in bed or putting the phone
+in a mount discarded the task name being typed. The tour also restarted at page one, because its page counter
+lives in the view rather than in saved state. The orientation is now locked to portrait and the reasoning is
+in the manifest comment; `check-ui-layout.py` has an `orientation-settled` rule that errors unless the
+manifest declares an orientation, something handles a configuration change, or `-land` resources exist, so the
+decision cannot be quietly undone. The shipped tree fails it. A split-screen resize still recreates the
+activity and still loses an open sheet's draft - that needs per-sheet state restoration and is recorded as a
+known gap instead of attempted without a local compiler.
+
 **The chips were 40dp, and the source rule had a hole exactly their shape.** With the capture pipeline
 finally reporting the truth, the gate found 14 violations across four configurations and all 14 were real:
 the choice chips in the new-task and edit-task sheets measured 54x40dp, 44x40dp, 59x40dp.

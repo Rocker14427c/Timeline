@@ -36,12 +36,12 @@ what the verification actually proved, not what was intended.
 
 ## 2. What a user would notice next
 
-**The Customize row at 320dp.** Six controls became four, and the fixed widths now total 48+38+48 = 134dp of a
-320dp row, leaving the name real room. That arithmetic has not been confirmed on a device at font scale 2.0,
-where the name and its meta line are twice as tall and the row's 64dp minimum may no longer hold them.
+**The Customize row at 320dp — confirmed on a device.** Six controls became four, and the fixed widths total
+48+38+48 = 134dp of a 320dp row. `320x568-f2.0-light/customize` now dumps clean: no `touch-target`, no
+`zero-size`, no `outside-display`, no `system-bar` finding. Whether the name is ellipsised to nothing is a
+question about pixels that no geometry rule can answer.
 
-- *Check:* no `touch-target` or `zero-size` finding on `customize` in `320x568-f2.0-light`, and the name is not
-  ellipsised to nothing in the screenshot.
+- *Still open:* a human looks at `320x568-f2.0-light/customize.png` from the artifact.
 
 **Keyboard behaviour.** Sheets resize for the input method, but no lane opens a keyboard and re-audits. Every
 form in the app - new task, rename, note, split parts - is typed into, and a sheet that resizes wrongly hides
@@ -52,12 +52,19 @@ the field being edited behind the keyboard.
   `dumpsys window displays` does not give; `getRootWindowInsets` on the dialog does, which is what
   `LayoutCheck` already reads.
 
-**Rotation.** Nothing in the app has ever been laid out in landscape. The charts, the schedule list and the
-sheets all assume portrait. Either landscape is supported and audited, or it is locked and the manifest says
-so - the current state is neither.
+**Rotation — settled by locking it.** The manifest declared no orientation, nothing implemented
+`onConfigurationChanged` and there were no `-land` resources, so a rotation recreated the activity: an open
+sheet, which is a dialog window, died with it and took whatever the user had typed, and the first-run tour
+restarted at page one because its page counter lives in the view. Every form in the app is a sheet, and a
+24-hour tracker is used in bed and in car mounts, so this was reachable without trying.
+`android:screenOrientation="portrait"` is now declared, with the reasoning in the manifest comment, and
+`check-ui-layout.py` has an `orientation-settled` rule so the choice cannot be undone silently: it errors
+unless the manifest declares an orientation, something handles a configuration change, or `-land` resources
+exist. The shipped v1.3.51 tree fails it.
 
-- *Check:* a landscape configuration in the capture matrix, or `android:screenOrientation` in the manifest with
-  a note here saying why.
+- *Known gap, not fixed:* a split-screen resize recreates the activity too, so it still discards an open
+  sheet's draft. Fixing that properly means each sheet restoring its own fields from saved state, which is a
+  refactor across every call site with no compiler available outside CI. Recorded rather than attempted.
 
 **Contrast — done.** `tools/check-contrast.py` measures 68 pairings across the three themes and all sixteen
 accents, runs in the `build` job on every push, and is required to fail on the shipped v1.3.51 palette (16
