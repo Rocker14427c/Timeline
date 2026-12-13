@@ -97,39 +97,42 @@ shot 02-sleep-started-at-midnight
 # Use the app's visible task cards (not a test-only code path) to switch to Study.
 # Scroll below the live widget preview, then tap the lowest visible exact task label.
 find_and_tap_task() {
-  local label="$1" task_id="$2" width height tree bounds
+  # Through the shared finder, which reads the part of a node that is actually on screen. This
+  # function used to carry its own parser and its own idea of where a task card may be - the band
+  # between 55% of the display and 150px from the bottom - so a label above that band was reported
+  # missing from a screen that was showing it. It also swiped from 220px above the bottom edge, which
+  # is the bottom navigation on this AVD: the gesture switched tabs instead of scrolling, and after
+  # that the label really was not there.
+  local label="$1" task_id="$2" width height tree coords attempt
+  local find="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../tools/ui-find.py"
   width=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
   height=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
-  [ -n "$width" ] || width=1080; [ -n "$height" ] || height=1920
-  for attempt in 1 2 3 4; do
-    # Today repaints a countdown once a second, so its window never goes idle, and `uiautomator dump`
-    # then leaves behind a file holding its own complaint. Four attempts each produced a Python parse
-    # error and this function reported a label missing from a screen that was displaying it.
+  [ -n "$width" ] || width=1080; [ -n "$height" ] || height=2400
+  for attempt in 1 2 3 4 5 6; do
     tree=$(mktemp)
-    bounds=""
+    coords=""
     if dump_hierarchy "$tree"; then
-      bounds=$(python3 -c '
-import sys,xml.etree.ElementTree as ET,re
-label=sys.argv[1]; h=int(sys.argv[2]); root=ET.fromstring(sys.stdin.read())
-found=[]
-for n in root.iter("node"):
- if n.attrib.get("text")==label:
-  m=re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.attrib.get("bounds",""))
-  if m:
-   x1,y1,x2,y2=map(int,m.groups()); cy=(y1+y2)//2
-   if int(h*0.55) < cy < h-150: found.append((cy,(x1+x2)//2,cy))
-if found: print("%d %d" % (max(found)[1], max(found)[2]))
-' "$label" "$height" < "$tree" || true)
+      coords=$(python3 "$find" "$tree" "$label" --clickable 2>/dev/null)
+      [ -z "$coords" ] && coords=$(python3 "$find" "$tree" "$label" --clickable --contains 2>/dev/null)
     fi
     rm -f "$tree" "$tree.err"
-    if [ -n "$bounds" ]; then
-      adb shell input tap $bounds
+    if [ -n "$coords" ]; then
+      adb shell input tap $coords
       sleep 1
-      [ "$(getp active)" = "$task_id" ] && return 0
+      if [ "$(getp active)" = "$task_id" ]; then
+        echo "ok: tapped $label at $coords (attempt $attempt)"
+        return 0
+      fi
+      echo "note: tapped $label at $coords but the active task did not become $task_id"
     fi
-    adb shell input swipe "$((width/2))" "$((height-220))" "$((width/2))" 350 350
+    # Well inside the content, dragged rather than flicked, so it cannot begin on the navigation bar
+    # or fling past the row being looked for.
+    adb shell input swipe "$((width / 2))" "$((height * 7 / 10))" "$((width / 2))" \
+      "$((height * 3 / 10))" 400 > /dev/null 2>&1
+    sleep 1
   done
-  echo "Unable to find visible task label: $label" >&2; return 1
+  echo "Unable to find and activate a task labelled: $label" >&2
+  return 1
 }
 
 echo "== task selection updates one shared active task state =="

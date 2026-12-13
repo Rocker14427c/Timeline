@@ -38,8 +38,10 @@ ONBOARDING_JAVA="$(dirname "$0")/../app/src/main/java/com/timeline24/tracker/ui/
 PAGES=$(sed -n 's/.*PAGES = \([0-9][0-9]*\).*/\1/p' "$ONBOARDING_JAVA" 2>/dev/null | head -1)
 [ -n "$PAGES" ] && [ "$PAGES" -ge 2 ] 2>/dev/null || PAGES=5
 DUMP_SOURCE=uiautomator
-PREV_HASH=""
-PREV_NAME="" 
+# Every tree captured in this configuration, as "<hash>=<name>" pairs. Compared against all of them
+# rather than just the previous one: a capture filed under the wrong screen's name does not have to
+# follow the screen it duplicates.
+SEEN=""
 
 # adb is not on PATH on every runner: the Linux image keeps it under the SDK, and a step that calls
 # a bare `adb` fails silently per call, which reads as "the app is not running" rather than "adb was
@@ -94,10 +96,9 @@ apply_config() {  # $1=name $2=w $3=h $4=dpi $5=font $6=night
   # for 1080x2400 starts off-screen on the 640x1136 configuration and does nothing.
   PX_W="$2"
   PX_H="$3"
-  # The identical-tree check compares a capture with the one before it, which is only meaningful
-  # within a configuration: a different display size changes every bounds string in the tree.
-  PREV_HASH=""
-  PREV_NAME=""
+  # The identical-tree check is only meaningful within a configuration: a different display size
+  # changes every bounds string in the tree.
+  SEEN=""
   $ADB shell wm size "$2x$3" > /dev/null 2>&1 < /dev/null
   $ADB shell wm density "$4" > /dev/null 2>&1
   $ADB shell settings put system font_scale "$5" > /dev/null 2>&1
@@ -149,24 +150,31 @@ capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional, $4 = s
     dump_hierarchy "$dir/$name.xml" && dumped=1
   fi
   if [ "$dumped" = 1 ]; then
-    # Two captures in a row with an identical tree mean the tap before the second one did nothing, or
-    # the dump came from somewhere other than the screen it is named after. Both have happened, and
-    # both were reported as a successful capture of a screen that was never on the device.
+    # A capture whose tree matches one already taken in this configuration means the tap before it did
+    # nothing, or the dump came from somewhere other than the screen it is named after. Both have
+    # happened, and both were logged as a successful capture of a screen that was never on the device:
+    # a search for "Accent colour" once tapped the bottom navigation instead of the row, and the
+    # History screen was filed as picker-accent. It matched a capture four places back, which a
+    # comparison against the previous capture alone cannot see.
     hash=$(sha256sum "$dir/$name.xml" 2>/dev/null | cut -c1-16)
-    if [ -n "$PREV_HASH" ] && [ "$hash" = "$PREV_HASH" ]; then
+    for entry in $SEEN; do
+      [ "${entry%%=*}" = "$hash" ] || continue
+      twin="${entry#*=}"
+      [ "$twin" = "$name" ] && continue
       if [ "$same" = "same-ok" ]; then
         # Some captures are deliberately taken twice: relaunching the app and capturing Today again is
         # here to prove the second launch renders the same state, so a matching tree is the result and
         # not a suspicion. Say so instead of warning, or the warnings that do mean something - a tap
         # that did nothing, a dump filed under the wrong screen's name - sit in a pile of noise.
-        note "  $name matches $PREV_NAME, which is what this capture is here to show"
+        note "  $name matches $twin, which is what this capture is here to show"
       else
-        warn "$name has a tree identical to the previous capture ($PREV_NAME)"
-        printf '::warning title=ui capture::%s has a tree identical to %s, so the screen may not have changed\n' \
-          "$name" "$PREV_NAME"
+        warn "$name has a tree identical to $twin, captured earlier in this configuration"
+        printf '::warning title=ui capture::%s has a tree identical to %s, so it is probably that screen and not the one it is named after\n' \
+          "$name" "$twin"
       fi
-    fi
-    PREV_HASH="$hash"; PREV_NAME="$name"
+      break
+    done
+    SEEN="$SEEN $hash=$name"
     CAPTURED=$((CAPTURED + 1))
     note "  captured $name ($(wc -c < "$dir/$name.png") bytes png, $(wc -c < "$dir/$name.xml") bytes hierarchy from $DUMP_SOURCE)"
     return 0
@@ -191,7 +199,11 @@ tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name, $4 = "scro
   # capture budget goes on proving that things are not there.
   local label="$1" dir="$2" dump="${3:-}" fixed="${3:-}" coords cx cy attempt
   local attempts=1
-  [ "${4:-}" = "scroll" ] && attempts=4
+  # Eight, not four. A search only finds what the dump contains, and the app's dump leaves out what a
+  # scroll view has parked below its viewport, so a row is found only once it has been scrolled into
+  # view. The settings screen at 320x568 with font scale 2.0 is about three viewports long, which four
+  # attempts cannot cross: three rows reported as "not tappable" that were merely still below the fold.
+  [ "${4:-}" = "scroll" ] && attempts=8
 
   for attempt in $(seq 1 "$attempts"); do
     if [ -z "$dump" ]; then
@@ -227,7 +239,10 @@ tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name, $4 = "scro
     # scrolling is the only way to reach the rest of a list.
     [ -n "$fixed" ] && break
     [ "$attempts" -eq 1 ] && break
-    $ADB shell input swipe $((PX_W / 2)) $((PX_H * 7 / 10)) $((PX_W / 2)) $((PX_H * 3 / 10)) 250 \
+    # Three quarters of the viewport, dragged over 400ms rather than flicked: a fling travels several
+    # viewports and can carry the screen clean past the row being looked for, and every swipe here goes
+    # the same way, so a row overshot is a row never found.
+    $ADB shell input swipe $((PX_W / 2)) $((PX_H * 3 / 4)) $((PX_W / 2)) $((PX_H * 3 / 10)) 400 \
       > /dev/null 2>&1 < /dev/null
     sleep 1
     dump=""

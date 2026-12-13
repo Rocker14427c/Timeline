@@ -14,7 +14,9 @@ caller needs when it wants the third task row rather than a row with a particula
 
 TEXT is matched against the node's text and then its content-desc, exactly, unless --contains is
 given. --clickable walks up to the nearest clickable ancestor, because a label is usually not itself
-the thing that handles the tap: the row around it is.
+the thing that handles the tap: the row around it is. The coordinate printed is the centre of the part
+of that ancestor which is actually on screen, and a match with none of it on screen produces no
+coordinate at all, because there is nothing to tap.
 """
 
 import re
@@ -24,14 +26,30 @@ import xml.etree.ElementTree as ET
 BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 
 
-def bounds_of(node):
-    match = BOUNDS.search(node.get("bounds") or "")
+def rect_of(node, attribute):
+    match = BOUNDS.search(node.get(attribute) or "")
     if not match:
         return None
     left, top, right, bottom = (int(g) for g in match.groups())
     if right <= left or bottom <= top:
         return None
     return (left, top, right, bottom)
+
+
+def tappable_box(node):
+    """The rectangle to tap, or None when tapping this node would not tap it.
+
+    A dump from the app carries two rectangles per node: its own bounds, and the part of them left
+    after every ancestor has clipped it. Tapping the centre of the first is how a search for
+    "Accent colour" once tapped the bottom navigation instead of the row: the row had been scrolled
+    halfway out of its viewport, so its own centre was over the nav bar while the sliver still on
+    screen was somewhere else. The second rectangle is the part the user can see and therefore the
+    part that receives the touch. A dump without it - anything from uiautomator - falls back to the
+    node's own bounds, which is all such a dump has.
+    """
+    if node.get("visible-bounds") is None:
+        return rect_of(node, "bounds")
+    return rect_of(node, "visible-bounds")
 
 
 def label_of(node):
@@ -73,6 +91,7 @@ def main(argv):
     parents = {child: parent for parent in root.iter() for child in parent}
 
     found = 0
+    hidden = 0
     for node in root.iter("node"):
         if not matches(node, text, contains):
             continue
@@ -82,18 +101,23 @@ def main(argv):
                 target = parents.get(target)
             if target is None:
                 continue
+        box = tappable_box(target)
+        if box is None:
+            # Matched, but nothing of it is on screen: there is no coordinate that would tap it. Keep
+            # looking rather than returning a point that lands on whatever is drawn over it.
+            hidden += 1
+            continue
         if index_mode:
             print(found)
             return 0
         if found == nth:
-            box = bounds_of(target)
-            if box is None:
-                sys.stderr.write("ui-find: matched %r but it has no area\n" % text)
-                return 1
             left, top, right, bottom = box
             print("%d %d" % ((left + right) // 2, (top + bottom) // 2))
             return 0
         found += 1
+    if hidden:
+        sys.stderr.write("ui-find: %r matched %d node(s) with nothing of them on screen\n"
+                         % (text, hidden))
     return 1
 
 
