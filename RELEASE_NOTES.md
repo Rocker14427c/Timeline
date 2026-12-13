@@ -106,6 +106,8 @@ What runs on every push, and what it produced for this release:
 | `tools/check-contrast.py` — WCAG 2.1 over the declared palette | 68 pairings pass, worst 3.10:1; 16 fail on the shipped palette |
 | `tools/ui-gate.py --self-test` — six fixtures, two of them shipped bugs | pass |
 | Engine tests (pure JVM) | 46 test methods, 496 assertions |
+| `ci/apk-static-checks.sh` — aapt2 and apksigner over the signed artifact | 75 checks, 0 failures: the version agrees with the manifest, no `INTERNET`, every component registered, all 46 classes and the generated `BuildConfig` in the dex, signature valid |
+| `ci/apk-static-checks.sh --self-test` — the checks themselves, needing no SDK | the good fixture passes all of them; a bad one is caught across all 10 mutations |
 | Device lane: boot, launch gate, capture, layout gate, end-to-end | 57 dumps, 4 configurations, 0 violations, 0 capture failures |
 
 The end-to-end script drives the engine on the device through a real day: a mid-day install that is
@@ -129,8 +131,15 @@ buffer, and `dist/ci-logs/linux/ui/` the per-configuration device metadata besid
 to dump. Screenshots and hierarchy dumps are workflow artifacts. This matters more than it sounds — job
 logs and artifacts live on hosts that a reviewer may not be able to reach, and two steps in this pipeline
 were, until this release, reporting success while delivering nothing: one committed no evidence when a
-concurrent run conflicted with it, and one hid a failing assertion behind `continue-on-error` - which is why
-that step is no longer advisory.
+concurrent run conflicted with it, and one hid a failing assertion behind `continue-on-error`, which is why
+that step is no longer advisory. A third was found after this release was first published, and it was the
+worst of the three: the static APK checks ended with `echo "static-checks exit: $?"`, whose own status is 0,
+so a script that had been failing **66 assertions on every run it ever made** reported success. Sixty-one of
+the 66 were checks that had found exactly what they were looking for - `set -o pipefail` turns
+`echo "$DUMP" | grep -q PATTERN` into a failure whenever grep matches and exits early - and five were
+patterns written from memory of what `aapt2` prints rather than from its output, including three that assert
+a permission is *absent* and therefore passed on any artifact whatever. They pass now, a self-test proves on
+every push that they can still fail, and the release job runs them before it publishes.
 
 ### Known gaps
 
@@ -167,6 +176,12 @@ both `dist/` and `*.apk`, and the binary in the tree came in with the imported v
 neither that release's published asset nor anything this branch builds, at the path the README told a
 reader to install from. `bash build.sh` writes the same path locally; the signed asset on the release is
 the artifact of record, because a binary in a tree cannot say which build produced it.
+
+A digest identifies one build, not one source state. Three CI builds of the same application source produced
+three different sha256 values, because zip entry timestamps vary between runs, so a locally built APK will
+not match the published one byte for byte and that is not a sign of tampering. Compare the `versionCode`, the
+signature and the static-check report instead; the report is committed at `dist/ci-logs/linux/apk-checks.txt`
+with the digest, the size and the version of the artifact it judged.
 
 ---
 
