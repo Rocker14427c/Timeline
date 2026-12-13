@@ -16,8 +16,10 @@ Settings tile, and full English/Hindi parity.
 | Sleep | Moon · lavender `#A78BFA` | 6 h |
 | Other | Dots · slate `#94A3B8` | 2 h |
 
-These allocations total **1,440 minutes**. New installs wait until the day boundary (apart from
-a small two-minute first-launch window just after it); each day starts with Sleep. Users can
+These allocations total **1,440 minutes**. A new install starts its first day immediately, at the
+moment of installation, and that first day ends at the next day boundary - so the tracker is already
+working the first time the app is opened, rather than after a wait of up to 24 hours. Every day,
+including that first one, starts with Sleep. Users can
 switch to another unfinished task without losing elapsed progress. Completing a non-Other task
 falls through to Other; exhausting Other with unfinished work enters User Left.
 

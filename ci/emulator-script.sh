@@ -57,7 +57,12 @@ adb shell settings put global auto_time 0 || true
 adb shell settings put global auto_time_zone 0 || true
 adb shell setprop persist.sys.timezone UTC || true
 adb shell settings put global time_zone UTC || true
-# Start mid-day to verify a fresh install waits for local midnight.
+# Start mid-day. A fresh install now begins its first day at the moment it is installed and ends it
+# at the next day boundary - RoutineEngine.beginFirstDay. This block used to assert the opposite,
+# because it was written against the shipped behaviour, where a new install sat in WAITING until
+# midnight and a person who installed at noon had a tracker that did nothing for twelve hours. The
+# app changed and the script did not, and nobody noticed because the step is advisory and
+# continue-on-error reports success either way.
 dev_set_epoch "$(date -u -d '2026-01-28 12:00:00' +%s)"
 adb shell pm clear "$PKG" >/dev/null
 adb shell am start -n "$PKG/.MainActivity" >/dev/null
@@ -67,13 +72,18 @@ adb shell input keyevent 4
 sleep 1
 launch_sync
 
-expect phase 0
-expect active ''
-expect c:sleep 0
+# The corrected contract, not a loosened one: TRACKING rather than WAITING, Sleep active as every
+# day starts, and the budget still the full 1,440 minutes rather than what is left of the calendar
+# day - a first day that began at noon with only twelve hours of budget would be the same bug in a
+# different shape. c:sleep is bounded rather than exact, because the day started a few seconds
+# before this assertion ran.
+expect phase 1
+expect active sleep
+expect_at_most c:sleep 60000
 expect minutes 1440
-shot 01-waiting-with-live-widget-preview
+shot 01-first-day-live-from-install
 
-echo "== midnight starts the original Sleep-first v1.2 schedule =="
+echo "== the first day ends at the boundary and the next starts Sleep-first =="
 dev_set_epoch "$(next_midnight_epoch)"
 launch_sync
 expect phase 1
