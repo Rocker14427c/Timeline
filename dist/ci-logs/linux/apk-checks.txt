@@ -75,7 +75,7 @@ ok: APK signature valid
 ok: header refresh affordance is wired to an immediate tracker refresh
 artifact: dist/24h-activity-tracker.apk
   versionCode=7 versionName=1.4.0
-  296057 bytes, sha256 95563e9fc10cdfbd2ec2ed599d85f153e3cd0172855a99dee95bb18302ea0573
+  296057 bytes, sha256 355a40625409b41d5c1790c9eb7763c61caeaa692660c3db2354d4100d33f5c6
   failures: 0
 
 ALL STATIC APK CHECKS PASSED ✅
