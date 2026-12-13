@@ -44,7 +44,12 @@ expect_at_most() {
 }
 shot() { adb exec-out screencap -p > "dist/screenshots/$1.png"; echo "shot: $1"; }
 dev_epoch() { adb shell date +%s | tr -d '\r'; }
-dev_set_epoch() { adb shell date "$(date -u -d "@$1" +%m%d%H%M%Y)"; }
+# With seconds. Android's date setter takes MMDDhhmm[[CC]YY][.ss], and without the .ss it truncates to
+# the start of the target minute, so "jump forward 70 seconds" moved the clock by anything from 11 to
+# 70 depending on the second it was issued on. The accrual assertion asks for at least 60s of charged
+# time after a 70s jump and failed for exactly that reason: the engine charges the wall-clock gap since
+# the last settle, so a jump that only really moved the clock 15s charges 15s.
+dev_set_epoch() { adb shell date "$(date -u -d "@$1" +%m%d%H%M%Y.%S)"; }
 dev_jump() { dev_set_epoch "$(( $(dev_epoch) + $1 ))"; }
 next_midnight_epoch() { local e; e=$(dev_epoch); echo "$(( (e / 86400 + 1) * 86400 ))"; }
 launch_sync() {
