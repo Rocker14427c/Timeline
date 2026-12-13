@@ -1,0 +1,7 @@
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 1502 ms
+Wed Jan 28 12:00:00 UTC 2026
+FAIL: phase expected '0' got '1'
