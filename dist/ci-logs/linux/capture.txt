@@ -1,43 +1,43 @@
 Success
-Install command complete in 1117 ms
+Install command complete in 596 ms
 config 411x914-f1.0-dark: 1080x2400px @420dpi font=1.0 night=yes
-  captured onboarding-1 (63010 bytes png, 42398 bytes hierarchy from app)
-  captured onboarding-2 (88140 bytes png, 42825 bytes hierarchy from app)
-  captured onboarding-3 (74720 bytes png, 42801 bytes hierarchy from app)
-  captured onboarding-4 (70139 bytes png, 42769 bytes hierarchy from app)
-  captured onboarding-5 (148339 bytes png, 50433 bytes hierarchy from app)
-  captured today-fresh (190766 bytes png, 35841 bytes hierarchy from app)
-  captured today (191415 bytes png, 35841 bytes hierarchy from app)
-  captured customize (189247 bytes png, 33360 bytes hierarchy from app)
-  captured history (136617 bytes png, 27051 bytes hierarchy from app)
-  captured settings (196955 bytes png, 37723 bytes hierarchy from app)
-  captured today-live (197975 bytes png, 35841 bytes hierarchy from app)
-  captured picker-theme (137989 bytes png, 8055 bytes hierarchy from app)
-  captured picker-accent (169005 bytes png, 14534 bytes hierarchy from app)
-  captured picker-time-format (149626 bytes png, 7696 bytes hierarchy from app)
-  captured picker-week-start (151152 bytes png, 7292 bytes hierarchy from app)
-  captured sheet-day-boundary (167043 bytes png, 5948 bytes hierarchy from app)
-  captured sheet-new-task (110159 bytes png, 18253 bytes hierarchy from app)
-WARN sheet-new-task-scrolled has a tree identical to the previous capture (sheet-new-task)
-::warning title=ui capture::sheet-new-task-scrolled has a tree identical to sheet-new-task, so the screen may not have changed
-  captured sheet-new-task-scrolled (110690 bytes png, 18253 bytes hierarchy from app)
+  captured onboarding-1 (70738 bytes png, 42398 bytes hierarchy from app)
+  captured onboarding-2 (88305 bytes png, 42825 bytes hierarchy from app)
+  captured onboarding-3 (74909 bytes png, 42801 bytes hierarchy from app)
+  captured onboarding-4 (69978 bytes png, 42769 bytes hierarchy from app)
+  captured onboarding-5 (147631 bytes png, 50433 bytes hierarchy from app)
+  captured today-fresh (190771 bytes png, 35841 bytes hierarchy from app)
+  captured today (191004 bytes png, 35841 bytes hierarchy from app)
+  captured customize (188474 bytes png, 33360 bytes hierarchy from app)
+  captured history (135726 bytes png, 27051 bytes hierarchy from app)
+  captured settings (195955 bytes png, 37723 bytes hierarchy from app)
+  captured today-live (187911 bytes png, 35841 bytes hierarchy from app)
+  captured picker-theme (136611 bytes png, 8055 bytes hierarchy from app)
+  captured picker-accent (169007 bytes png, 14534 bytes hierarchy from app)
+  captured picker-time-format (149619 bytes png, 7696 bytes hierarchy from app)
+  captured picker-week-start (151161 bytes png, 7292 bytes hierarchy from app)
+  captured sheet-day-boundary (183741 bytes png, 5948 bytes hierarchy from app)
+  captured sheet-new-task (110684 bytes png, 18253 bytes hierarchy from app)
+WARN sheet-new-task-scrolled has a tree identical to sheet-new-task, captured earlier in this configuration
+::warning title=ui capture::sheet-new-task-scrolled has a tree identical to sheet-new-task, so it is probably that screen and not the one it is named after
+  captured sheet-new-task-scrolled (110149 bytes png, 18253 bytes hierarchy from app)
   the new-task sheet has nothing below the fold: no container in it can scroll vertically
-  captured sheet-edit-task (104483 bytes png, 19424 bytes hierarchy from app)
+  captured sheet-edit-task (104496 bytes png, 19424 bytes hierarchy from app)
 config 411x914-f1.0-light: 1080x2400px @420dpi font=1.0 night=no
   captured onboarding-1 (70755 bytes png, 42398 bytes hierarchy from app)
   captured onboarding-2 (88312 bytes png, 42825 bytes hierarchy from app)
   captured onboarding-3 (74867 bytes png, 42801 bytes hierarchy from app)
   captured onboarding-4 (69918 bytes png, 42769 bytes hierarchy from app)
   captured onboarding-5 (148113 bytes png, 50433 bytes hierarchy from app)
-  captured today-fresh (200301 bytes png, 35841 bytes hierarchy from app)
-  captured today (200413 bytes png, 35841 bytes hierarchy from app)
+  captured today-fresh (200116 bytes png, 35841 bytes hierarchy from app)
+  captured today (190145 bytes png, 35841 bytes hierarchy from app)
   captured customize (189087 bytes png, 33360 bytes hierarchy from app)
   captured history (136656 bytes png, 27051 bytes hierarchy from app)
   captured settings (196814 bytes png, 37723 bytes hierarchy from app)
 config 360x640-f2.0-dark: 1080x1920px @480dpi font=2.0 night=yes
   captured onboarding-1 (138800 bytes png, 19651 bytes hierarchy from app)
-  captured onboarding-2 (140066 bytes png, 20094 bytes hierarchy from app)
-  captured onboarding-3 (144701 bytes png, 20054 bytes hierarchy from app)
+  captured onboarding-2 (140112 bytes png, 20094 bytes hierarchy from app)
+  captured onboarding-3 (144756 bytes png, 20054 bytes hierarchy from app)
   captured onboarding-4 (136147 bytes png, 20022 bytes hierarchy from app)
   captured onboarding-5 (134563 bytes png, 20831 bytes hierarchy from app)
   captured today-fresh (98123 bytes png, 13090 bytes hierarchy from app)
@@ -60,15 +60,15 @@ config 320x568-f2.0-light: 640x1136px @320dpi font=2.0 night=no
   captured settings (65413 bytes png, 15740 bytes hierarchy from app)
   captured today-live (57119 bytes png, 12577 bytes hierarchy from app)
   captured picker-theme (50718 bytes png, 7963 bytes hierarchy from app)
-  captured picker-accent (96153 bytes png, 13736 bytes hierarchy from app)
-WARN settings row not tappable: Time format
-WARN settings row not tappable: Week starts on
-WARN settings row not tappable: Day starts at
-  captured sheet-new-task (51120 bytes png, 9042 bytes hierarchy from app)
-WARN sheet-new-task-scrolled has a tree identical to the previous capture (sheet-new-task)
-::warning title=ui capture::sheet-new-task-scrolled has a tree identical to sheet-new-task, so the screen may not have changed
+  captured picker-accent (70489 bytes png, 14370 bytes hierarchy from app)
+  captured picker-time-format (70681 bytes png, 7610 bytes hierarchy from app)
+  captured picker-week-start (68762 bytes png, 7210 bytes hierarchy from app)
+  captured sheet-day-boundary (90804 bytes png, 5897 bytes hierarchy from app)
+  captured sheet-new-task (51337 bytes png, 9042 bytes hierarchy from app)
+WARN sheet-new-task-scrolled has a tree identical to sheet-new-task, captured earlier in this configuration
+::warning title=ui capture::sheet-new-task-scrolled has a tree identical to sheet-new-task, so it is probably that screen and not the one it is named after
   captured sheet-new-task-scrolled (51305 bytes png, 9042 bytes hierarchy from app)
 WARN the new-task sheet reports a container that can scroll vertically, so the swipe that left its tree unchanged did not scroll it
 
-captured 54 screen(s); required failures: 0
+captured 57 screen(s); required failures: 0
 ui capture complete: dist/ui

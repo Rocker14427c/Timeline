@@ -2,18 +2,26 @@ Serving...
 All files should be loaded. Notifying the device.
 Performing Incremental Install
 Success
-Install command complete in 558 ms
+Install command complete in 1189 ms
 Wed Jan 28 12:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 3913 (<= 60000)
+ok: c:sleep = 4157 (<= 60000)
 ok: minutes = 1440
 shot: 01-first-day-live-from-install
 == the first day ends at the boundary and the next starts Sleep-first ==
 Thu Jan 29 00:00:00 UTC 2026
 ok: phase = 1
 ok: active = sleep
-ok: c:sleep = 1113 (<= 60000)
+ok: c:sleep = 836 (<= 60000)
 shot: 02-sleep-started-at-midnight
 == task selection updates one shared active task state ==
-Unable to find visible task label: Study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+note: tapped Study at 540 2041 but the active task did not become study
+ok: tapped Study at 540 793 (attempt 6)
+ok: active = study
+Thu Jan 29 00:01:00 UTC 2026
+FAIL: Study did not accrue from timestamps
