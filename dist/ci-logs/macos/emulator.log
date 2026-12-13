@@ -14,7 +14,7 @@ INFO         |   Checking: hasSufficientSystem
 INFO         |      Warning: AVD 'tracker-test' will run more smoothly with 4 CPU cores (currently using 3)
 USER_WARNING | AVD 'tracker-test' will run more smoothly with 4 CPU cores (currently using 3).
 WARNING      | /etc/localtime does not point to zoneinfo-compatible timezone name
-INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 11414
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 3962
 INFO         | Initializing gfxstream backend
 INFO         | startOpenglesRendererImpl: gpu info
 INFO         | 
@@ -43,7 +43,7 @@ INFO         | Graphics API Version OpenGL ES 2.0 (2.1 APPLE-23.1.1)
 INFO         | Graphics API Extensions GL_OES_EGL_sync GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_depth24 GL_OES_depth32 GL_OES_element_index_uint GL_OES_texture_float GL_OES_texture_float_linear GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth_texture GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_packed_depth_stencil GL_OES_vertex_half_float GL_OES_texture_npot GL_EXT_color_buffer_float GL_EXT_texture_format_BGRA8888 GL_APPLE_texture_format_BGRA8888 
 INFO         | Graphics Device Extensions N/A
 INFO         | Disabling sparse binding feature support
-INFO         | Sending adb public key [QAAAAFkm7mcXPrm2Y2EGk7D869d7sor/yTG9S1d9sLitpJsqvOYJUF26fawRnajDs1M++WQ+8YTPKU9ecaZtcEQOq0SA8+tHT4ZnAh/1tokZXNUHzBs4hm0f38h7dEWtsp+cAJ0J2Cw1+jTIxV3AhJ42KOqtc2gJwFHGj7MhAMW+oNTbBHszpxFhzr3fHXhOGgQTgdahmAfxt82IULw9tE1gLb6IgJwqMWJ7gHpz13aBpV/ftnHf/zM7YQi2Cd0NdRB5lFZyOE7eowZDtKSPt4kvv7sC35Dm5ZoffQfkgdNlDRnrSX2BPAFF6rwmQRKAZaW6zEGnNEswJkyPJWwvAnxX1vAqfq/TyfBTRHCXvr7OKpiddaJU5kI8Ku3P/eYWRufCGKD79kInKptbFctXqzR2/zAtcIh4mTVYKC5WDAaxK5MZCJcn4UzryVn/SeHWBPw/Kruq/Lr6i548F1jQfa49/1x45YX+DoDq94C2gwugtq1LzKkvgDwPQOeDysrBwO2ucGgpmAs9bkooDt7o0fSmsLCGWNbcGlUnIHbw0MMl+rlhIWdF/RP/MTdaK5/JvHwEhqYPjtSWkaZGDiILpVmvp8zvmxXfRshekeJXnQYybCsWZw4hKuawooUGCn8BwZIF29B40w7gQmMNBOkFvzOw3jdmC/MVwJz0YzNVZzqcS2sMIKxfagEAAQA= runner@unknown]
+INFO         | Sending adb public key [QAAAABls2TDXz66Cg/42Am71q4JZ4t40bIcLLVRsGYmyGNwOwOi45eAhbVBy0IAu7V8I6gOPg7yAicoKyHtHtjduSi8TwsjrQSucwIz2ErbIBmGXmwVEehZwmj29a0A6MDMh6pGt1N+Ta2Jj0w4d1tVrD3igRmkd/rEwIUv8Dw6/d0PPpR7sqbpJGuX/c52WApVx0bpMFr6FzPtaUhkhNU+GMXOguRoYyADnDLYDOrJCSpVDKM8IRuH7NwHKcRjpiNAtEDUM/WeLIfbyOEdk5xWIDdoB/0OaDqqQ5vglWzzvm9nAVowK0Rt2BVfB0DLnHc8r3gDmdIynOGgYlomIvmMMvr3dRvGrRzfI3u7exyoYUWz0myPajLNqM32KwTUQ5QqS3DaJZo4BtaMH52wzh+l6nvuDwCjXXuo0nmERIFYuj4rMROaZMIvRUO0u58j4ZmCYbYxBgGbSWU2oawH6lSvN5VvHw22WZGT7ipIFnniQnLz487aJF0jwdNj61qzIlCgYLFNd0EgzjR3/gnNIO9Q3rLeTDh3yeusM3ZHbztD5yo4UB8WQ1PCciRqs3CvURCSsG2KTom1aApUPhofBl0RtPwyAEzCKTSuH1AZPWeSigaMIs5/ZDP5a63S09CklFAUQzku6+uOcbb8AytpMjxLKCPCAvyRMN3srg3p/wNRs/q6O707LYgEAAQA= runner@unknown]
 INFO         | Userspace boot properties:
 INFO         |   androidboot.boot_devices=a003600.virtio_mmio
 INFO         |   androidboot.dalvik.vm.heapsize=576m
@@ -55,7 +55,7 @@ INFO         |   androidboot.hardware.vulkan=ranchu
 INFO         |   androidboot.logcat=*:V
 INFO         |   androidboot.opengles.version=131072
 INFO         |   androidboot.qemu=1
-INFO         |   androidboot.qemu.adb.pubkey=QAAAAFkm7mcXPrm2Y2EGk7D869d7sor/yTG9S1d9sLitpJsqvOYJUF26fawRnajDs1M++WQ+8YTPKU9ecaZtcEQOq0SA8+tHT4ZnAh/1tokZXNUHzBs4hm0f38h7dEWtsp+cAJ0J2Cw1+jTIxV3AhJ42KOqtc2gJwFHGj7MhAMW+oNTbBHszpxFhzr3fHXhOGgQTgdahmAfxt82IULw9tE1gLb6IgJwqMWJ7gHpz13aBpV/ftnHf/zM7YQi2Cd0NdRB5lFZyOE7eowZDtKSPt4kvv7sC35Dm5ZoffQfkgdNlDRnrSX2BPAFF6rwmQRKAZaW6zEGnNEswJkyPJWwvAnxX1vAqfq/TyfBTRHCXvr7OKpiddaJU5kI8Ku3P/eYWRufCGKD79kInKptbFctXqzR2/zAtcIh4mTVYKC5WDAaxK5MZCJcn4UzryVn/SeHWBPw/Kruq/Lr6i548F1jQfa49/1x45YX+DoDq94C2gwugtq1LzKkvgDwPQOeDysrBwO2ucGgpmAs9bkooDt7o0fSmsLCGWNbcGlUnIHbw0MMl+rlhIWdF/RP/MTdaK5/JvHwEhqYPjtSWkaZGDiILpVmvp8zvmxXfRshekeJXnQYybCsWZw4hKuawooUGCn8BwZIF29B40w7gQmMNBOkFvzOw3jdmC/MVwJz0YzNVZzqcS2sMIKxfagEAAQA= runner@unknown
+INFO         |   androidboot.qemu.adb.pubkey=QAAAABls2TDXz66Cg/42Am71q4JZ4t40bIcLLVRsGYmyGNwOwOi45eAhbVBy0IAu7V8I6gOPg7yAicoKyHtHtjduSi8TwsjrQSucwIz2ErbIBmGXmwVEehZwmj29a0A6MDMh6pGt1N+Ta2Jj0w4d1tVrD3igRmkd/rEwIUv8Dw6/d0PPpR7sqbpJGuX/c52WApVx0bpMFr6FzPtaUhkhNU+GMXOguRoYyADnDLYDOrJCSpVDKM8IRuH7NwHKcRjpiNAtEDUM/WeLIfbyOEdk5xWIDdoB/0OaDqqQ5vglWzzvm9nAVowK0Rt2BVfB0DLnHc8r3gDmdIynOGgYlomIvmMMvr3dRvGrRzfI3u7exyoYUWz0myPajLNqM32KwTUQ5QqS3DaJZo4BtaMH52wzh+l6nvuDwCjXXuo0nmERIFYuj4rMROaZMIvRUO0u58j4ZmCYbYxBgGbSWU2oawH6lSvN5VvHw22WZGT7ipIFnniQnLz487aJF0jwdNj61qzIlCgYLFNd0EgzjR3/gnNIO9Q3rLeTDh3yeusM3ZHbztD5yo4UB8WQ1PCciRqs3CvURCSsG2KTom1aApUPhofBl0RtPwyAEzCKTSuH1AZPWeSigaMIs5/ZDP5a63S09CklFAUQzku6+uOcbb8AytpMjxLKCPCAvyRMN3srg3p/wNRs/q6O707LYgEAAQA= runner@unknown
 INFO         |   androidboot.qemu.avd_name=tracker-test
 INFO         |   androidboot.qemu.camera_hq_edge_processing=0
 INFO         |   androidboot.qemu.camera_protocol_ver=1
@@ -77,9 +77,9 @@ INFO         |   androidboot.veritymode=enforcing
 HVF error: HV_UNSUPPORTED
 qemu-system-aarch64-headless: failed to initialize HVF: Invalid argument
 WARNING      | QEMU main loop exits abnormally with code 1
-INFO         | Wait for emulator (pid 11414) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3962) 10 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
-INFO         | Wait for emulator (pid 11414) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
+INFO         | Wait for emulator (pid 3962) 20 seconds to shutdown gracefully before kill;you can set environment variable ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL(in seconds) to change the default value (20 seconds)
 
 INFO         | removeAll
 INFO         | Activated packet streamer for bluetooth emulation
