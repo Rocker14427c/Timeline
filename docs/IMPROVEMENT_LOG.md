@@ -1,0 +1,149 @@
+# Improvement log
+
+What changed, in the order it changed, and what forced each change. Commits are on
+`arena/1d326208-timeline`; the branch started from `Stable` at `e8fb9ae` and imported the shipped,
+bug-reported build from `Usable-many-bugs-v1.3.51` (`6c17845`) as the thing to improve on.
+
+The recurring lesson, which is why the order below is not the order anyone would plan: **a defect that cannot
+be measured gets fixed once and comes back.** Most of this log is either a fix, or the discovery that the fix
+could not be verified and the work needed to make it verifiable.
+
+## Making the defects measurable
+
+Before any interface work, the checks. Nothing here needs a device, so they run in the `build` job on every
+push.
+
+- `tools/check-ui-layout.py` (`4dc65c1`) — six source rules: `overlay-in-shell`, `overlay-must-scroll`,
+  `row-summary-misplaced`, `trailing-prose`, `small-touch-target`, `row-summary-long`.
+- `tools/check-api.py`, `tools/check-ui-refs.py` — cross-file symbol existence, and every `R.*` reference
+  resolving with the English and Hindi catalogues aligned. These are the only compile-adjacent feedback
+  available without a Java compiler in the working environment.
+- `tools/ui-gate.py`, `tools/ui-find.py`, `ci/ui-capture.sh`, `ci/launch-gate.sh` (`1639ef1`, `e87939e`) —
+  four device rules over hierarchy dumps, a way to tap a node by its label, and a launch gate that proves the
+  activity holds focus without crashing.
+- The rules are run against the shipped v1.3.51 tree as well as the current one (`--against`), and pass only
+  if the old tree has errors and the new one has none. **6 errors and 3 warnings** in the shipped build, **0
+  and 0** now. Without that comparison a rule can be loosened until it flags nothing and still report success.
+
+`check-ui-layout.py`'s baseline output is the audit's list of what actually shipped:
+
+`overlay-in-shell MainActivity.java:417` · `overlay-must-scroll Onboarding.java:1` ·
+`row-summary-misplaced SettingsScreen.java:317` · `small-touch-target Widgets.java:89,102,115` ·
+three summaries of 128, 141 and 144 characters.
+
+## The fixes
+
+**B1 — the first-run tour was unusable (`47b7028`).** The overlay was added to the shell as a third child of
+its vertical `LinearLayout`, so it was laid out *below* the tab bar and its buttons fell off the display: at
+320x568dp with the font scale at 2.0 there was no way past it, and no way to use the app. `Onboarding` is now
+a `FrameLayout` added to a new `root` content view above the shell, with its own insets, page content that
+scrolls and buttons pinned below it. Back steps a page; on the first page it leaves without marking the tour
+seen. The shell ignores descendant focus while the tour is up. Same commit: 48dp minimums on the three button
+builders, `switchRow` makes the whole row the target instead of a 44dp switch on a 56dp row, and the gate
+gained a backdrop exemption so a correct modal overlay is not flagged.
+
+**B2 and B5 — settings rows and the rows that lied (`c4a0ee1`).** Prose moved into the weighted summary slot;
+the trailing slot now holds only a short value and a chevron, which is what stopped the title column being
+squeezed to a sliver. The tile-hint and version rows are no longer clickable, because a row that looks
+tappable and does nothing is worse than a label. The **Language** row became real: `ui/Lang.java`,
+`Prefs.language`, `attachBaseContext`, `recreate()`, with `Tracker` wrapping contexts for the notification
+observer and the widget renderer. The notification row routes to `ACTION_APP_NOTIFICATION_SETTINGS` rather
+than re-asking for `POST_NOTIFICATIONS`, which after a first denial does nothing at all. Feedback folded into
+Appearance, leaving six groups.
+
+**B4 — the first day started at midnight, not at install (`7aa3f36`, verified green in `49011629235`).**
+`RoutineEngine.beginFirstDay(Data, long now, long elapsed, TimeZone)` gives a fresh install a day that starts
+when the app was installed and ends at the coming boundary, keeps the 1,440-minute budget and the Sleep-first
+order, and charges the hours already elapsed to nothing. It refuses every state that is not a fresh install -
+a running day, existing history, retired minutes, presets, or anything already consumed - and `Tracker` only
+calls it when both legacy migrations returned null. 33 assertions cover it, including each refusal.
+
+**B3 — anything anchored to the window bottom (`6ea2abb`, `06bfe44`).** The app is edge to edge, so the
+content view reaches the display bottom and a hard-coded margin is a guess about the user's navigation bar.
+`ThemeManager.barInsets` / `navigationInset` read the real insets; the snackbar's bottom margin was a
+hard-coded 76dp that only cleared a gesture bar, and with three buttons the Undo action sat where the system
+owns the touch. The bottom sheet had the same defect and worse: its root had no clearance at all, so its
+action buttons - the ones that commit the form - were under the bar. It now pads by the dialog's *own* inset,
+read after the dialog is shown, because a dialog is a separate window and is not necessarily laid out like the
+activity that opened it. Its body cap was a flat 0.72 of the display, which ignored the sheet's own chrome and
+ran the whole sheet off the display at 568dp with the font scale at 2.0; chrome is now estimated at the same
+font scale the text is drawn at.
+
+**The touch targets (`41f6c91`).** Ten device findings, all on Customize: `ImageView`s 36, 40 and 44dp wide.
+`Widgets.iconButton` already asked for a 48dp minimum, but every call site overrode it with an explicit
+`LayoutParams`, and an exact measure spec wins over `setMinimumWidth`. All eight sites are 48dp now. Widening
+alone was not enough - the task row carried six controls, which left the task's own name about 58dp at 320dp
+wide - so Move up and Move down moved into the overflow sheet the row already had. Both reorder paths survive:
+the handle for a thumb, the sheet for a screen reader. The direction that cannot apply is left out rather than
+shown disabled.
+
+**Two controls that said one thing and did another (`274377c`).** An audit of all 52 listeners for the two
+shapes that leave a button in place but hollow. Today's "Add widget to home screen" switched to the Settings
+tab, which cannot add a widget either; it now calls `requestPinAppWidget`, and falls back to the tab when the
+launcher cannot pin. The split editor's "Add part" returned silently at the twelve-part maximum while looking
+live; it now dims itself, the way the remove buttons already did at their end of the range.
+
+## What the verification itself got wrong
+
+This is the larger part of the log, and the part worth keeping.
+
+- **`adb` was not on `PATH` in the Linux lane** (`47b7028`). `emulator-boot.sh` used an absolute path, so the
+  emulator booted while the launch gate and the capture script used a bare `adb` and silently did nothing:
+  0-byte logs and an empty focus string, which read as an app crash. An empty focus string or a 0-byte device
+  log now means the tool never ran, and both scripts resolve `adb` the same way and fail loudly.
+- **A failed step skipped every step after it.** The evidence step was gated on the job succeeding, so it
+  produced nothing exactly when there was something to see. Both evidence steps run on `always()`.
+- **Annotations carried nothing.** The gate wrote its findings to the job log, which is not readable from
+  here, so a failure said only "Process completed with exit code 1". Both gates now emit `::error title=…::`.
+- **GitHub returns at most 10 annotations per level.** The first ten findings, all from one configuration,
+  silently hid the other three. The gate publishes one annotation carrying the whole report, newlines escaped
+  as `%0A`.
+- **The gate was auditing stale hierarchies** (`65899dc`). `uiautomator dump` leaves the previous file in
+  place when it cannot reach an idle window, and writes its complaint into the file when the bridge returns no
+  root node; an emptiness test accepted both. One run reported a `Switch` at byte-identical bounds on three
+  different screens and handed the settings tree to three others. Dumps are now validated for size and for an
+  XML declaration, the device file is removed before each attempt, provenance is recorded per dump, and a
+  capture with no valid dump fails loudly as a required capture.
+- **The two screens that never go idle could not be dumped at all.** Today repaints a countdown once a second
+  and the first-run tour sits above it. The app writes its own tree on request, in the same schema, to its own
+  external files directory - no permission, no network, nothing written unless the extra is present. A sheet is
+  its own window and its tree is not under the activity's, so `Sheet` publishes the open sheets and the dump
+  takes the topmost one instead of the dimmed screen behind it.
+- **Only one configuration in four was ever captured.** The loop read its matrix from stdin and every `adb`
+  call below inherited that stdin, so `adb shell` ate the remaining three lines. The matrix arrives on its own
+  descriptor and every `adb` call gets an explicit empty stdin, which also stops them hanging.
+- **Four settings rows reported "not tappable"** because a scroll view only lays out what is visible, so a row
+  below the fold is absent from the dump entirely. `tap_text` scrolls and looks again.
+- **`build.sh` opened with `rm -rf build dist`** (`da2adf7`), and `dist/` holds tracked evidence: the lanes
+  commit their boot logs, capture logs, gate reports and logcat there. Every build deleted them, so a run that
+  failed before producing evidence committed the deletion of the previous run's instead. That is what an
+  earlier missing-evidence mystery was blamed on the macOS lane for. `build.sh` now removes only what it makes.
+  The evidence steps restore tracked files they could not reproduce - deletions only, so a file this run wrote
+  is never overwritten by last run's copy.
+- **A compile error in a device lane was invisible.** The `build` job publishes its log tail as annotations;
+  the device lanes printed nothing readable. Both now write `build.log` into the evidence they commit and
+  publish the tail as annotations too. This is what surfaced
+  `isRequestPinAppWidgetSupported cannot be applied to given types` - it takes no arguments.
+
+## Infrastructure that had to be learned the hard way
+
+- GitHub-hosted **Linux runners do expose `/dev/kvm`**, owned by `root:kvm`. A udev rule with mode `0666`,
+  reloaded and triggered, plus `libglu1-mesa` and `libpulse0`, boots an emulator. Do not gate the lane on a
+  `-w /dev/kvm` test.
+- The **macOS lane cannot virtualise** (`kern.hv_support` is `0`) and is advisory only.
+- **Emulator 37.3.10.0 exits on flags it does not recognise**, so `attempt_boot` retries without the cosmetic
+  ones. A preview platform once removed `Tile.TILE_STATE_*`, so `build.sh` prefers the highest *stable*
+  platform.
+- Every `adb` call carries a `timeout`; a hung `adb logcat` once consumed an entire job.
+- `ANDROID_HOME: ${{ env.ANDROID_HOME }}` inside a step's `env:` resolves to empty.
+- A skip-ci marker anywhere in a commit message, including the body, suppresses the run.
+- `git push` is rejected whenever a lane has pushed evidence, so every push starts with a rebase, and a
+  rejected push means the commit is not on the remote.
+
+## State at the time of writing
+
+Version 1.3.51, versionCode 6 in the manifest; the overhaul targets **1.4.0 / versionCode 7**. 46 Java files,
+330 strings in each of English and Hindi, 114 vector drawables, no runtime dependencies and no `INTERNET`
+permission. Static rules: 0 errors, 0 warnings. Engine tests: 53 methods, 160 assertions, green in CI.
+Device: boots, launches without crashing, holds focus. The layout gate's findings for all four configurations
+are pending - see `docs/IMPROVEMENT_PLAN.md`.
