@@ -530,34 +530,19 @@ jobs:
         if: steps.boot.outputs.booted == 'yes'
         timeout-minutes: 12
         run: |
+          # The shared script rather than a copy of it. This step used to carry its own install, focus
+          # check, tab walk and crash-buffer assertion - forty lines that then had to be fixed twice,
+          # and were not: the Linux lane's gate learned to resolve adb off PATH (a bare `adb` fails
+          # silently per call and reads as "the app is not running"), to trim the carriage returns off
+          # `dumpsys` output, to require the process still alive at the end, and to judge the crash
+          # buffer per process. This copy kept none of that, and because no GitHub-hosted macOS runner
+          # can boot an emulator, nothing here would ever have caught the drift.
           mkdir -p dist/screenshots
-          adb install -r dist/24h-activity-tracker.apk
-          # API 33+ gates notifications behind a runtime permission; grant it so the notification
-          # path cannot put a dialog in front of the taps the deep test performs later.
-          adb shell pm grant com.timeline24.tracker android.permission.POST_NOTIFICATIONS \
-            > /dev/null 2>&1 || true
-          adb logcat -c || true
-          adb shell am start -n com.timeline24.tracker/.MainActivity
-          sleep 10
-          adb exec-out screencap -p > dist/screenshots/00-first-launch.png
-          focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2 || true)
-          echo "focus: $focus"
-          # Walk every tab, then the sheet-heavy screens, so each build() runs at least once.
-          for tab in 0 1 2 3; do
-            adb shell am start -n com.timeline24.tracker/.MainActivity --es tab "$tab" > /dev/null
-            sleep 4
-            adb exec-out screencap -p > "dist/screenshots/00-tab$tab.png"
-          done
-          adb logcat -d -b crash > dist/screenshots/crash-buffer.txt 2>/dev/null || true
-          if [ -s dist/screenshots/crash-buffer.txt ]; then
-            echo "FAIL: the crash buffer is not empty:"
-            cat dist/screenshots/crash-buffer.txt
-            exit 1
-          fi
-          case "$focus" in
-            *com.timeline24.tracker*) echo "ok: MainActivity holds focus and nothing crashed" ;;
-            *) echo "FAIL: MainActivity does not hold focus"; exit 1 ;;
-          esac
+          set +e
+          bash ci/launch-gate.sh 2>&1 | tee dist/screenshots/launch-gate.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          exit "$status"
 
       - name: Capture the UI (screenshots and hierarchy dumps)
         if: steps.boot.outputs.booted == 'yes'

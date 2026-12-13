@@ -71,12 +71,32 @@ $ADB logcat -d -b crash > "$OUT/crash-buffer.txt" 2>/dev/null || true
 $ADB logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 
 failed=0
+# Scoped to this app, because the crash buffer belongs to the device and not to the run: it holds
+# whatever has died on the image since boot. A run failed here on a SIGILL in
+# com.google.android.googlequicksearchbox:search - the emulator image's own search box - and that cost
+# the capture step and the layout gate behind it, so a bad day on the image read as a defect in this app.
+# Our own crash still fails the gate, matched on the package name and on the process tag logcat
+# truncates it to, because a "Fatal signal" line carries only the tag and never the full package.
 if [ -s "$OUT/crash-buffer.txt" ]; then
-  report "the crash buffer is not empty:"
-  while IFS= read -r line; do
-    printf '::error title=crash::%s\n' "${line//%/%25}"
-  done < <(head -60 "$OUT/crash-buffer.txt")
-  failed=1
+  short="${PKG: -15}"
+  ours=$(grep -c -e "$PKG" -e "$short" "$OUT/crash-buffer.txt" 2>/dev/null || true)
+  if [ "${ours:-0}" -gt 0 ]; then
+    report "the crash buffer holds $ours line(s) from $PKG:"
+    while IFS= read -r line; do
+      printf '::error title=crash::%s\n' "${line//%/%25}"
+    done < <(grep -e "$PKG" -e "$short" "$OUT/crash-buffer.txt" | head -60)
+    failed=1
+  else
+    # Not swallowed either: published as a warning, echoed into the log, and left in the committed
+    # buffer, because a device whose own services are dying is a device whose results deserve less
+    # confidence than one whose buffer is empty.
+    printf 'note: the crash buffer holds %s line(s) from other processes on this image, none from %s\n' \
+      "$(wc -l < "$OUT/crash-buffer.txt" | tr -d ' ')" "$PKG"
+    while IFS= read -r line; do
+      printf '  other: %s\n' "$line"
+    done < <(head -12 "$OUT/crash-buffer.txt")
+    printf '::warning title=crash::the device crash buffer is not empty but nothing in it is from %s; the buffer is committed as crash-buffer.txt\n' "$PKG"
+  fi
 fi
 case "$focus" in
   *"$PKG"*) printf 'ok: %s holds focus\n' "$PKG" ;;
