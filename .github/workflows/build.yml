@@ -142,7 +142,7 @@ jobs:
   # the problem without holding the artifact hostage.
   ui-verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -255,7 +255,10 @@ jobs:
 
       - name: Capture the UI (screenshots and hierarchy dumps)
         if: steps.boot.outputs.booted == 'yes'
-        timeout-minutes: 25
+        # Four configurations, not one. The matrix used to be consumed by the first adb call that
+        # inherited the loop's stdin, so only the first configuration ever ran and 25 minutes looked
+        # generous; with all four it was not, and the run was cut off halfway through the last one.
+        timeout-minutes: 30
         run: |
           mkdir -p dist/ci-logs/linux
           # Tee: the job log cannot be read back from where this project is authored, so the
@@ -264,7 +267,10 @@ jobs:
           exit "${PIPESTATUS[0]}"
 
       - name: Layout gate
-        if: steps.boot.outputs.booted == 'yes'
+        # always(): a capture that ran out of time still captured most of the screens, and auditing
+        # those is the point. Gating this on the capture succeeding meant the run that was cut off
+        # halfway through the fourth configuration produced no report at all.
+        if: always() && steps.boot.outputs.booted == 'yes'
         timeout-minutes: 5
         run: |
           mkdir -p dist/ci-logs/linux

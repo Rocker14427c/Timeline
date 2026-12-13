@@ -143,7 +143,7 @@ app_dump() {  # $1 = destination file
   $ADB shell rm -f "$APP_DUMP" > /dev/null 2>&1 < /dev/null
   $ADB shell am start -n "$ACTIVITY" --ez dumpHierarchy true > /dev/null 2>&1 < /dev/null
   local attempt
-  for attempt in 1 2 3 4 5 6; do
+  for attempt in 1 2 3 4; do
     sleep 1
     if read_app_dump "$1"; then return 0; fi
   done
@@ -159,17 +159,17 @@ uiautomator_dump() {  # $1 = destination file
 }
 
 dump_hierarchy() {  # $1 = destination file
-  local attempt
   DUMP_SOURCE=""
-  # One uiautomator attempt, then the app's own dump, then uiautomator again. Most screens are idle
-  # and the first attempt wins; a screen with a countdown never goes idle, and burning four attempts
-  # on it first costs ten seconds on every one of the screens that matter most.
-  if uiautomator_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
+  # The app's own dump first, uiautomator as the fallback. This is the reverse of the obvious order,
+  # and it is because of two things the evidence showed. uiautomator waits for an idle window, which
+  # never comes on a screen with a countdown or on the first-run tour above it. And when a dialog is
+  # open it dumps the activity behind it: the "picker-theme" capture came back byte-identical to the
+  # settings screen while its screenshot clearly showed a sheet. The app writes the topmost window,
+  # idle or not, so it is the source that actually describes what is on screen.
   if app_dump "$1"; then DUMP_SOURCE="app"; return 0; fi
-  for attempt in 1 2 3; do
-    sleep 2
-    if uiautomator_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
-  done
+  if uiautomator_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
+  sleep 2
+  if uiautomator_dump "$1"; then DUMP_SOURCE="uiautomator"; return 0; fi
   # A dump that is not a dump. `uiautomator dump` leaves the previous file in place when it cannot
   # reach an idle window and writes its complaint into the file when the bridge returns no root node,
   # so an emptiness test alone accepted both: one run reported a 60-byte hierarchy for three screens
@@ -203,15 +203,22 @@ capture() {  # $1 = config dir, $2 = screen name, $3 = required|optional
 
 # Taps a node found by its label in the current hierarchy. Returns 1 when the label is not there,
 # which callers treat as "this sheet does not exist on this screen" rather than as a failure.
-tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name to search
+tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name, $4 = "scroll" to opt in
+  # Scrolling is opt-in. A label that is legitimately absent - the tour's last page has no Next, an
+  # optional sheet may not exist - must cost one dump, not four dumps and four swipes, or the capture
+  # spends its whole budget proving that things are not there.
   local label="$1" dir="$2" dump="${3:-}" coords attempt fixed="${3:-}"
-  for attempt in 1 2 3 4 5; do
+  local attempts=1
+  [ "${4:-}" = "scroll" ] && attempts=4
+  for attempt in $(seq 1 "$attempts"); do
     if [ -z "$dump" ]; then
-      $ADB shell rm -f /sdcard/timeline-find.xml > /dev/null 2>&1 < /dev/null
-      $ADB shell uiautomator dump /sdcard/timeline-find.xml > /dev/null 2>&1 < /dev/null
-      $ADB exec-out cat /sdcard/timeline-find.xml > "$dir/.find.xml" 2>/dev/null < /dev/null
+      # The same source as the captures. With uiautomator alone no label could be found on the tour or
+      # on Today, so the tour could not be advanced or dismissed and every screen after it was captured
+      # with the tour still up - three "Today" dumps that were byte-identical to the tour's.
       dump="$dir/.find.xml"
+      dump_hierarchy "$dump" || dump=""
     fi
+    if [ -z "$dump" ]; then continue; fi
     coords=$(python3 "$FIND" "$dump" "$label" --clickable 2>/dev/null)
     if [ -z "$coords" ]; then
       coords=$(python3 "$FIND" "$dump" "$label" --clickable --contains 2>/dev/null)
@@ -222,8 +229,9 @@ tap_text() {  # $1 = label, $2 = config dir, $3 = optional dump name to search
       return 0
     fi
     # A scroll view only lays out what is visible, so a row below the fold is not in the dump at all
-    # and reads as "not tappable". Scroll and look again. Four settings rows were skipped this way.
+    # and reads as "not tappable". Scroll and look again: four settings rows were skipped this way.
     [ -n "$fixed" ] && break
+    [ "$attempts" -eq 1 ] && break
     $ADB shell input swipe $((PX_W / 2)) $((PX_H * 7 / 10)) $((PX_W / 2)) $((PX_H * 3 / 10)) 250 \
       > /dev/null 2>&1 < /dev/null
     sleep 1
@@ -299,7 +307,7 @@ while IFS='|' read -r name width height dpi font night <&3; do
     for row in "Theme:picker-theme" "Accent colour:picker-accent" "Time format:picker-time-format" \
         "Week starts on:picker-week-start" "Day starts at:sheet-day-boundary"; do
       label="${row%%:*}"; screen="${row##*:}"
-      if tap_text "$label" "$dir"; then
+      if tap_text "$label" "$dir" "" scroll; then
         capture "$dir" "$screen" optional
         dismiss
       else
