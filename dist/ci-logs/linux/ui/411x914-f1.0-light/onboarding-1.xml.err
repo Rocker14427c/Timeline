@@ -1,0 +1,2 @@
+no dump: uiautomator never reached an idle window and the app-side dump failed
+cat: /sdcard/timeline-window.xml: No such file or directory
