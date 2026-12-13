@@ -89,6 +89,54 @@ decision cannot be quietly undone. The shipped tree fails it. A split-screen res
 activity and still loses an open sheet's draft - that needs per-sheet state restoration and is recorded as a
 known gap instead of attempted without a local compiler.
 
+**A tap was landing on the part of a row that was not there.** `picker-accent` came back from the
+320x568 font-scale-2.0 configuration as a 13,736-byte dump - the same size as `history` in the same
+configuration, four captures earlier, because it *was* the History screen. The search for "Accent colour"
+found the row scrolled halfway out of its viewport and returned the centre of the node's own bounds, which
+for a half-scrolled row is not on the row: it was over the bottom navigation, so the tap changed tabs. The
+three settings rows searched after it were then looked for on a screen that does not have them and reported
+as "not tappable". The dump has carried two rectangles per node since the clipping fix and the gate had been
+taught the difference; `tools/ui-find.py` had not. It now taps the centre of the visible part, and a match
+with none of it on screen yields no coordinate at all rather than a point that lands on whatever is drawn
+over the node.
+
+The check that should have caught it compared each capture only with the one immediately before it. It now
+compares against every tree captured in that configuration and names the twin.
+
+**A settings row pushed its own chevron off the display.** The first run of the direction-aware walk found
+one violation: an 18dp chevron at x=660 of a 640px display, in the 320x568 font-scale-2.0 configuration. A
+horizontal LinearLayout measures a weighted child last, out of what is left after the others have taken
+what they asked for, so a value like "System default" at font scale 2.0 took the whole row: the title got
+nothing and the chevron at the end of the trailing column landed past the display, clipped by a parent that
+cannot scroll. The row lost its value and the affordance that says it can be tapped at the same moment.
+`Widgets.settingRow` now caps the trailing column to a share of the display and ellipsises it, which is
+where the row's width budget is owned, so every row gets it rather than the one that was caught.
+
+**The end-to-end script asserted the behaviour that was fixed months of commits ago.** It is advisory, and
+`continue-on-error` reports success whether the script passes or fails, so it had "passed" three times while
+failing on its first assertion: `phase expected '0' got '1'`. The app was right - `RoutineEngine.beginFirstDay`
+starts the first day at install, which is the whole point of the change - and the script still encoded the
+shipped behaviour, where a new install waited for midnight. Corrected, it now proves on a device that a
+mid-day install is tracking immediately with the full 1,440-minute budget, and that the day rolls over
+cleanly at the boundary. Its output is committed to `dist/ci-logs/linux/e2e.txt`, because a result nobody can
+read is a result nobody has.
+
+Two more defects in the same script, found only because its log became readable: it parsed the hierarchy
+inline and accepted a task label only inside a band between 55% of the display and 150px from the bottom, so
+a card above the band was reported missing from a screen showing it, and it swiped from 220px above the
+bottom edge, which is the navigation bar, so the gesture changed tabs. It now uses `tools/ui-find.py`. And
+`dev_set_epoch` formatted the device clock without seconds, so every jump landed on the start of a minute
+and "jump forward 70 seconds" moved the clock by 11 to 70 depending on when it was issued - the accrual
+assertion wanted at least 60 seconds of charged time and failed for that reason alone.
+
+**Two steps reported success while delivering nothing.** The evidence step pushes the run's logs to the
+branch, which is the only channel a device result can arrive through, and three runs finishing eight minutes
+apart all rewrote the same files: the second and third hit a rebase conflict, retried the identical failing
+command eight times, printed "push failed" and exited 0. The branch kept the oldest run's report, which
+looked exactly like the newest one. The pull is now `-X theirs`, which during a rebase means the commit being
+replayed, so the newest evidence wins, and a push that never happened is an annotation and a failure rather
+than a silent success. Verified in a scratch repository before trusting it.
+
 **The chips were 40dp, and the source rule had a hole exactly their shape.** With the capture pipeline
 finally reporting the truth, the gate found 14 violations across four configurations and all 14 were real:
 the choice chips in the new-task and edit-task sheets measured 54x40dp, 44x40dp, 59x40dp.

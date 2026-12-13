@@ -101,14 +101,24 @@ somewhere; only a person can say whether the app is usable this way.
 - **No physical device has run this build.** Everything above comes from one Linux emulator lane. The macOS
   lane cannot virtualise (`kern.hv_support` is `0`) and produces diagnostics only; it should either be removed
   or kept explicitly as a log of that fact, because a lane that always fails teaches people to ignore failures.
-- **The end-to-end lane is advisory.** It exercises a scripted path but does not block. Either it becomes
-  blocking, or its script is folded into the capture lane so there is one device lane with one verdict.
+- **The end-to-end lane is advisory, and its result is now readable.** It runs whenever the emulator boots -
+  it used to be skipped whenever the gate failed, because a failing step silently skips everything after it -
+  and its output is committed to `dist/ci-logs/linux/e2e.txt`. Reading that log for the first time showed it
+  had been failing on its first assertion the whole time it reported success, because `continue-on-error`
+  reports success either way. Its contract is now corrected and its clock jumps are second-accurate. It should
+  become blocking the first time that log shows it passing end to end; until then, blocking on a script whose
+  assertions have never all been satisfied would only prove that it fails.
 - **A screenshot has never been looked at.** The rules read geometry. Colour, alignment, icon legibility and
   whether the charts are readable at 320dp are all unexamined. The PNGs are captured and uploaded as artifacts;
   nothing reads them.
 - **Job logs are not readable from the authoring environment**, so every signal has to arrive as an annotation
   or a committed file. That constraint shaped this whole pipeline and will shape the next one; any new check
-  has to publish its findings, not just its exit code.
+  has to publish its findings, not just its exit code. It has bitten three times: a gate whose report was
+  skipped because the capture failed, an end-to-end script whose result was hidden behind `continue-on-error`,
+  and an evidence step that exited 0 after failing to push. Every one of them looked green.
+- **Concurrent runs race for the branch.** Evidence commits from two runs eight minutes apart conflict on the
+  same files. The pull now resolves in favour of the run being replayed, but two runs in flight still mean the
+  older one's evidence can be the last to land. For a release, push one commit and let one run finish.
 
 ## 5. Small, known, and not urgent
 

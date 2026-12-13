@@ -159,6 +159,16 @@ were never looked at. The device found what the static rule had a hole for, and 
 builder that makes its view clickable, in both axes. Against the shipped v1.3.51 tree it reports 7
 errors including `choiceChip() sets a 40dp minimum height`; against this tree, none.
 
+The rule that found the last one is worth its own note, because it is the same lesson twice. The dump has
+carried two rectangles per node since the clipping fix - its own bounds, and the part of them left after every
+ancestor has clipped it - and the gate had been taught to judge position by the second and size by the first.
+`tools/ui-find.py`, which turns a label into a coordinate to tap, had not: it returned the centre of the node's
+own bounds, so a settings row scrolled halfway out of its viewport produced a coordinate over the bottom
+navigation. The tap changed tabs, the History screen was captured and filed as `picker-accent`, and the three
+rows searched afterwards were reported as not tappable on a screen that does not have them. Anything that
+reasons about where a node is has to use the rectangle the user can see; anything that reasons about how big
+it is has to use the one the layout gave it.
+
 ### What the audit itself got wrong
 
 The next run reported nine violations that could not all be true: the same `Switch` at byte-identical bounds
